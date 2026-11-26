@@ -53,8 +53,8 @@ def monitors(W):
     lx, ly = ex + ew + gap, ey + eh - lh
     out = []
 
-    def screen(x, y, w, h):
-        out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="4" fill="url(#wall)"/>')
+    def screen(x, y, w, h, color):
+        out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="4" fill="{color}"/>')
         out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="6" rx="2" fill="#ffffff" fill-opacity="0.75"/>')
 
     def win(x, y, w, h, col, label):
@@ -74,13 +74,13 @@ def monitors(W):
                    f'fill="none" stroke-linecap="round"/>')
 
     mb = 6                                           # Menüleiste
-    screen(ex, ey, ew, eh)
+    screen(ex, ey, ew, eh, C_STACK)          # grün wie die Stapeltasten
     top, hh = ey + mb, (eh - mb) / 2
     for c0, cw, names in ((0, 3, ("tl", "bl")), (3, 6, ("tc", "bc")), (9, 3, ("tr", "br"))):
         x = ex + c0 * ew / 12
         for r, n in enumerate(names):
             win(x, top + r * hh, cw * ew / 12, hh, C_STACK, n)
-    screen(lx, ly, lw, lh)
+    screen(lx, ly, lw, lh, C_MOVE)           # blau wie ←/→
     for c, n in enumerate(("left", "right")):
         win(lx + c * lw / 2, ly + mb, lw / 2, lh - mb, C_MOVE, n)
 
