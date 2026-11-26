@@ -14,6 +14,8 @@ Lean, opinionated column-based window manager for a Macbook Air with a single la
 - Works well with [Raycast](https://www.raycast.com) Window Management
 - My personal replacement for a cursed [Raycast](https://www.raycast.com)+[yabai](https://github.com/asmvik/yabai)+[skhd](https://github.com/asmvik/skhd) conbination
 
+![Default keys](docs/keyboard.svg)
+
 ## Installation
 
 ```sh
@@ -61,8 +63,6 @@ minw Calendar 680
 ```
 
 ## Actions
-
-![Default keys](docs/keyboard.svg)
 
 | Action         | External monitor                                                                                                                  | Laptop screen                                                               |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
