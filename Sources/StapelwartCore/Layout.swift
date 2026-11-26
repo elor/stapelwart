@@ -1,0 +1,312 @@
+import Foundation
+
+/// Layout-Entscheidungen, 1:1 aus `yabai-columns` (jq) übernommen.
+/// Eingabe: Bildschirme, Spaces, Fenster, Fokus, Zustand → Ausgabe: Rasterbefehle + neuer Zustand.
+///
+/// Externer Monitor: drei Spalten in Zwölfteln (Zustand [links, rechts], Standard ¼|½|¼ = [3,3]),
+/// Spalten sind Stapel. Laptop: zwei Spalten (Zustand "L<space>", linke Breite 6/4/8).
+public struct Engine {
+    public let ctx: Context
+    let tol = 30.0
+
+    public init(_ ctx: Context) { self.ctx = ctx }
+
+    // MARK: Grundgrößen
+
+    func isBuiltin(_ d: Display) -> Bool {
+        ctx.builtinUUID.isEmpty ? (d.frame.x == 0 && d.frame.y <= 50) : d.uuid == ctx.builtinUUID
+    }
+
+    var fw: Window? { ctx.focusID.flatMap { id in ctx.windows.first { $0.id == id } } }
+
+    func display(_ index: Int) -> Display? { ctx.displays.first { $0.index == index } }
+
+    /// Zielbildschirm der Spaltentasten: erster nicht eingebauter, sonst der des Fokus
+    var ext: Display {
+        if let d = ctx.displays.first(where: { !isBuiltin($0) }) { return d }
+        if let f = fw, let d = display(f.display) { return d }
+        return ctx.displays[0]
+    }
+    var isExt: Bool { !isBuiltin(ext) }
+    var F: Rect { ext.frame }
+    var land: Bool { F.w >= F.h }
+
+    func spaceKey(_ displayIndex: Int) -> String {
+        String(ctx.spaces.first { $0.display == displayIndex && $0.visible }?.id ?? 0)
+    }
+    var sid: String { spaceKey(ext.index) }
+
+    var lr: (Int, Int) {
+        if case let .pair(a, b)? = ctx.state[sid] { return (a, b) }
+        return (3, 3)
+    }
+
+    func eligible(_ w: Window) -> Bool { w.visible && w.standard }
+    var vis: [Window] { ctx.windows.filter { $0.display == ext.index && eligible($0) } }
+
+    // MARK: Spalten (extern)
+
+    typealias Col = (start: Int, width: Int)
+
+    func cols(_ lr: (Int, Int)) -> [Col] {
+        [(0, lr.0), (lr.0, 12 - lr.0 - lr.1), (12 - lr.1, lr.1)]
+    }
+
+    func px(_ c: Col) -> (x: Double, w: Double) {
+        (F.x + Double(c.start) * F.w / 12, Double(c.width) * F.w / 12)
+    }
+
+    /// linke Kante passt, Breite passt (oder etwas breiter wegen Mindestbreite)
+    func incol(_ win: Window, _ c: Col) -> Bool {
+        let p = px(c)
+        return abs(win.frame.x - p.x) < tol && win.frame.w - p.w > -tol && win.frame.w - p.w < F.w / 24
+    }
+
+    func colof(_ win: Window, _ cs: [Col]) -> Int? { (0..<3).first { incol(win, cs[$0]) } }
+
+    /// Fenster nimmt Zeile i von k gleich hohen Zeilen ein
+    func fits(_ win: Window, _ k: Int, _ i: Int) -> Bool {
+        abs(win.frame.h - F.h / Double(k)) < F.h / 24 + 10
+            && Int(floor((win.frame.midY - F.y) / F.h * Double(k))) == i
+    }
+
+    /// Fenster der Spalte (nach y sortiert) füllen die Höhe lückenlos und gleichmäßig
+    func stacked(_ ws: [Window]) -> Bool { ws.indices.allSatisfy { fits(ws[$0], ws.count, $0) } }
+
+    func column(_ c: Int, _ cs: [Col], excluding: Int? = nil) -> [Window] {
+        vis.filter { $0.id != excluding && colof($0, cs) == c }.sorted { $0.frame.y < $1.frame.y }
+    }
+
+    func regrid(_ cs: [Col], _ c: Int, _ ws: [Window]) -> [Command] {
+        ws.indices.map { .move(id: ws[$0].id, grid: Grid(ws.count, 12, cs[c].start, $0, cs[c].width, 1)) }
+    }
+
+    /// Fokusfenster verlässt seine Spalte (Ziel newc, nil = keine Spalte): die übrigen teilen sich die Höhe
+    func vacate(_ cs: [Col], _ newc: Int?) -> [Command] {
+        guard let f = fw, land, f.display == ext.index, let oc = colof(f, cs), oc != newc else { return [] }
+        return regrid(cs, oc, column(oc, cs, excluding: f.id))
+    }
+
+    /// Spaltenbreiten auf nlr umstellen, alle Spaltenmitglieder mitziehen (Höhe und Lage bleiben)
+    func retoggle(_ cs: [Col], _ nlr: (Int, Int)) -> Decision {
+        let ns = cols(nlr)
+        var st = ctx.state; st[sid] = .pair(nlr.0, nlr.1)
+        var cmds: [Command] = []
+        for w in vis {
+            guard let i = colof(w, cs), ns[i] != cs[i] else { continue }
+            let n = max(Int((F.h / w.frame.h).rounded()), 1)
+            let k = min(Int(floor((w.frame.midY - F.y) / F.h * Double(n))), n - 1)
+            cmds.append(.move(id: w.id, grid: Grid(n, 12, ns[i].start, k, ns[i].width, 1)))
+        }
+        return Decision(commands: cmds, state: st)
+    }
+
+    /// Spalte als Stapel: r0 = 0 legt oben auf, 1 unten drunter; alle teilen die Höhe.
+    /// Liegt das Fenster schon an diesem Ende einer lückenlosen Spalte: Breite umschalten.
+    func stackpos(_ c: Int, _ r0: Int) -> Decision {
+        guard let f = fw else { return Decision() }
+        let cs = cols(lr)
+        let m = column(c, cs, excluding: f.id)
+        let inc = f.display == ext.index && colof(f, cs) == c
+        let col = column(c, cs)
+        let end = r0 == 0 ? col.first?.id : col.last?.id
+        if inc && end == f.id && stacked(col) {
+            let (l, r) = lr
+            // außen ¼ ↔ ⅓ (aus ⅙ → ¼); Mitte ½ → ⅓ → ⅔ → ½, Seiten symmetrisch ¼ / ⅓ / ⅙
+            func side(_ v: Int) -> Int { v == 3 ? 4 : 3 }
+            let mid: [Int: (Int, Int)] = [6: (4, 4), 4: (2, 2), 8: (3, 3)]
+            let nlr: (Int, Int) = c == 0 ? (side(l), r) : c == 2 ? (l, side(r)) : (mid[cs[1].width] ?? (3, 3))
+            return retoggle(cs, nlr)
+        }
+        let all = r0 == 0 ? [f] + m : m + [f]
+        let k = all.count
+        let fi = all.firstIndex { $0.id == f.id }!
+        var cmds: [Command] = [.focus(id: f.id, display: ext.index, grid: Grid(k, 12, cs[c].start, fi, cs[c].width, 1))]
+        for i in 0..<k where i != fi {
+            cmds.append(.move(id: all[i].id, grid: Grid(k, 12, cs[c].start, i, cs[c].width, 1)))
+        }
+        cmds += vacate(cs, c)
+        return Decision(commands: cmds)
+    }
+
+    // MARK: freies Zentrieren / Halbseiten
+
+    /// volle Höhe, an Anker l/r/c ausgerichtet: Breite in Zwölfteln (6/4/8) oder nil
+    func fit(_ f: Rect, _ G: Rect, _ a: Character) -> Int? {
+        if f.h < 0.75 * G.h { return nil }
+        for n in [6, 4, 8] {
+            let pw = Double(n) * G.w / 12
+            guard abs(f.w - pw) < tol else { continue }
+            let ok: Bool
+            switch a {
+            case "l": ok = abs(f.x - G.x) < tol
+            case "r": ok = abs(f.x + f.w - G.x - G.w) < tol
+            default: ok = abs(f.midX - G.x - G.w / 2) < tol
+            }
+            if ok { return n }
+        }
+        return nil
+    }
+
+    func nextw(_ n: Int?) -> Int { [6: 4, 4: 8, 8: 6][n ?? 0] ?? 6 }
+    func start(_ n: Int, _ a: Character) -> Int { a == "l" ? 0 : a == "r" ? 12 - n : (12 - n) / 2 }
+
+    func swap(_ r: Rect) -> Rect { Rect(x: r.y, y: r.x, w: r.h, h: r.w) }
+
+    // MARK: Laptop (zwei Spalten)
+
+    func minw(_ w: Window) -> Double { ctx.minWidths[w.app] ?? 0 }
+
+    /// effektive Spalte: Breite mind. minw, linke Spalte ab G.x, rechte endet am Rand
+    func eff(_ w: Window, _ G: Rect, _ c: Col) -> (x: Double, w: Double) {
+        let ww = max(Double(c.width) * G.w / 12, minw(w))
+        return (c.start == 0 ? G.x : G.x + G.w - ww, ww)
+    }
+
+    func inG(_ w: Window, _ G: Rect, _ c: Col) -> Bool {
+        let e = eff(w, G, c)
+        return abs(w.frame.x - e.x) < tol && w.frame.w - e.w > -tol && w.frame.w - e.w < G.w / 24
+    }
+
+    /// Raster für w in Spalte c; keepv: Höhe und Lage behalten (Viertel bleiben Viertel)
+    func lgrid(_ w: Window, _ G: Rect, _ c: Col, _ keepv: Bool) -> Grid {
+        let n = keepv ? max(Int((G.h / w.frame.h).rounded()), 1) : 1
+        let k = keepv ? max(min(Int(floor((w.frame.midY - G.y) / G.h * Double(n))), n - 1), 0) : 0
+        if minw(w) > Double(c.width) * G.w / 12 {
+            let e = eff(w, G, c)
+            return Grid(n, Int(floor(G.w)), Int(floor(e.x - G.x)), k, Int(floor(e.w)), 1)
+        }
+        return Grid(n, 12, c.start, k, c.width, 1)
+    }
+
+    func lapcols(_ L: Int) -> [Col] { [(0, L), (L, 12 - L)] }
+
+    func laptop(_ c: Int) -> Decision {
+        guard let f = fw, let G = display(f.display)?.frame else { return Decision() }
+        let key = "L" + spaceKey(f.display)
+        var L = 6
+        if case let .single(v)? = ctx.state[key] { L = v }
+        let cs = lapcols(L)
+        let lv = ctx.windows.filter { $0.display == f.display && eligible($0) }
+        func lcol(_ w: Window) -> Int? { (0..<2).first { inG(w, G, cs[$0]) } }
+        let fc = lcol(f)
+
+        func lapmoves(_ nL: Int, flip: Bool) -> Decision {
+            let ns = lapcols(nL)
+            var st = ctx.state; st[key] = .single(nL)
+            var cmds: [Command] = []
+            for w in lv {
+                guard let i = lcol(w) else { continue }
+                let j = flip && w.id == f.id ? 1 - i : i
+                cmds.append(.move(id: w.id, grid: lgrid(w, G, ns[j], true)))
+            }
+            return Decision(commands: cmds, state: st)
+        }
+
+        guard let fcol = fc else {
+            // erstes Anheften; maximiertes Fenster im Hintergrund kommt auf die andere Seite
+            var cmds: [Command] = [.focus(id: f.id, display: nil, grid: lgrid(f, G, cs[c], false))]
+            if let bg = lv.first(where: { $0.id != f.id && !$0.nativeFullscreen
+                && abs($0.frame.x - G.x) < tol && abs($0.frame.w - G.w) < tol && $0.frame.h >= 0.9 * G.h }) {
+                cmds.append(.move(id: bg.id, grid: lgrid(bg, G, cs[1 - c], false)))
+            }
+            return Decision(commands: cmds)
+        }
+        let w = cs[fcol].width
+        let other = lv.contains { $0.id != f.id && inG($0, G, cs[1 - fcol]) }
+        if c != fcol && !other { return lapmoves(12 - L, flip: true) }   // Gegenseite frei: hinüber, Breite bleibt
+        if c != fcol && w == 8 { return lapmoves(6, flip: true) }
+        let nw = c != fcol ? min(w + 2, 8) : ([8: 4, 4: 6, 6: 8][w] ?? 6)   // vergrößern bzw. ⅔ → ⅓ → ½ → ⅔
+        let nL = fcol == 0 ? nw : 12 - nw
+        return nL == L ? Decision() : lapmoves(nL, flip: false)
+    }
+
+    // MARK: Achtel/Sechstel (yabai-eights; Hochformat-Rückfall und ⌃⌥⇧)
+
+    func eights(_ pos: String) -> Decision {
+        guard let f = fw else { return Decision() }
+        let landscape: [String: Grid] = [
+            "tl": Grid(2, 4, 0, 0, 1, 1), "tc": Grid(2, 4, 1, 0, 2, 1), "tr": Grid(2, 4, 3, 0, 1, 1),
+            "bl": Grid(2, 4, 0, 1, 1, 1), "bc": Grid(2, 4, 1, 1, 2, 1), "br": Grid(2, 4, 3, 1, 1, 1),
+            "t1": Grid(2, 3, 0, 0, 1, 1), "t2": Grid(2, 3, 1, 0, 1, 1), "t3": Grid(2, 3, 2, 0, 1, 1),
+            "b1": Grid(2, 3, 0, 1, 1, 1), "b2": Grid(2, 3, 1, 1, 1, 1), "b3": Grid(2, 3, 2, 1, 1, 1),
+        ]
+        let portrait: [String: Grid] = [
+            "tl": Grid(4, 2, 0, 0, 1, 1), "tr": Grid(4, 2, 1, 0, 1, 1),
+            "tc": Grid(4, 2, 0, 1, 2, 1), "bc": Grid(4, 2, 0, 2, 2, 1),
+            "bl": Grid(4, 2, 0, 3, 1, 1), "br": Grid(4, 2, 1, 3, 1, 1),
+            "t1": Grid(3, 2, 0, 0, 1, 1), "t3": Grid(3, 2, 1, 0, 1, 1),
+            "t2": Grid(3, 2, 0, 1, 1, 1), "b2": Grid(3, 2, 1, 1, 1, 1),
+            "b1": Grid(3, 2, 0, 2, 1, 1), "b3": Grid(3, 2, 1, 2, 1, 1),
+        ]
+        guard let g = (land ? landscape : portrait)[pos] else { return Decision() }
+        return Decision(commands: [.focus(id: f.id, display: ext.index, grid: g)])
+    }
+
+    // MARK: Einstieg
+
+    public static let positions = ["tl", "tc", "tr", "bl", "bc", "br"]
+    public static let actions = positions + ["center", "left", "right", "q1", "q2", "q3", "q4",
+                                             "t1", "t2", "t3", "b1", "b2", "b3", "restack", "new"]
+
+    /// pos: Aktion; für "new" ist ctx.focusID das neue Fenster
+    public func decide(_ pos: String) -> Decision {
+        if pos == "restack" {
+            guard land && isExt else { return Decision() }
+            let cs = cols(lr)
+            var cmds: [Command] = []
+            for c in 0..<3 {
+                let col = column(c, cs)
+                if !col.isEmpty && !stacked(col) { cmds += regrid(cs, c, col) }
+            }
+            return Decision(commands: cmds)
+        }
+        guard let f = fw else { return Decision() }
+
+        switch pos {
+        case "new":
+            // neues Standardfenster auf dem externen Bildschirm (quer): unten in den Mittelstapel
+            guard isExt && land && f.display == ext.index && eligible(f) else { return Decision() }
+            // liegt es schon in einer Spalte (App öffnet an alter Stelle), dort lassen –
+            // restack verteilt die Spalte, falls es ein anderes Fenster überdeckt
+            if colof(f, cols(lr)) != nil { return Decision() }
+            return stackpos(1, 1)
+
+        case "center":
+            if land && isExt && vis.contains(where: { $0.id != f.id && colof($0, cols(lr)) != nil }) {
+                return stackpos(1, 1)
+            }
+            let (of, oG) = land ? (f.frame, F) : (swap(f.frame), swap(F))
+            let n = nextw(f.display == ext.index ? fit(of, oG, "c") : nil)
+            let s = start(n, "c")
+            let g = land ? Grid(1, 12, s, 0, n, 1) : Grid(12, 1, 0, s, 1, n)
+            return Decision(commands: [.focus(id: f.id, display: ext.index, grid: g)] + vacate(cols(lr), nil))
+
+        case "left", "right":
+            let c = pos == "left" ? 0 : 2
+            let cs = cols(lr)
+            if land && f.display == ext.index && isExt && vis.contains(where: { $0.id != f.id && colof($0, cs) != nil }) {
+                return stackpos(c, 1)
+            }
+            if let d = display(f.display), isBuiltin(d) { return laptop(pos == "left" ? 0 : 1) }
+            guard let G = display(f.display)?.frame else { return Decision() }
+            let a: Character = pos == "left" ? "l" : "r"
+            let n = nextw(fit(f.frame, G, a))
+            return Decision(commands: [.focus(id: f.id, display: nil, grid: Grid(1, 12, start(n, a), 0, n, 1))]
+                            + vacate(cols(lr), nil))
+
+        case "q1", "q2", "q3", "q4":
+            let q = ["q1": (0, 0), "q2": (1, 0), "q3": (0, 1), "q4": (1, 1)][pos]!
+            return Decision(commands: [.focus(id: f.id, display: nil, grid: Grid(2, 2, q.0, q.1, 1, 1))]
+                            + vacate(cols(lr), nil))
+
+        case "t1", "t2", "t3", "b1", "b2", "b3":
+            return eights(pos)
+
+        default:
+            guard let idx = Engine.positions.firstIndex(of: pos) else { return Decision() }
+            if !land { return eights(pos) }
+            return stackpos(idx % 3, idx / 3)
+        }
+    }
+}
