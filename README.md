@@ -1,15 +1,8 @@
 # stapelwart
 
-> **Sta·pel·wart**, *der* · [ˈʃtaːpl̩ˌvaʁt] · *German noun, masculine* · genitive *des Stapelwarts* · plural *die Stapelwarte*
->
-> **Etymology:** compound of *Stapel* (“stack, pile”, from Middle Low German *stapel*) and *-wart* (“keeper, warden”, from Old High German *wart*, as in *Torwart* “goalkeeper”, *Hauswart* “caretaker”).
->
-> **Meaning:**
->
-> 1. *(jocular)* one who watches over stacks and keeps them in order
-> 2. *(computing)* a macOS program that stacks windows in columns and closes the gap as soon as a window leaves
->
-> **Example:** “The window had barely closed when the Stapelwart had already filled the gap.”
+> **Sta·pel·wart**, *der* · [ˈʃtaːpl̩ˌvaʁt]
+> 
+> *Stapel* “stack/column” + *-wart* “keeper” - Stack-Keeper or Column-Keeper
 
 Lean, opinionated column-based window manager for a Macbook Air with a single large external screen:
 
@@ -17,8 +10,9 @@ Lean, opinionated column-based window manager for a Macbook Air with a single la
 - Two columns on the Macbook screen
 - Auto-resizing window stacks and column widths
 - Hotkeys
-- Works well with [Raycast](https://www.raycast.com) window movement
-- My personal replacement for [yabai](https://github.com/asmvik/yabai) and [skhd](https://github.com/asmvik/skhd)
+- Cycling between different widths
+- Works well with [Raycast](https://www.raycast.com) Window Management
+- My personal replacement for a cursed [Raycast](https://www.raycast.com)+[yabai](https://github.com/asmvik/yabai)+[skhd](https://github.com/asmvik/skhd) conbination
 
 ## Installation
 
