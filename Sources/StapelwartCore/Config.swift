@@ -4,7 +4,7 @@ import Foundation
 ///
 ///     # mods - key : aktion
 ///     ctrl + alt - 0x23  : tl
-///     ctrl + alt - left  : left   # ⌃⌥ ←
+///     ctrl + alt - left  : left
 ///     minw Calendar 680          # Mindestbreite einer App (px)
 ///     ignore-new Finder          # neue Fenster dieser App nicht einsortieren
 public struct Hotkey: Equatable, Sendable {
@@ -103,26 +103,26 @@ public struct Config: Equatable, Sendable {
     /// Startbelegung = bisherige skhdrc
     public static let defaultText = """
     # stapelwart – hotkeys in skhd syntax: mods - key : action
-    # keycodes = physical key position (ANSI layout)
+    # keycodes = physical position (ANSI): 0x23 P  0x21 [  0x1E ]  0x29 ;  0x27 '  0x2A \\
 
     # external monitor: column stacks (top / bottom; pressed again: column width)
-    ctrl + alt - 0x23 : tl      # ⌃⌥ P
-    ctrl + alt - 0x21 : tc      # ⌃⌥ [
-    ctrl + alt - 0x1E : tr      # ⌃⌥ ]
-    ctrl + alt - 0x29 : bl      # ⌃⌥ ;
-    ctrl + alt - 0x27 : bc      # ⌃⌥ '
-    ctrl + alt - 0x2A : br      # ⌃⌥ \\
+    ctrl + alt - 0x23 : tl
+    ctrl + alt - 0x21 : tc
+    ctrl + alt - 0x1E : tr
+    ctrl + alt - 0x29 : bl
+    ctrl + alt - 0x27 : bc
+    ctrl + alt - 0x2A : br
 
     # center / left / right
-    ctrl + alt - space : center # ⌃⌥ Space
-    ctrl + alt - left  : left   # ⌃⌥ ←
-    ctrl + alt - right : right  # ⌃⌥ →
+    ctrl + alt - space : center
+    ctrl + alt - left  : left
+    ctrl + alt - right : right
 
-    # quarters on the window's screen
-    ctrl + alt - 0x20 : q1      # ⌃⌥ U
-    ctrl + alt - 0x22 : q2      # ⌃⌥ I
-    ctrl + alt - 0x26 : q3      # ⌃⌥ J
-    ctrl + alt - 0x28 : q4      # ⌃⌥ K
+    # quarters on the window's screen: U I / J K
+    ctrl + alt - 0x20 : q1
+    ctrl + alt - 0x22 : q2
+    ctrl + alt - 0x26 : q3
+    ctrl + alt - 0x28 : q4
 
     # apps with a minimum width (px) – sit flush with the screen edge at ⅓
     minw Calendar 680
