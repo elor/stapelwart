@@ -1,0 +1,62 @@
+import AppKit
+import StapelwartCore
+
+// stapelwart                       – Hintergrunddienst (LaunchAgent)
+// stapelwart --simulate DIR ACTION – Trockenlauf mit yabai-JSON aus DIR (displays/spaces/windows/state.json),
+//                                    Ausgabe wie yabai-columns (für den Paritätstest)
+// stapelwart --action ACTION       – Aktion einmal ausführen (Debug, wirkt auf das fokussierte Fenster)
+// stapelwart --send ACTION         – Aktion an den laufenden Dienst schicken (wie ein Hotkey)
+// stapelwart --default-config      – eingebaute Startbelegung ausgeben
+// stapelwart --dump                – Momentaufnahme (Bildschirme, Spaces, Fenster, Fokus) ausgeben
+
+let args = CommandLine.arguments
+_ = NSApplication.shared   // nötig, damit NSScreen.visibleFrame die Menüleisten aller Bildschirme kennt
+
+if args.count >= 2 && args[1] == "--default-config" { print(Config.defaultText); exit(0) }
+
+if args.count >= 2 && args[1] == "--dump" {   // nur lesen: Momentaufnahme ausgeben
+    let s = System.snapshot()
+    print("eingebaut: \(s.builtinUUID)  fokus: \(s.focusID.map(String.init) ?? "–")  bedienungshilfen: \(AXIsProcessTrusted())")
+    for d in s.displays { print("display \(d.index) \(d.uuid) \(d.frame)") }
+    for sp in s.spaces { print("space \(sp.id) display=\(sp.display)") }
+    for w in s.windows {
+        let f = w.model.frame
+        print("win \(w.model.id) \(w.model.app) disp=\(w.model.display) x=\(Int(f.x)) y=\(Int(f.y)) w=\(Int(f.w)) h=\(Int(f.h)) std=\(w.model.standard) ax=\(w.element != nil)")
+    }
+    exit(0)
+}
+
+if args.count >= 4 && args[1] == "--simulate" {
+    let dir = URL(fileURLWithPath: args[2])
+    func read(_ n: String) -> Data { (try? Data(contentsOf: dir.appendingPathComponent(n))) ?? Data("[]".utf8) }
+    do {
+        let ctx = try YabaiJSON.context(displays: read("displays.json"), spaces: read("spaces.json"),
+                                        windows: read("windows.json"),
+                                        state: try? Data(contentsOf: dir.appendingPathComponent("state.json")),
+                                        builtinUUID: ProcessInfo.processInfo.environment["YC_BI"] ?? "")
+        let d = Engine(ctx).decide(args[3])
+        for c in d.commands { print(c) }
+        if let st = d.state { try YabaiJSON.encodeState(st).write(to: dir.appendingPathComponent("state.json")) }
+    } catch {
+        FileHandle.standardError.write(Data("Fehler: \(error)\n".utf8)); exit(1)
+    }
+    exit(0)
+}
+
+if args.count >= 3 && args[1] == "--send" {   // Aktion an den laufenden Dienst schicken
+    DistributedNotificationCenter.default().postNotificationName(Notification.Name("local.stapelwart.action"),
+                                                                 object: args[2], userInfo: nil, deliverImmediately: true)
+    exit(0)
+}
+
+if args.count >= 3 && args[1] == "--action" {
+    let d = Daemon.shared
+    d.loadConfig()
+    d.run(args[2])
+    exit(0)
+}
+
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)   // kein Dock-Symbol, kein Fokus
+Daemon.shared.start()
+app.run()
