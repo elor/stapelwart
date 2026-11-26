@@ -11,8 +11,8 @@ HL = {  # Taste → (Farbe, Aktion)
     "⌃": (C_MOD, ""), "⌥L": (C_MOD, ""),
     "P": (C_STACK, "tl"), "[": (C_STACK, "tc"), "]": (C_STACK, "tr"),
     ";": (C_STACK, "bl"), "'": (C_STACK, "bc"), "\\": (C_STACK, "br"),
-    "U": (C_QUAD, "q1"), "I": (C_QUAD, "q2"), "J": (C_QUAD, "q3"), "K": (C_QUAD, "q4"),
-    "space": (C_MOVE, "center"), "←": (C_MOVE, "left"), "→": (C_MOVE, "right"),
+    "U": (C_QUAD, "q1↖"), "I": (C_QUAD, "q2↗"), "J": (C_QUAD, "q3↙"), "K": (C_QUAD, "q4↘"),
+    "space": (C_STACK, "center"), "←": (C_MOVE, "left"), "→": (C_MOVE, "right"),
     "A": (C_MOVE, "1/4"), "S": (C_MOVE, "1/4"),
 }
 ROWS = [
@@ -26,9 +26,9 @@ ROWS = [
 LEGEND = [  # je Zeile zwei Einträge; Segmente: (Text, Code?) – Codes in Festbreitenschrift
     [(C_MOD, [("hold ", 0), ("⌃⌥", 1)]),
      (C_STACK, [("t", 1), ("/", 0), ("b", 1), (" top/bottom of the ", 0), ("l", 1), ("/", 0), ("c", 1), ("/", 0), ("r", 1),
-                (" left/center/right stack", 0)])],
-    [(C_QUAD, [("q1", 1), (" ↖ ", 0), ("q2", 1), (" ↗ ", 0), ("q3", 1), (" ↙ ", 0), ("q4", 1), (" ↘ quarters", 0)]),
-     (C_MOVE, [("center", 1), (" ", 0), ("left", 1), (" ", 0), ("right", 1), (" ", 0), ("max", 1), ("imize", 0), (" ", 0), ("1/4", 1), (" first/last fourth", 0)])],
+                (" left/center/right stack, ", 0), ("center", 1)])],
+    [(C_QUAD, [("quarters", 0)]),
+     (C_MOVE, [("left", 1), (" ", 0), ("right", 1), (" ", 0), ("max", 1), ("imize", 0), (" ", 0), ("1/4", 1), (" first/last fourth", 0)])],
 ]
 LEGEND_COL2 = 190   # x-Versatz der zweiten Spalte
 
@@ -109,8 +109,11 @@ def build():
         ty = y + h / 2 + fs * 0.35 - (5 if sub else 0)
         svg.append(f'<text x="{x + w / 2:.1f}" y="{ty:.1f}" font-size="{fs}" text-anchor="middle" fill="{fg}">{esc(text)}</text>')
         if sub:
+            # Pfeile (↖↗↙↘) in der Grundschrift, größer – in Menlo sind sie winzig
+            spans = "".join(f'<tspan font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="11">{ch}</tspan>'
+                            if ch in "↖↗↙↘" else esc(ch) for ch in sub)
             svg.append(f'<text x="{x + w / 2:.1f}" y="{y + h - 8:.1f}" font-size="9" text-anchor="middle" fill="{fg}" '
-                       f'font-family="Menlo, monospace">{sub}</text>')
+                       f'font-family="Menlo, monospace">{spans}</text>')
 
     y = kb_top
     for row in ROWS:
