@@ -1,20 +1,22 @@
-<p align="center"><img src="docs/logo.svg" width="128" alt="Stapelwart logo"></p>
+<p align="center">
+<img src="docs/logo.svg" width="128" alt="Stapelwart logo">
+<br>
+<b>Tiling window management which keeps the important things front and center.</b>
+</p>
 
-# stapelwart
-
+# About
 > **Sta·pel·wart**, *der* · [ˈʃtaːpl̩ˌvaʁt]
-> 
-> *Stapel* “stack/column” + *-wart* “keeper” - Stack-Keeper or Column-Keeper
+> Stapel: *stack/column*  +  -wart: *keeper*
 
-Lean, opinionated column-based window manager for a Macbook Air with a single large external screen:
+Why should my beautiful, large screen be split right in the middle, with a window border right where I'm looking?
+Stapelwart puts the main content front and center, with other windows neatly to both sides.
 
-- Three stacking columns on the external monitor
-- Two columns on the Macbook screen
-- Auto-resizing window stacks and column widths
-- Hotkeys
-- Cycling between different widths
-- Works well with [Raycast](https://www.raycast.com) Window Management
-- My personal replacement for a cursed [Raycast](https://www.raycast.com)+[yabai](https://github.com/asmvik/yabai)+[skhd](https://github.com/asmvik/skhd) conbination
+Stapelwart places windows in predefined, resizable columns. It's designed with a single large external screen in mind (4K 32", 5K2K 40", ultrawides should work well, too): dedicated placement keys move windows to the external screen, where a large center column holds the main content and other windows are stacked on both sides.
+
+Originally built on [yabai](https://github.com/asmvik/yabai) and [skhd](https://github.com/asmvik/skhd), and re-written from scratch to solve performance and reliability issues. Tested with German and English keyboard layouts.
+
+MacOS only - under Linux: use Hyprland instead.
+Under Windows: uninstall Windows, install Linux, then use Hyprland instead.
 
 ![Default keys](docs/keyboard.svg)
 
@@ -108,6 +110,6 @@ Automatic, no key needed:
 
 ## Limitations
 
-- Private macOS interfaces (SkyLight window events, `_AXUIElementGetWindow`, space IDs), may break with macOS updates
-- Minimum window sizes of some apps (e.g. Outlook ≥ 770 px) can make a window wider than its column
-- Slow apps apply new frames with a delay
+- Uses private macOS interfaces (SkyLight window events, `_AXUIElementGetWindow`, space IDs), may break with macOS updates
+- Minimum window sizes of some apps (e.g. Outlook ≥ 770 px) can make a window wider than its column. It's handled as best as it can, but edge cases can and will arise
+- Slow apps might apply new window sizes with a noticable delay
