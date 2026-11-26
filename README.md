@@ -1,62 +1,63 @@
 # stapelwart
 
-> **Sta·pel·wart**, *der* · [ˈʃtaːpl̩ˌvaʁt] · *Substantiv, maskulin* · Genitiv *des Stapelwarts* · Plural *die Stapelwarte*
+> **Sta·pel·wart**, *der* · [ˈʃtaːpl̩ˌvaʁt] · *German noun, masculine* · genitive *des Stapelwarts* · plural *die Stapelwarte*
 >
-> **Herkunft:** zusammengesetzt aus *Stapel* (mittelniederdeutsch *stapel* „Haufen, Stütze“) und *-wart* (althochdeutsch *wart* „Wächter, Hüter“, wie in *Torwart*, *Hauswart*).
+> **Etymology:** compound of *Stapel* (“stack, pile”, from Middle Low German *stapel*) and *-wart* (“keeper, warden”, from Old High German *wart*, as in *Torwart* “goalkeeper”, *Hauswart* “caretaker”).
 >
-> **Bedeutung:**
-> 1. *(scherzhaft)* jemand, der über Stapel wacht und für Ordnung in ihnen sorgt
-> 2. *(EDV)* Programm für macOS, das Fenster in Spalten stapelt und Lücken schließt, sobald ein Fenster geht
+> **Meaning:**
+> 1. *(jocular)* one who watches over stacks and keeps them in order
+> 2. *(computing)* a macOS program that stacks windows in columns and closes the gap as soon as a window leaves
 >
-> **Beispiel:** „Kaum war das Fenster zu, hatte der Stapelwart die Lücke schon geschlossen.“
+> **Example:** “The window had barely closed when the Stapelwart had already filled the gap.”
 
-Schlanker Fenstermanager für macOS: Spaltenstapel auf dem externen Monitor, zwei Spalten auf dem Laptop, Hotkeys im skhd-Format. Ersetzt yabai + skhd in einem einzigen Hintergrundprozess, ohne Polling.
+Lean window manager for macOS: column stacks on the external monitor, two columns on the laptop, hotkeys in skhd syntax. Replaces yabai + skhd with a single background process, no polling.
 
 ## Installation
 
 ```sh
-scripts/make-cert.sh   # einmalig: Codesigning-Zertifikat „Stapelwart lokal“ (stabile Signatur)
-scripts/install.sh     # bauen → ~/Applications/Stapelwart.app, signieren, LaunchAgent anlegen
-scripts/switch.sh      # skhd + yabai stoppen, Stapelwart starten
+scripts/make-cert.sh   # once: code-signing certificate "Stapelwart lokal" (stable signature)
+scripts/install.sh     # build → ~/Applications/Stapelwart.app, sign, set up LaunchAgent
+scripts/switch.sh      # stop skhd + yabai, start Stapelwart
 ```
 
-Danach unter Systemeinstellungen › Datenschutz & Sicherheit › Bedienungshilfen **Stapelwart** erlauben.
-Rückweg: `scripts/rollback.sh` startet yabai und skhd wieder.
+Then allow **Stapelwart** under System Settings › Privacy & Security › Accessibility.
+Way back: `scripts/rollback.sh` starts yabai and skhd again.
 
-## Konfiguration
+## Configuration
 
-`~/.config/stapelwart/stapelwartrc`, wird beim ersten Start angelegt und bei Änderungen sofort neu eingelesen. Vorlage: [`stapelwartrc.example`](stapelwartrc.example).
+`~/.config/stapelwart/stapelwartrc`, created on first start and reloaded on every change. Template: [`stapelwartrc.example`](stapelwartrc.example).
 
 ```
-# mods - key : aktion        (mods: ctrl alt shift cmd; key: Tastencode 0x.. oder Name)
+# mods - key : action        (mods: ctrl alt shift cmd; key: keycode 0x.. or name)
 ctrl + alt - 0x23  : tl
 ctrl + alt - left  : left
-minw Calendar 680            # Mindestbreite einer App in px
-ignore-new Finder            # neue Fenster nicht automatisch einsortieren
+minw Calendar 680            # minimum width of an app in px
+ignore-new Finder            # don't place this app's new windows automatically
 ```
 
-## Aktionen
+## Actions
 
-| Aktion | Wirkung |
+| Action | Effect |
 |---|---|
-| `tl tc tr` / `bl bc br` | externer Monitor: oben auf den Spaltenstapel legen bzw. unten drunter; erneut → Spaltenbreite ¼↔⅓ (Mitte ½↔⅓) |
-| `center` | in den Mittelstapel (unten), sonst frei zentriert ½ → ⅓ → ⅔ |
-| `left` `right` | extern: in die Seitenspalte; Laptop: zwei Spalten, ⅔ → ⅓ → ½, Gegenseite zieht mit |
-| `q1`–`q4` | Viertel auf dem Bildschirm des Fensters |
-| `t1 t2 t3` / `b1 b2 b3` | Sechstel auf dem externen Monitor |
+| `tl tc tr` / `bl bc br` | external monitor: put on top of the column stack / below it; again → column width ¼ ↔ ⅓ |
+| `center` | into the center stack (bottom); again → center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙; without a layout: free centering ½ → ⅓ → ⅔ |
+| `left` `right` | external: into the side column; laptop: two columns, ⅔ → ⅓ → ½, the other side follows |
+| `q1`–`q4` | quarters on the window's screen |
+| `t1 t2 t3` / `b1 b2 b3` | sixths on the external monitor |
 
-Automatisch, ohne Taste:
-- geschlossene oder ausgeblendete Fenster → die übrigen der Spalte rücken nach
-- verschobene Fenster (Maus, Raycast) → die alte Spalte rückt nach
-- neue Fenster auf dem externen Monitor → unten in den Mittelstapel
+Automatic, no key needed:
+- closed or hidden windows → the rest of the column moves up
+- moved windows (mouse, Raycast) → the old column closes the gap
+- new windows on the external monitor → bottom of the center stack, unless they already sit in a column
 
-## Diagnose
+## Diagnostics
 
-- `~/.cache/stapelwart.log`: Tasten, Ereignisse, Befehle
-- `stapelwart --dump`: Bildschirme, Spaces, Fenster, Fokus
-- `stapelwart --simulate DIR AKTION`: Trockenlauf
-- `swift run selftest`, `scripts/parity.sh`: Tests
+- `~/.cache/stapelwart.log`: keys, events, commands, corrections (`↻`, `≠`)
+- `stapelwart --dump`: screens, spaces, windows, focus
+- `stapelwart --send ACTION`: run an action in the running service
+- `stapelwart --simulate DIR ACTION`: dry run
+- `swift run selftest`, `scripts/parity.sh`: tests
 
-## Grenzen
+## Limitations
 
-Nutzt private macOS-Schnittstellen (SkyLight-Fensterereignisse, `_AXUIElementGetWindow`, Space-IDs), die nach macOS-Updates brechen können. Mindestgrößen und langsames Umsetzen einzelner Apps bleiben deren Eigenheit.
+Uses private macOS interfaces (SkyLight window events, `_AXUIElementGetWindow`, space IDs) that may break with macOS updates. Minimum sizes and slow frame updates of individual apps (e.g. Outlook ≥ 770 px) remain those apps' quirks.
