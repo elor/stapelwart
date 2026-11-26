@@ -1,0 +1,157 @@
+import AppKit
+import ApplicationServices
+import ColorSync
+import StapelwartCore
+
+// MARK: Private Schnittstellen (SkyLight / AX), wie yabai und alt-tab sie nutzen
+
+@_silgen_name("_AXUIElementGetWindow")
+func _AXUIElementGetWindow(_ element: AXUIElement, _ wid: UnsafeMutablePointer<CGWindowID>) -> AXError
+
+@_silgen_name("SLSMainConnectionID")
+func SLSMainConnectionID() -> Int32
+
+typealias SLSNotifyProc = @convention(c) (UInt32, UnsafeMutableRawPointer?, Int, UnsafeMutableRawPointer?, Int32) -> Void
+
+@_silgen_name("SLSRegisterConnectionNotifyProc")
+func SLSRegisterConnectionNotifyProc(_ cid: Int32, _ handler: SLSNotifyProc, _ event: UInt32, _ context: UnsafeMutableRawPointer?) -> Int32
+
+@_silgen_name("SLSRequestNotificationsForWindows")
+func SLSRequestNotificationsForWindows(_ cid: Int32, _ windows: UnsafePointer<UInt32>, _ count: Int32) -> Int32
+
+@_silgen_name("SLSManagedDisplayGetCurrentSpace")
+func SLSManagedDisplayGetCurrentSpace(_ cid: Int32, _ displayUUID: CFString) -> UInt64
+
+// MARK: Momentaufnahme
+
+/// Ein sichtbares Fenster mit frischem AX-Element (nie über Aufrufe hinweg gemerkt)
+struct LiveWindow {
+    var model: Window
+    var pid: pid_t
+    var element: AXUIElement?
+    var title: String
+}
+
+struct Snapshot {
+    var displays: [Display]
+    var spaces: [Space]
+    var windows: [LiveWindow]
+    var focusID: Int?
+    var builtinUUID: String
+
+    func live(_ id: Int) -> LiveWindow? { windows.first { $0.model.id == id } }
+
+    func context(state: LayoutState, minWidths: [String: Double], focus: Int? = nil) -> Context {
+        Context(displays: displays, spaces: spaces, windows: windows.map(\.model), focusID: focus ?? focusID,
+                state: state, builtinUUID: builtinUUID, minWidths: minWidths)
+    }
+}
+
+enum System {
+    static let cid = SLSMainConnectionID()
+    static let ownPID = ProcessInfo.processInfo.processIdentifier
+
+    static func axAttr<T>(_ el: AXUIElement, _ name: String) -> T? {
+        var v: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success else { return nil }
+        return v as? T
+    }
+
+    static func windowID(_ el: AXUIElement) -> Int? {
+        var wid: CGWindowID = 0
+        return _AXUIElementGetWindow(el, &wid) == .success && wid != 0 ? Int(wid) : nil
+    }
+
+    static func appElement(_ pid: pid_t) -> AXUIElement {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.3)   // hängende Apps blockieren nicht lange
+        return app
+    }
+
+    static func uuid(_ id: CGDirectDisplayID) -> String {
+        guard let u = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return "" }
+        return CFUUIDCreateString(nil, u) as String
+    }
+
+    static func snapshot() -> Snapshot {
+        // Bildschirme: nutzbare Fläche (visibleFrame) in Koordinaten oben links
+        let mainH = CGDisplayBounds(CGMainDisplayID()).height
+        var displays: [Display] = [], spaces: [Space] = [], fulls: [(Int, CGRect)] = []
+        var builtin = ""
+        for (i, s) in NSScreen.screens.enumerated() {
+            guard let num = s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { continue }
+            let did = CGDirectDisplayID(num.uint32Value)
+            let u = uuid(did)
+            if CGDisplayIsBuiltin(did) != 0 { builtin = u }
+            let vf = s.visibleFrame
+            let usable = Rect(x: vf.minX, y: mainH - vf.maxY, w: vf.width, h: vf.height)
+            displays.append(Display(index: i + 1, uuid: u, frame: usable))
+            fulls.append((i + 1, CGDisplayBounds(did)))
+            spaces.append(Space(id: SLSManagedDisplayGetCurrentSpace(cid, u as CFString), display: i + 1, visible: true))
+        }
+
+        func displayOf(_ r: CGRect) -> Int {
+            let c = CGPoint(x: r.midX, y: r.midY)
+            if let d = fulls.first(where: { $0.1.contains(c) }) { return d.0 }
+            return fulls.max { $0.1.intersection(r).area < $1.1.intersection(r).area }?.0 ?? 1
+        }
+
+        // Fenster: was macOS wirklich zeigt (Layer 0), AX-Elemente frisch je App
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        var axByPID: [pid_t: [Int: AXUIElement]] = [:]
+        var windows: [LiveWindow] = []
+        for w in info {
+            guard (w[kCGWindowLayer as String] as? Int) == 0,
+                  let id = w[kCGWindowNumber as String] as? Int,
+                  let pid = w[kCGWindowOwnerPID as String] as? pid_t, pid != ownPID,
+                  ((w[kCGWindowAlpha as String] as? Double) ?? 1) > 0,
+                  let bd = w[kCGWindowBounds as String] as? NSDictionary,
+                  let b = CGRect(dictionaryRepresentation: bd), b.width > 1, b.height > 1 else { continue }
+            if axByPID[pid] == nil {
+                var map: [Int: AXUIElement] = [:]
+                if let els: [AXUIElement] = axAttr(appElement(pid), kAXWindowsAttribute) {
+                    for el in els { if let wid = windowID(el) { map[wid] = el } }
+                }
+                axByPID[pid] = map
+            }
+            let el = axByPID[pid]?[id]
+            let subrole: String? = el.flatMap { axAttr($0, kAXSubroleAttribute) }
+            let full: Bool = el.flatMap { axAttr($0, "AXFullScreen") } ?? false
+            let title: String = el.flatMap { axAttr($0, kAXTitleAttribute) } ?? ""
+            let model = Window(id: id, app: w[kCGWindowOwnerName as String] as? String ?? "",
+                               display: displayOf(b), frame: Rect(x: b.minX, y: b.minY, w: b.width, h: b.height),
+                               visible: true, standard: subrole == (kAXStandardWindowSubrole as String),
+                               nativeFullscreen: full)
+            windows.append(LiveWindow(model: model, pid: pid, element: el, title: title))
+        }
+        return Snapshot(displays: displays, spaces: spaces, windows: windows, focusID: focusedWindowID(), builtinUUID: builtin)
+    }
+
+    /// Fokus frisch: vorderste App → ihr fokussiertes Fenster (nicht yabais „has-focus“)
+    static func focusedWindowID() -> Int? {
+        guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+        guard let el: AXUIElement = axAttr(appElement(app.processIdentifier), kAXFocusedWindowAttribute) else { return nil }
+        return windowID(el)
+    }
+
+    static var mouseDown: Bool { CGEventSource.buttonState(.combinedSessionState, button: .left) }
+
+    /// Position + Größe so setzen, dass auch Ghostty beides übernimmt (wie yabai):
+    /// AXEnhancedUserInterface kurz aus, dann Größe → Position → Größe
+    static func setFrame(_ el: AXUIElement, pid: pid_t, _ r: Rect) -> Bool {
+        let app = appElement(pid)
+        let enhanced: Bool = axAttr(app, "AXEnhancedUserInterface") ?? false
+        if enhanced { AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanFalse) }
+        defer { if enhanced { AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue) } }
+        var size = CGSize(width: r.w, height: r.h), pos = CGPoint(x: r.x, y: r.y)
+        guard let sv = AXValueCreate(.cgSize, &size), let pv = AXValueCreate(.cgPoint, &pos) else { return false }
+        AXUIElementSetAttributeValue(el, kAXSizeAttribute as CFString, sv)
+        let ok = AXUIElementSetAttributeValue(el, kAXPositionAttribute as CFString, pv) == .success
+        AXUIElementSetAttributeValue(el, kAXSizeAttribute as CFString, sv)
+        return ok
+    }
+}
+
+extension CGRect {
+    var area: CGFloat { isNull ? 0 : width * height }
+}
