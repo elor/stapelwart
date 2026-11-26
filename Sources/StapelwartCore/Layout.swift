@@ -313,6 +313,49 @@ public struct Engine {
         return Decision(commands: [.focus(id: f.id, display: nil, grid: Grid(1, 1, 0, 0, 1, 1))] + vacate(cs, nil))
     }
 
+    /// First/Last Fourth (Raycast): Fenster in die linke/rechte Spalte, die Spalte auf ¼ Breite
+    func fourth(_ side: Int) -> Decision {
+        guard let f = fw, let d = display(f.display) else { return Decision() }
+        if land && isExt && f.display == ext.index {
+            let (l, r) = lr
+            let nlr = side == 0 ? (3, r) : (l, 3)
+            let c = side == 0 ? 0 : 2
+            var d1 = retoggle(cols(lr), nlr)              // Spalten auf neue Breiten, Mitglieder ziehen mit
+            // Lage nach Schritt 1 vorausrechnen, dann (falls nötig) unten in den Stapel einreihen
+            var ws = ctx.windows
+            for cmd in d1.commands {
+                if let i = ws.firstIndex(where: { $0.id == cmd.id }), case let .move(_, g) = cmd {
+                    ws[i].frame = g.rect(on: F)
+                }
+            }
+            var c2 = ctx; c2.windows = ws; c2.state = d1.state ?? ctx.state
+            let e2 = Engine(c2)
+            if e2.colof(ws.first { $0.id == f.id }!, e2.cols(nlr)) != c {
+                let d2 = e2.stackpos(c, 1)
+                for cmd in d2.commands {
+                    d1.commands.removeAll { $0.id == cmd.id }
+                    d1.commands.append(cmd)
+                }
+            }
+            return d1
+        }
+        if isBuiltin(d) {
+            let key = "L" + spaceKey(f.display)
+            var L = 6
+            if case let .single(v)? = ctx.state[key] { L = v }
+            let G = d.frame, cs = lapcols(L), nL = side == 0 ? 3 : 9, ns = lapcols(nL)
+            var st = ctx.state; st[key] = .single(nL)
+            var cmds: [Command] = [.focus(id: f.id, display: nil, grid: lgrid(f, G, ns[side], false))]
+            for w in ctx.windows where w.id != f.id && w.display == f.display && eligible(w) {
+                if let i = (0..<2).first(where: { inG(w, G, cs[$0]) }) {
+                    cmds.append(.move(id: w.id, grid: lgrid(w, G, ns[i], true)))
+                }
+            }
+            return Decision(commands: cmds, state: st)
+        }
+        return Decision(commands: [.focus(id: f.id, display: nil, grid: Grid(1, 4, side == 0 ? 0 : 3, 0, 1, 1))])
+    }
+
     // MARK: Achtel (Hochformat-Rückfall für tl–br, aus yabai-eights)
 
     func eights(_ pos: String) -> Decision {
@@ -333,7 +376,8 @@ public struct Engine {
     // MARK: Einstieg
 
     public static let positions = ["tl", "tc", "tr", "bl", "bc", "br"]
-    public static let actions = positions + ["center", "left", "right", "q1", "q2", "q3", "q4", "maximize", "restack", "new"]
+    public static let actions = positions + ["center", "left", "right", "q1", "q2", "q3", "q4", "maximize",
+                                             "first-fourth", "last-fourth", "restack", "new"]
 
     /// pos: Aktion; für "new" ist ctx.focusID das neue Fenster.
     /// Danach Laptop-Ausgleich: bleibt in einer Laptop-Spalte nur eine Stapelhälfte übrig
@@ -444,6 +488,9 @@ public struct Engine {
 
         case "maximize":
             return maximize()
+
+        case "first-fourth", "last-fourth":
+            return fourth(pos == "first-fourth" ? 0 : 1)
 
         case "q1", "q2", "q3", "q4":
             let q = ["q1": (0, 0), "q2": (1, 0), "q3": (0, 1), "q4": (1, 1)][pos]!
