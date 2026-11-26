@@ -243,6 +243,12 @@ struct EngineTests {
         expect(d2.state?["L10"] == .single(9))
         expect(d2.commands.contains(.focus(id: 9, display: nil, grid: Grid(1, 12, 9, 0, 3, 1))))
         expect(d2.commands.contains(.move(id: 1, grid: Grid(1, 12, 0, 0, 9, 1))))
+        // Laptop: Obsidian maximiert, Terminal → first-fourth: Terminal links ¼, Obsidian rechts ¾
+        let mx = [Window(id: 5, app: "O", display: 1, frame: Rect(x: 0, y: 0, w: 1710, h: 1112)),
+                  Window(id: 6, app: "T", display: 1, frame: Rect(x: 1282, y: 0, w: 428, h: 1112))]
+        let d3 = Engine(ctx(mx, focus: 6, state: ["L10": .single(6)])).decide("first-fourth")
+        expect(d3.commands == [.focus(id: 6, display: nil, grid: Grid(1, 12, 0, 0, 3, 1)),
+                               .move(id: 5, grid: Grid(1, 12, 3, 0, 9, 1))])
     }
 
     func testHiddenWindowsDoNotBlockRestack() {

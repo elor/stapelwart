@@ -346,9 +346,17 @@ public struct Engine {
             let G = d.frame, cs = lapcols(L), nL = side == 0 ? 3 : 9, ns = lapcols(nL)
             var st = ctx.state; st[key] = .single(nL)
             var cmds: [Command] = [.focus(id: f.id, display: nil, grid: lgrid(f, G, ns[side], false))]
-            for w in ctx.windows where w.id != f.id && w.display == f.display && eligible(w) {
-                if let i = (0..<2).first(where: { inG(w, G, cs[$0]) }) {
-                    cmds.append(.move(id: w.id, grid: lgrid(w, G, ns[i], true)))
+            let others = ctx.windows.filter { $0.id != f.id && $0.display == f.display && eligible($0) && !$0.nativeFullscreen }
+            func lcol(_ w: Window) -> Int? { (0..<2).first { inG(w, G, cs[$0]) } }
+            for w in others { if let i = lcol(w) { cmds.append(.move(id: w.id, grid: lgrid(w, G, ns[i], true))) } }
+            // Gegenseite frei: das andere Fenster dorthin (wie bei ←/→) – was in der Zielspalte steht,
+            // sonst das vorderste Fenster ohne Spalte (z. B. maximiert) → die verbleibenden ¾
+            if !others.contains(where: { lcol($0) == 1 - side }) {
+                let inTarget = others.filter { lcol($0) == side }
+                let movers = inTarget.isEmpty ? Array(others.filter { lcol($0) == nil }.prefix(1)) : inTarget
+                for w in movers {
+                    cmds.removeAll { $0.id == w.id }
+                    cmds.append(.move(id: w.id, grid: lgrid(w, G, ns[1 - side], !inTarget.isEmpty)))
                 }
             }
             return Decision(commands: cmds, state: st)
