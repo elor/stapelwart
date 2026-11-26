@@ -103,15 +103,15 @@ public struct Config: Equatable, Sendable {
     /// Startbelegung = bisherige skhdrc
     public static let defaultText = """
     # stapelwart – hotkeys in skhd syntax: mods - key : action
-    # keycodes = physical key position (ANSI layout)
+    # keycodes = physical key position; comments: US key / German key
 
     # external monitor: column stacks (top / bottom; pressed again: column width)
     ctrl + alt - 0x23 : tl      # ⌃⌥ P
-    ctrl + alt - 0x21 : tc      # ⌃⌥ [
-    ctrl + alt - 0x1E : tr      # ⌃⌥ ]
-    ctrl + alt - 0x29 : bl      # ⌃⌥ ;
-    ctrl + alt - 0x27 : bc      # ⌃⌥ '
-    ctrl + alt - 0x2A : br      # ⌃⌥ \\
+    ctrl + alt - 0x21 : tc      # ⌃⌥ [ / Ü
+    ctrl + alt - 0x1E : tr      # ⌃⌥ ] / +
+    ctrl + alt - 0x29 : bl      # ⌃⌥ ; / Ö
+    ctrl + alt - 0x27 : bc      # ⌃⌥ ' / Ä
+    ctrl + alt - 0x2A : br      # ⌃⌥ \\ / #
 
     # center / left / right
     ctrl + alt - space : center # ⌃⌥ Space

@@ -17,27 +17,30 @@ Lean, opinionated column-based window manager for a Macbook Air with a single la
 ## Installation
 
 ```sh
-make cert      # once: code-signing certificate "Stapelwart lokal" (stable signature)
-make install   # build → ~/Applications/Stapelwart.app, sign, start LaunchAgent
+make cert      # once: create self-signed certificate for the app.
+               # required for updates without re-allowing all permissions
+ 
+make install   # builds, installs and starts ~/Applications/Stapelwart.app
 ```
 
 Then allow **Stapelwart** under System Settings › Privacy & Security › Accessibility.
+You'll be notified about Stapelwart running in the background, too.
 
 ## Configuration
 
-`~/.config/stapelwart/stapelwartrc`, created on first start and re-read automatically on changes. Syntax: `mods - key : action` with mods `ctrl alt shift cmd` and key as keycode `0x..` or name (`left right up down space return tab escape`, letters, digits, `f1`–`f12`). Full default (also in [`stapelwartrc.example`](stapelwartrc.example)):
+`~/.config/stapelwart/stapelwartrc` created on first start and re-read automatically on changes. Syntax: `mods - key : action` with mods `ctrl alt shift cmd` and key as keycode `0x..` or name (`left right up down space return tab escape`, letters, digits, `f1`–`f12`). Full default (also in [`stapelwartrc.example`](stapelwartrc.example)):
 
 ```
 # stapelwart – hotkeys in skhd syntax: mods - key : action
-# keycodes = physical key position (ANSI layout)
+# keycodes = physical key position; comments: US key / German key
 
 # external monitor: column stacks (top / bottom; pressed again: column width)
 ctrl + alt - 0x23 : tl      # ⌃⌥ P
-ctrl + alt - 0x21 : tc      # ⌃⌥ [
-ctrl + alt - 0x1E : tr      # ⌃⌥ ]
-ctrl + alt - 0x29 : bl      # ⌃⌥ ;
-ctrl + alt - 0x27 : bc      # ⌃⌥ '
-ctrl + alt - 0x2A : br      # ⌃⌥ \
+ctrl + alt - 0x21 : tc      # ⌃⌥ [ / Ü
+ctrl + alt - 0x1E : tr      # ⌃⌥ ] / +
+ctrl + alt - 0x29 : bl      # ⌃⌥ ; / Ö
+ctrl + alt - 0x27 : bc      # ⌃⌥ ' / Ä
+ctrl + alt - 0x2A : br      # ⌃⌥ \ / #
 
 # center / left / right
 ctrl + alt - space : center # ⌃⌥ Space
