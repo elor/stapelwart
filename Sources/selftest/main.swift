@@ -1,0 +1,127 @@
+// Selbsttest ohne XCTest/swift-testing (nur Kommandozeilen-Toolchain): swift run selftest
+import Foundation
+import StapelwartCore
+
+var failures = 0, checks = 0
+func expect(_ ok: @autoclosure () -> Bool, file: String = #fileID, line: Int = #line) {
+    checks += 1
+    if !ok() { failures += 1; print("✗ \(file):\(line)") }
+}
+
+struct ConfigTests {
+    func testDefaultConfigParsesCleanly() {
+        let c = Config.parse(Config.defaultText)
+        expect(c.errors == [])
+        expect(c.hotkeys.count == 19)
+        expect(c.minWidths["Calendar"] == 680)
+    }
+
+    func testSkhdSyntax() {
+        let c = Config.parse("""
+        ctrl + alt - 0x23 : tl   # Kommentar
+        ctrl + alt + shift - left : left
+        cmd - space : center
+        """)
+        expect(c.errors == [])
+        expect(c.hotkeys[0] == Hotkey(keyCode: 0x23, ctrl: true, alt: true, action: "tl", line: 1))
+        expect(c.hotkeys[1].keyCode == 0x7B)
+        expect(c.hotkeys[1].shift)
+        expect(c.hotkeys[2] == Hotkey(keyCode: 0x31, cmd: true, action: "center", line: 3))
+    }
+
+    func testErrorsCarryLineNumbers() {
+        let c = Config.parse("ctrl - 0x23 : fliegen\nhyper - p : tl\nctrl - nope : tl\nminw Calendar\n")
+        expect(c.hotkeys == [])
+        expect(c.errors.map { String($0.prefix(8)) } == ["Zeile 1:", "Zeile 2:", "Zeile 3:", "Zeile 4:"])
+    }
+
+    func testMinwAndIgnoreNew() {
+        let c = Config.parse("minw Microsoft Teams 900\nignore-new Finder\n")
+        expect(c.minWidths["Microsoft Teams"] == 900)
+        expect(c.ignoreNew == ["Finder"])
+    }
+}
+
+struct EngineTests {
+    // erfundene Anordnung: Laptop 1710×1112, externer Monitor 2560×1440 rechts daneben
+    let laptop = Display(index: 1, uuid: "BUILTIN", frame: Rect(x: 0, y: 0, w: 1710, h: 1112))
+    let ext = Display(index: 2, uuid: "EXT", frame: Rect(x: 1710, y: 0, w: 2560, h: 1440))
+    var spaces: [Space] { [Space(id: 11, display: 2, visible: true), Space(id: 10, display: 1, visible: true)] }
+
+    func ctx(_ ws: [Window], focus: Int?, state: LayoutState = [:]) -> Context {
+        Context(displays: [laptop, ext], spaces: spaces, windows: ws, focusID: focus, state: state, builtinUUID: "BUILTIN")
+    }
+
+    func testGridRect() {
+        expect(Grid(2, 12, 3, 1, 6, 1).rect(on: Rect(x: 1710, y: 0, w: 2400, h: 1400)) == Rect(x: 2310, y: 700, w: 1200, h: 700))
+    }
+
+    func testNewWindowGoesBottomOfCenterStack() {
+        let ws = [Window(id: 4, app: "A", display: 2, frame: Rect(x: 1710 + 640, y: 0, w: 1280, h: 1440)),
+                  Window(id: 9, app: "B", display: 2, frame: Rect(x: 2000, y: 300, w: 900, h: 700))]
+        let d = Engine(ctx(ws, focus: 9)).decide("new")
+        expect(d.commands == [.focus(id: 9, display: 2, grid: Grid(2, 12, 3, 1, 6, 1)),
+                                    .move(id: 4, grid: Grid(2, 12, 3, 0, 6, 1))])
+    }
+
+    func testNewWindowAlreadyInColumnStays() {
+        // neues Fenster liegt schon genau in der rechten Spalte (¼) → nicht in die Mitte holen
+        let ws = [Window(id: 4, app: "A", display: 2, frame: Rect(x: 1710 + 640, y: 0, w: 1280, h: 1440)),
+                  Window(id: 9, app: "B", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 1440))]
+        expect(Engine(ctx(ws, focus: 9)).decide("new") == Decision())
+    }
+
+    func testNewWindowOnLaptopIsIgnored() {
+        let ws = [Window(id: 9, app: "B", display: 1, frame: Rect(x: 100, y: 100, w: 600, h: 400))]
+        expect(Engine(ctx(ws, focus: 9)).decide("new") == Decision())
+    }
+
+    func testNewDialogIsIgnored() {
+        let ws = [Window(id: 9, app: "B", display: 2, frame: Rect(x: 2000, y: 300, w: 400, h: 200), standard: false)]
+        expect(Engine(ctx(ws, focus: 9)).decide("new") == Decision())
+    }
+
+    func testCenterCycleHalfThirdTwoThirds() {
+        // Mitte ⅓ (Zustand [4,4]) → ⅔, Seiten ⅙; dann ⅔ → ½, Seiten ¼
+        let c = 2560.0 / 12
+        let w1 = [Window(id: 2, app: "A", display: 2, frame: Rect(x: 1710, y: 0, w: 4 * c, h: 1440)),
+                  Window(id: 4, app: "B", display: 2, frame: Rect(x: 1710 + 4 * c, y: 0, w: 4 * c, h: 720)),
+                  Window(id: 9, app: "C", display: 2, frame: Rect(x: 1710 + 4 * c, y: 720, w: 4 * c, h: 720))]
+        let d1 = Engine(ctx(w1, focus: 9, state: ["11": .pair(4, 4)])).decide("center")
+        expect(d1.state?["11"] == .pair(2, 2))
+        expect(d1.commands.contains(.move(id: 9, grid: Grid(2, 12, 2, 1, 8, 1))))
+        expect(d1.commands.contains(.move(id: 2, grid: Grid(1, 12, 0, 0, 2, 1))))
+        let w2 = [Window(id: 2, app: "A", display: 2, frame: Rect(x: 1710, y: 0, w: 2 * c, h: 1440)),
+                  Window(id: 4, app: "B", display: 2, frame: Rect(x: 1710 + 2 * c, y: 0, w: 8 * c, h: 720)),
+                  Window(id: 9, app: "C", display: 2, frame: Rect(x: 1710 + 2 * c, y: 720, w: 8 * c, h: 720))]
+        let d2 = Engine(ctx(w2, focus: 9, state: ["11": .pair(2, 2)])).decide("center")
+        expect(d2.state?["11"] == .pair(3, 3))
+        expect(d2.commands.contains(.move(id: 9, grid: Grid(2, 12, 3, 1, 6, 1))))
+        // Seitenspalte aus ⅙: eigener Druck → ¼
+        let d3 = Engine(ctx(w2, focus: 2, state: ["11": .pair(2, 2)])).decide("tl")
+        expect(d3.state?["11"] == .pair(3, 2))
+    }
+
+    func testHiddenWindowsDoNotBlockRestack() {
+        // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
+        let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
+        let d = Engine(ctx(ws, focus: nil)).decide("restack")
+        expect(d.commands == [.move(id: 5, grid: Grid(1, 12, 9, 0, 3, 1))])
+    }
+}
+
+let configTests = ConfigTests()
+configTests.testDefaultConfigParsesCleanly()
+configTests.testSkhdSyntax()
+configTests.testErrorsCarryLineNumbers()
+configTests.testMinwAndIgnoreNew()
+let engineTests = EngineTests()
+engineTests.testGridRect()
+engineTests.testNewWindowGoesBottomOfCenterStack()
+engineTests.testNewWindowAlreadyInColumnStays()
+engineTests.testNewWindowOnLaptopIsIgnored()
+engineTests.testNewDialogIsIgnored()
+engineTests.testCenterCycleHalfThirdTwoThirds()
+engineTests.testHiddenWindowsDoNotBlockRestack()
+print("selftest: \(checks - failures)/\(checks) ok")
+if failures > 0 { exit(1) }
