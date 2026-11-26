@@ -29,26 +29,26 @@ Then allow **Stapelwart** under System Settings › Privacy & Security › Acces
 
 ```
 # stapelwart – hotkeys in skhd syntax: mods - key : action
-# keycodes = physical position (ANSI): 0x23 P  0x21 [  0x1E ]  0x29 ;  0x27 '  0x2A \
+# keycodes = physical key position (ANSI layout)
 
 # external monitor: column stacks (top / bottom; pressed again: column width)
-ctrl + alt - 0x23 : tl
-ctrl + alt - 0x21 : tc
-ctrl + alt - 0x1E : tr
-ctrl + alt - 0x29 : bl
-ctrl + alt - 0x27 : bc
-ctrl + alt - 0x2A : br
+ctrl + alt - 0x23 : tl      # ⌃⌥ P
+ctrl + alt - 0x21 : tc      # ⌃⌥ [
+ctrl + alt - 0x1E : tr      # ⌃⌥ ]
+ctrl + alt - 0x29 : bl      # ⌃⌥ ;
+ctrl + alt - 0x27 : bc      # ⌃⌥ '
+ctrl + alt - 0x2A : br      # ⌃⌥ \
 
 # center / left / right
-ctrl + alt - space : center
-ctrl + alt - left  : left
-ctrl + alt - right : right
+ctrl + alt - space : center # ⌃⌥ Space
+ctrl + alt - left  : left   # ⌃⌥ ←
+ctrl + alt - right : right  # ⌃⌥ →
 
-# quarters on the window's screen: U I / J K
-ctrl + alt - 0x20 : q1
-ctrl + alt - 0x22 : q2
-ctrl + alt - 0x26 : q3
-ctrl + alt - 0x28 : q4
+# quarters on the window's screen
+ctrl + alt - 0x20 : q1      # ⌃⌥ U
+ctrl + alt - 0x22 : q2      # ⌃⌥ I
+ctrl + alt - 0x26 : q3      # ⌃⌥ J
+ctrl + alt - 0x28 : q4      # ⌃⌥ K
 
 # apps with a minimum width (px) – sit flush with the screen edge at ⅓
 minw Calendar 680
@@ -59,13 +59,13 @@ minw Calendar 680
 
 ## Actions
 
-| Action / key              | External monitor                                                                                                | Laptop screen                                                               |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `tl` `tc` `tr` · ⌃⌥ P [ ] | on top of the left / center / right stack<br>again: column width ¼ ↔ ⅓ (center ½ → ⅓ → ⅔)                       | same, if there is no external monitor                                       |
-| `bl` `bc` `br` · ⌃⌥ ; ' \ | below the left / center / right stack<br>again: as above                                                        | same, if there is no external monitor                                       |
-| `center` · ⌃⌥ Space       | bottom of the center stack, without a layout: free centering<br>again: center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙ (free: ½ → ⅓ → ⅔) | same, if there is no external monitor                                       |
-| `left` `right` · ⌃⌥ ← →   | bottom of the side column<br>again / already in it: width ¼ ↔ ⅓, position kept                                  | two columns; own side ⅔ → ⅓ → ½, other side grows, the other column follows |
-| `q1`–`q4` · ⌃⌥ U I J K    | quarter of the window's screen                                                                                  | quarter of the screen,<br>aligns to columns                                 |
+| Action         | External monitor                                                                                                                  | Laptop screen                                                               |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `tl` `tc` `tr` | on top of the left / center / right stack<br>again: column width ¼ ↔ ⅓ (center ½ → ⅓ → ⅔)                                         | same, if there is no external monitor                                       |
+| `bl` `bc` `br` | below the left / center / right stack<br>again: as above                                                                          | same, if there is no external monitor                                       |
+| `center`       | bottom of the center stack, without a layout: free centering<br>again: center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙ (free: ½ → ⅓ → ⅔) | same, if there is no external monitor                                       |
+| `left` `right` | bottom of the side column<br>again / already in it: width ¼ ↔ ⅓, position kept                                                    | two columns; own side ⅔ → ⅓ → ½, other side grows, the other column follows |
+| `q1`–`q4`      | quarter of the window's screen                                                                                                    | quarter of the screen,<br>aligns to columns                                 |
 
 Automatic, no key needed:
 
