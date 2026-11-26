@@ -77,8 +77,20 @@ public struct Engine {
         vis.filter { $0.id != excluding && colof($0, cs) == c }.sorted { $0.frame.y < $1.frame.y }
     }
 
+    /// Spalte gleichmäßig verteilen. Fenster, die schon genau in einen Platz passen, behalten ihn
+    /// (z. B. ein wieder eingeblendetes Fenster an alter Stelle); die übrigen füllen die freien
+    /// Plätze nach ihrer Mitte – nicht nach der Oberkante, die bei voller Höhe mit einem
+    /// Nachbarn gleich sein kann.
     func regrid(_ cs: [Col], _ c: Int, _ ws: [Window]) -> [Command] {
-        ws.indices.map { .move(id: ws[$0].id, grid: Grid(ws.count, 12, cs[c].start, $0, cs[c].width, 1)) }
+        let k = ws.count
+        var slot = [Int?](repeating: nil, count: k)     // Platz → Index in ws
+        var placed = Set<Int>()
+        for (wi, w) in ws.enumerated() {
+            if let i = (0..<k).first(where: { slot[$0] == nil && fits(w, k, $0) }) { slot[i] = wi; placed.insert(wi) }
+        }
+        var rest = ws.indices.filter { !placed.contains($0) }.sorted { ws[$0].frame.midY < ws[$1].frame.midY }
+        for i in 0..<k where slot[i] == nil { slot[i] = rest.removeFirst() }
+        return (0..<k).map { i in .move(id: ws[slot[i]!].id, grid: Grid(k, 12, cs[c].start, i, cs[c].width, 1)) }
     }
 
     /// Fokusfenster verlässt seine Spalte (Ziel newc, nil = keine Spalte): die übrigen teilen sich die Höhe

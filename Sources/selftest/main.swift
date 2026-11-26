@@ -102,6 +102,16 @@ struct EngineTests {
         expect(d3.state?["11"] == .pair(3, 2))
     }
 
+    func testRestackKeepsWindowInItsSlot() {
+        // rechts: wieder eingeblendetes Fenster (oben, halbe Höhe) + Nachbar in voller Höhe
+        // (gleiche Oberkante) → das obere bleibt oben, der Nachbar kommt halbiert nach unten
+        let ws = [Window(id: 6, app: "B", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 1440)),
+                  Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
+        let d = Engine(ctx(ws, focus: nil)).decide("restack")
+        expect(d.commands.contains(.move(id: 5, grid: Grid(2, 12, 9, 0, 3, 1))))
+        expect(d.commands.contains(.move(id: 6, grid: Grid(2, 12, 9, 1, 3, 1))))
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -122,6 +132,7 @@ engineTests.testNewWindowAlreadyInColumnStays()
 engineTests.testNewWindowOnLaptopIsIgnored()
 engineTests.testNewDialogIsIgnored()
 engineTests.testCenterCycleHalfThirdTwoThirds()
+engineTests.testRestackKeepsWindowInItsSlot()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }
