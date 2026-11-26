@@ -36,11 +36,57 @@ def esc(t):
     return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def monitors(W):
+    """Bildschirmübersicht wie in Systemeinstellungen › Displays: externer Monitor (16:9) über dem
+    MacBook (1710×1112), maßstabsgetreu; darin die Spalten mit beispielhaften Fenstern."""
+    s = 360 / 3840                                   # Maßstab
+    ew, eh = 3840 * s, 2160 * s
+    lw, lh = 1710 * s, 1112 * s
+    ex = (W - ew) / 2
+    ey = P
+    lx = ex + 1065 * s                               # Anordnung wie am Schreibtisch
+    ly = ey + eh + 8
+    out = []
+
+    def screen(x, y, w, h, menubar):
+        out.append(f'<rect x="{x - 3:.1f}" y="{y - 3:.1f}" width="{w + 6:.1f}" height="{h + 6:.1f}" rx="7" fill="#1d1d1f"/>')
+        out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="4" fill="url(#wall)"/>')
+        if menubar:
+            out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="6" rx="2" fill="#ffffff" fill-opacity="0.75"/>')
+
+    def win(x, y, w, h, col, label):
+        g = 2.5
+        out.append(f'<rect x="{x + g:.1f}" y="{y + g:.1f}" width="{w - 2 * g:.1f}" height="{h - 2 * g:.1f}" rx="3" '
+                   f'fill="#ffffff" fill-opacity="0.92" stroke="{col}" stroke-width="1.6"/>')
+        for i, dot in enumerate(("#ff5f57", "#febc2e", "#28c840")):
+            out.append(f'<circle cx="{x + g + 5 + i * 5:.1f}" cy="{y + g + 4.5:.1f}" r="1.6" fill="{dot}"/>')
+        out.append(f'<text x="{x + w / 2:.1f}" y="{y + h / 2 + 4:.1f}" font-size="10" text-anchor="middle" fill="{col}" '
+                   f'font-family="Menlo, monospace" font-weight="bold">{label}</text>')
+
+    screen(ex, ey, ew, eh, True)
+    mb = 6                                           # Menüleiste
+    top, hh = ey + mb, (eh - mb) / 2
+    for c0, cw, names in ((0, 3, ("tl", "bl")), (3, 6, ("tc", "bc")), (9, 3, ("tr", "br"))):
+        x = ex + c0 * ew / 12
+        for r, n in enumerate(names):
+            win(x, top + r * hh, cw * ew / 12, hh, C_STACK, n)
+    screen(lx, ly, lw, lh, True)
+    for c, n in enumerate(("left", "right")):
+        win(lx + c * lw / 2, ly + mb, lw / 2, lh - mb, C_MOVE, n)
+    out.append(f'<text x="{ex + ew + 10:.1f}" y="{ey + eh / 2 + 4:.1f}" font-size="11" fill="{INK}">external</text>')
+    out.append(f'<text x="{lx + lw + 10:.1f}" y="{ly + lh / 2 + 4:.1f}" font-size="11" fill="{INK}">MacBook</text>')
+    return out, ly + lh + 18
+
+
 def build():
-    W, H = 14.5 * U + 2 * P, 5 * U + 2 * P + 44
+    W = 14.5 * U + 2 * P
+    mon, kb_top = monitors(W)
+    H = kb_top + 5 * U + P + 44
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W:.0f}" height="{H:.0f}" viewBox="0 0 {W:.0f} {H:.0f}" '
            'font-family="-apple-system, Helvetica, Arial, sans-serif">',
-           f'<rect width="{W:.0f}" height="{H:.0f}" rx="14" fill="#e9eaee"/>']
+           '<defs><linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">'
+           '<stop offset="0" stop-color="#5b8def"/><stop offset="1" stop-color="#7c4dce"/></linearGradient></defs>',
+           f'<rect width="{W:.0f}" height="{H:.0f}" rx="14" fill="#e9eaee"/>'] + mon
 
     def key(x, y, w, h, label, fill=WHITE, sub=""):
         fg = WHITE if fill != WHITE else INK
@@ -54,7 +100,7 @@ def build():
             svg.append(f'<text x="{x + w / 2:.1f}" y="{y + h - 8:.1f}" font-size="9" text-anchor="middle" fill="{fg}" '
                        f'font-family="Menlo, monospace">{sub}</text>')
 
-    y = P
+    y = kb_top
     for row in ROWS:
         x = P
         for label, w in row:
