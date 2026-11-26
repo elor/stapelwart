@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" width="128" alt="Stapelwart logo"></p>
+
 # stapelwart
 
 > **Sta·pel·wart**, *der* · [ˈʃtaːpl̩ˌvaʁt]
