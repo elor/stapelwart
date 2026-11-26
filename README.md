@@ -34,6 +34,7 @@ Then allow **Stapelwart** under System Settings › Privacy & Security › Acces
 ## Configuration
 
 `~/.config/stapelwart/stapelwartrc`, created on first start and re-read automatically on changes. Template: [`stapelwartrc.example`](stapelwartrc.example).
+As skhd-conformal as possible
 
 ```
 # mods - key : action        (mods: ctrl alt shift cmd; key: keycode 0x.. or name)
@@ -41,6 +42,12 @@ ctrl + alt - 0x23  : tl
 ctrl + alt - left  : left
 minw Calendar 680            # minimum width of an app in px
 ignore-new Finder            # don't place this app's new windows automatically
+
+animate 160                  # slide duration in ms, 0 = off (default)
+animate-easing ease-out      # linear | ease-in | ease-out | ease-in-out
+animate-fade 60              # overlay fade-out in ms
+animate-restack on           # also animate automatic gap closing
+animate-ignore Spotify       # never animate this app's windows
 ```
 
 ## Actions
@@ -70,3 +77,5 @@ Automatic, no key needed:
 ## Limitations
 
 Uses private macOS interfaces (SkyLight window events, `_AXUIElementGetWindow`, space IDs) that may break with macOS updates. Minimum sizes and slow frame updates of individual apps (e.g. Outlook ≥ 770 px) remain those apps' quirks.
+
+Animations need the Screen Recording permission (for window snapshots). Without SIP changes, other apps' windows can't be hidden, so the real window already sits at its target while its snapshot slides in.
