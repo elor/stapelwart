@@ -161,7 +161,8 @@ struct EngineTests {
         expect(d.commands == [.focus(id: 9, display: nil, grid: Grid(2, 12, 0, 0, 6, 1)),
                               .move(id: 1, grid: Grid(2, 12, 0, 1, 6, 1))])
         // Spalten ⅓|⅔: q4 → untere Hälfte der rechten ⅔-Spalte
-        let d2 = Engine(ctx([Window(id: 9, app: "C", display: 1, frame: Rect(x: 300, y: 300, w: 500, h: 400))],
+        let d2 = Engine(ctx([Window(id: 1, app: "A", display: 1, frame: Rect(x: 0, y: 0, w: 570, h: 1112)),
+                             Window(id: 9, app: "C", display: 1, frame: Rect(x: 300, y: 300, w: 500, h: 400))],
                             focus: 9, state: ["L10": .single(4)])).decide("q4")
         expect(d2.commands == [.focus(id: 9, display: nil, grid: Grid(2, 12, 4, 1, 8, 1))])
     }
@@ -251,6 +252,25 @@ struct EngineTests {
                                .move(id: 5, grid: Grid(1, 12, 3, 0, 9, 1))])
     }
 
+    func testFreshColumnsStartWithDefaultWidths() {
+        // Laptop: gemerkt ¼ (L=3), Obsidian maximiert → ← auf Terminal startet mit ½|½
+        let mx = [Window(id: 5, app: "O", display: 1, frame: Rect(x: 0, y: 0, w: 1710, h: 1112)),
+                  Window(id: 6, app: "T", display: 1, frame: Rect(x: 300, y: 200, w: 600, h: 500))]
+        let d = Engine(ctx(mx, focus: 6, state: ["L10": .single(3)])).decide("left")
+        expect(d.state?["L10"] == .single(6))
+        expect(d.commands == [.focus(id: 6, display: nil, grid: Grid(1, 12, 0, 0, 6, 1)),
+                              .move(id: 5, grid: Grid(1, 12, 6, 0, 6, 1))])
+        // extern: gemerkt [4,2], kein Fenster in Spalten → tl startet mit ¼|½|¼
+        let ws = [Window(id: 9, app: "N", display: 2, frame: Rect(x: 2000, y: 300, w: 900, h: 700))]
+        let d2 = Engine(ctx(ws, focus: 9, state: ["11": .pair(4, 2)])).decide("tl")
+        expect(d2.state?["11"] == .pair(3, 3))
+        expect(d2.commands.first == .focus(id: 9, display: 2, grid: Grid(1, 12, 0, 0, 3, 1)))
+        // Spalten belegt → gemerkte Breite bleibt
+        let lw = [Window(id: 1, app: "A", display: 1, frame: Rect(x: 0, y: 0, w: 427, h: 1112)),
+                  Window(id: 6, app: "T", display: 1, frame: Rect(x: 600, y: 200, w: 600, h: 500))]
+        expect(Engine(ctx(lw, focus: 6, state: ["L10": .single(3)])).decide("right").state?["L10"] != .single(6))
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -280,6 +300,7 @@ engineTests.testLaptopStackHalfExpandsWhenPartnerLeaves()
 engineTests.testLaptopDistributesOtherWindow()
 engineTests.testMaximizeUnstacksThenFills()
 engineTests.testFirstLastFourth()
+engineTests.testFreshColumnsStartWithDefaultWidths()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }

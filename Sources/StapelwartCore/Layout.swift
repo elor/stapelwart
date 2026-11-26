@@ -391,6 +391,31 @@ public struct Engine {
     /// Danach Laptop-Ausgleich: bleibt in einer Laptop-Spalte nur eine Stapelhälfte übrig
     /// (Fenster ging weg), bekommt sie wieder die volle Höhe – vorausberechnet aus den Befehlen.
     public func decide(_ pos: String) -> Decision {
+        // Spalten entstehen neu (kein anderes Fenster steht in einer Spalte, z. B. alle maximiert):
+        // mit Standardbreiten starten statt mit der zuletzt gemerkten Breite
+        guard pos != "restack", let f = fw else { return decidePlain(pos) }
+        var st = ctx.state
+        if land && isExt, let cur = st[sid], cur != .pair(3, 3),
+           !vis.contains(where: { $0.id != f.id && colof($0, cols(lr)) != nil }) {
+            st[sid] = .pair(3, 3)
+        }
+        if let d = display(f.display), isBuiltin(d) {
+            let key = "L" + spaceKey(f.display)
+            if case let .single(v)? = st[key], v != 6 {
+                let cs = lapcols(v)
+                let taken = ctx.windows.contains { w in w.id != f.id && w.display == f.display && eligible(w)
+                    && (0..<2).contains(where: { i in inG(w, d.frame, cs[i]) }) }
+                if !taken { st[key] = .single(6) }
+            }
+        }
+        guard st != ctx.state else { return decidePlain(pos) }
+        var c2 = ctx; c2.state = st
+        var d = Engine(c2).decidePlain(pos)
+        if d.state == nil { d.state = st }
+        return d
+    }
+
+    func decidePlain(_ pos: String) -> Decision {
         var d = decideCore(pos)
         if ["tc", "bc", "center", "new"].contains(pos), !d.commands.isEmpty, ctx.state[unstackKey] != nil {
             var st = d.state ?? ctx.state
