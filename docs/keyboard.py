@@ -27,7 +27,7 @@ LEGEND = [  # je Zeile zwei Einträge; Segmente: (Text, Code?) – Codes in Fest
      (C_STACK, [("t", 1), ("/", 0), ("b", 1), (" top/bottom of the ", 0), ("l", 1), ("/", 0), ("c", 1), ("/", 0), ("r", 1),
                 (" left/center/right stack", 0)])],
     [(C_QUAD, [("q1", 1), (" ↖ ", 0), ("q2", 1), (" ↗ ", 0), ("q3", 1), (" ↙ ", 0), ("q4", 1), (" ↘ quarters", 0)]),
-     (C_MOVE, [("center", 1), (" ", 0), ("left", 1), (" ", 0), ("right", 1)])],
+     (C_MOVE, [("center", 1), (" ", 0), ("left", 1), (" ", 0), ("right", 1), (" ", 0), ("max", 1), ("imize", 0)])],
 ]
 LEGEND_COL2 = 190   # x-Versatz der zweiten Spalte
 
@@ -117,9 +117,12 @@ def build():
         for label, w in row:
             ww = w * U
             if label == "RET":   # ISO-Return über zwei Reihen
+                # hervorgehoben: ⌃⌥ ↩ = maximize (Mittelstapel auflösen, dann ganzer Bildschirm)
                 svg.append(f'<path d="M{x + G / 2:.1f},{y + G / 2:.1f} h{ww - G:.1f} v{2 * U - G:.1f} h-{0.75 * U - G:.1f} '
-                           f'v-{U:.1f} h-{0.25 * U:.1f} z" fill="{WHITE}" stroke="{EDGE}" stroke-width="0.8"/>')
-                svg.append(f'<text x="{x + ww / 2 + 3:.1f}" y="{y + U / 2 + 4:.1f}" font-size="10" text-anchor="middle" fill="{INK}">return</text>')
+                           f'v-{U:.1f} h-{0.25 * U:.1f} z" fill="{C_MOVE}" stroke="{EDGE}" stroke-width="0.8"/>')
+                svg.append(f'<text x="{x + ww / 2 + 3:.1f}" y="{y + U / 2 + 1:.1f}" font-size="10" text-anchor="middle" fill="{WHITE}">return</text>')
+                svg.append(f'<text x="{x + ww / 2 + 3:.1f}" y="{y + U - 6:.1f}" font-size="9" text-anchor="middle" fill="{WHITE}" '
+                           f'font-family="Menlo, monospace">max</text>')
             elif label == "UPDOWN":
                 key(x, y, ww, U / 2, "↑")
                 key(x, y + U / 2, ww, U / 2, "↓")
