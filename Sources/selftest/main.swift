@@ -123,6 +123,20 @@ struct EngineTests {
         expect(d.commands.contains(.move(id: 6, grid: Grid(2, 12, 8, 1, 4, 1))))
     }
 
+    func testMinWidthOnExternalSideColumn() {
+        // rechte Spalte ⅙ (Zustand [2,2], 427 px); Spotify kann nicht unter 800 px → bündig am rechten Rand,
+        // zählt trotzdem zur Spalte; Signal darunter
+        let c = 2560.0 / 12
+        let ws = [Window(id: 4, app: "M", display: 2, frame: Rect(x: 1710 + 2 * c, y: 0, w: 8 * c, h: 1440)),
+                  Window(id: 5, app: "Spotify", display: 2, frame: Rect(x: 1710 + 2560 - 800, y: 0, w: 800, h: 720)),
+                  Window(id: 6, app: "Signal", display: 2, frame: Rect(x: 1710 + 10 * c, y: 0, w: 2 * c, h: 1440))]
+        let cx = Context(displays: [laptop, ext], spaces: spaces, windows: ws, focusID: nil,
+                         state: ["11": .pair(2, 2)], builtinUUID: "BUILTIN", minWidths: ["Spotify": 800])
+        let d = Engine(cx).decide("restack")
+        expect(d.commands.contains(.move(id: 5, grid: Grid(2, 2560, 1760, 0, 800, 1))))
+        expect(d.commands.contains(.move(id: 6, grid: Grid(2, 12, 10, 1, 2, 1))))
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -145,6 +159,7 @@ engineTests.testNewDialogIsIgnored()
 engineTests.testCenterCycleHalfThirdTwoThirds()
 engineTests.testRestackKeepsWindowInItsSlot()
 engineTests.testSideKeyInColumnKeepsPosition()
+engineTests.testMinWidthOnExternalSideColumn()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }

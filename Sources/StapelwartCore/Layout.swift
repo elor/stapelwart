@@ -56,10 +56,29 @@ public struct Engine {
         (F.x + Double(c.start) * F.w / 12, Double(c.width) * F.w / 12)
     }
 
+    /// effektive Spalte für win: mindestens minw breit; links bündig am linken, rechts am rechten
+    /// Bildschirmrand, in der Mitte um die Spaltenmitte
+    func effx(_ win: Window, _ c: Col) -> (x: Double, w: Double) {
+        let p = px(c), ew = max(p.w, minw(win))
+        if ew <= p.w { return p }
+        if c.start == 0 { return (F.x, ew) }
+        if c.start + c.width == 12 { return (F.x + F.w - ew, ew) }
+        return (p.x + p.w / 2 - ew / 2, ew)
+    }
+
     /// linke Kante passt, Breite passt (oder etwas breiter wegen Mindestbreite)
     func incol(_ win: Window, _ c: Col) -> Bool {
-        let p = px(c)
-        return abs(win.frame.x - p.x) < tol && win.frame.w - p.w > -tol && win.frame.w - p.w < F.w / 24
+        let e = effx(win, c)
+        return abs(win.frame.x - e.x) < tol && win.frame.w - e.w > -tol && win.frame.w - e.w < F.w / 24
+    }
+
+    /// Raster für win in Spalte c, Zeile k von n: in Zwölfteln, bei Mindestbreite pixelgenau
+    func cg(_ win: Window, _ c: Col, _ n: Int, _ k: Int) -> Grid {
+        if minw(win) > Double(c.width) * F.w / 12 {
+            let e = effx(win, c)
+            return Grid(n, Int(floor(F.w)), Int(floor(e.x - F.x)), k, Int(floor(e.w)), 1)
+        }
+        return Grid(n, 12, c.start, k, c.width, 1)
     }
 
     func colof(_ win: Window, _ cs: [Col]) -> Int? { (0..<3).first { incol(win, cs[$0]) } }
@@ -90,7 +109,7 @@ public struct Engine {
         }
         var rest = ws.indices.filter { !placed.contains($0) }.sorted { ws[$0].frame.midY < ws[$1].frame.midY }
         for i in 0..<k where slot[i] == nil { slot[i] = rest.removeFirst() }
-        return (0..<k).map { i in .move(id: ws[slot[i]!].id, grid: Grid(k, 12, cs[c].start, i, cs[c].width, 1)) }
+        return (0..<k).map { i in .move(id: ws[slot[i]!].id, grid: cg(ws[slot[i]!], cs[c], k, i)) }
     }
 
     /// Fokusfenster verlässt seine Spalte (Ziel newc, nil = keine Spalte): die übrigen teilen sich die Höhe
@@ -108,7 +127,7 @@ public struct Engine {
             guard let i = colof(w, cs), ns[i] != cs[i] else { continue }
             let n = max(Int((F.h / w.frame.h).rounded()), 1)
             let k = min(Int(floor((w.frame.midY - F.y) / F.h * Double(n))), n - 1)
-            cmds.append(.move(id: w.id, grid: Grid(n, 12, ns[i].start, k, ns[i].width, 1)))
+            cmds.append(.move(id: w.id, grid: cg(w, ns[i], n, k)))
         }
         return Decision(commands: cmds, state: st)
     }
@@ -133,9 +152,9 @@ public struct Engine {
         let all = r0 == 0 ? [f] + m : m + [f]
         let k = all.count
         let fi = all.firstIndex { $0.id == f.id }!
-        var cmds: [Command] = [.focus(id: f.id, display: ext.index, grid: Grid(k, 12, cs[c].start, fi, cs[c].width, 1))]
+        var cmds: [Command] = [.focus(id: f.id, display: ext.index, grid: cg(f, cs[c], k, fi))]
         for i in 0..<k where i != fi {
-            cmds.append(.move(id: all[i].id, grid: Grid(k, 12, cs[c].start, i, cs[c].width, 1)))
+            cmds.append(.move(id: all[i].id, grid: cg(all[i], cs[c], k, i)))
         }
         cmds += vacate(cs, c)
         return Decision(commands: cmds)
