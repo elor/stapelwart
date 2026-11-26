@@ -1,5 +1,15 @@
 # stapelwart
 
+> **Sta·pel·wart**, *der* · [ˈʃtaːpl̩ˌvaʁt] · *Substantiv, maskulin* · Genitiv *des Stapelwarts* · Plural *die Stapelwarte*
+>
+> **Herkunft:** zusammengesetzt aus *Stapel* (mittelniederdeutsch *stapel* „Haufen, Stütze“) und *-wart* (althochdeutsch *wart* „Wächter, Hüter“, wie in *Torwart*, *Hauswart*).
+>
+> **Bedeutung:**
+> 1. *(scherzhaft)* jemand, der über Stapel wacht und für Ordnung in ihnen sorgt
+> 2. *(EDV)* Programm für macOS, das Fenster in Spalten stapelt und Lücken schließt, sobald ein Fenster geht
+>
+> **Beispiel:** „Kaum war das Fenster zu, hatte der Stapelwart die Lücke schon geschlossen.“
+
 Schlanker Fenstermanager für macOS: Spaltenstapel auf dem externen Monitor, zwei Spalten auf dem Laptop, Hotkeys im skhd-Format. Ersetzt yabai + skhd in einem einzigen Hintergrundprozess, ohne Polling.
 
 ## Installation
