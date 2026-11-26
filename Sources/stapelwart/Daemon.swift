@@ -210,6 +210,16 @@ final class Daemon {
             log("  \(ok ? "→" : "✗") \(w.model.id) \(w.model.app) --grid \(grid)\(target != w.model.display ? " (Bildschirm \(target))" : "")")
             targets.append((w, el, r))
         }
+        // Ghostty & Co. übernehmen eine Größenänderung gelegentlich nicht (z. B. beim Zeichnen):
+        // bei geänderter Größe nach 80 ms einfach noch einmal setzen, statt auf die Nachkontrolle zu warten
+        let resized = targets.filter { abs($0.0.model.frame.w - $0.2.w) > 1 || abs($0.0.model.frame.h - $0.2.h) > 1 }
+        if !resized.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                for (w, el, r) in resized where self.moveGen[w.model.id] == gens[w.model.id] {
+                    _ = System.setFrame(el, pid: w.pid, r)
+                }
+            }
+        }
         verify(targets.map { ($0.0, $0.1, $0.2, gens[$0.0.model.id] ?? 0) }, retry: true)
     }
 
