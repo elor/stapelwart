@@ -37,12 +37,13 @@ ignore-new Finder            # don't place this app's new windows automatically
 
 ## Actions
 
-| Action | Effect |
-| --- | --- |
-| `tl tc tr` / `bl bc br` | external monitor: put on top of the column stack / below it; again → column width ¼ ↔ ⅓ |
-| `center` | into the center stack (bottom); again → center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙; without a layout: free centering ½ → ⅓ → ⅔ |
-| `left` `right` | external: into the side column; laptop: two columns, ⅔ → ⅓ → ½, the other side follows |
-| `q1`–`q4` | quarters on the window's screen |
+| Action | Default key | External monitor | Pressed again | Laptop screen |
+| --- | --- | --- | --- | --- |
+| `tl` `tc` `tr` | ⌃⌥ P [ ] | on top of the left / center / right stack | column width ¼ ↔ ⅓ (center ½ → ⅓ → ⅔) | same, if there is no external monitor |
+| `bl` `bc` `br` | ⌃⌥ ; ' \ | below the left / center / right stack | as above | same, if there is no external monitor |
+| `center` | ⌃⌥ Space | bottom of the center stack; without a layout: free centering | center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙; free: ½ → ⅓ → ⅔ | same, if there is no external monitor |
+| `left` `right` | ⌃⌥ ← → | bottom of the side column; already in it: width ¼ ↔ ⅓, position kept | width ¼ ↔ ⅓ | two columns; own side ⅔ → ⅓ → ½, other side grows, the other column follows |
+| `q1`–`q4` | ⌃⌥ U I J K | quarter of the window's screen | – | quarter of the screen |
 
 Automatic, no key needed:
 
