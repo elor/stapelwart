@@ -219,7 +219,11 @@ final class Daemon {
                 && (config.minWidths[w.model.app] ?? 0) <= r.w
                 && max(abs(f.x - r.x), abs(f.y - r.y), abs(f.w - r.w), abs(f.h - r.h)) >= 8
         }
-        guard !movers.isEmpty else { setAll(); return }
+        guard !movers.isEmpty else {
+            if anim.ms > 0 { log("  (ohne Animation: \(!wanted ? (System.mouseDown ? "Maustaste unten" : "restack aus") : "keine passenden Fenster"))") }
+            setAll(); return
+        }
+        log("  animation: \(movers.count) Fenster, Freigabe=\(Animator.permitted)")
         guard Animator.permitted else {
             if !screenCaptureAsked { screenCaptureAsked = true; CGRequestScreenCaptureAccess()
                 log("animation: Bildschirmaufnahme-Freigabe für Stapelwart nötig – bis dahin ohne Animation") }
