@@ -477,8 +477,10 @@ public struct Engine {
             predicted[i].frame = grid.rect(on: area)
             predicted[i].display = target
         }
-        // Ausgleich ersetzt frühere Befehle für dasselbe Fenster; das Fokusfenster bleibt, wie die Aktion es setzt
-        for extra in lapRestack(predicted) where extra.id != ctx.focusID {
+        // Ausgleich ersetzt frühere Befehle für dasselbe Fenster; bei Tastendrücken bleibt das Fokusfenster,
+        // wie die Aktion es setzt – beim Nachrücken (restack) nicht: nach dem Schließen hat oft gerade das
+        // übrig gebliebene Fenster den Fokus
+        for extra in lapRestack(predicted) where pos == "restack" || extra.id != ctx.focusID {
             d.commands.removeAll { $0.id == extra.id }
             d.commands.append(extra)
         }

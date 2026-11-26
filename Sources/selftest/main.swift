@@ -176,6 +176,9 @@ struct EngineTests {
         // geschlossen: nur noch die obere Hälfte da → restack macht sie voll hoch
         let d2 = Engine(ctx([ws[0]], focus: nil, state: ["L10": .single(6)])).decide("restack")
         expect(d2.commands == [.move(id: 1, grid: Grid(1, 12, 0, 0, 6, 1))])
+        // … auch wenn die übrig gebliebene Hälfte den Fokus hat (nach dem Schließen üblich)
+        let d2f = Engine(ctx([ws[0]], focus: 1, state: ["L10": .single(6)])).decide("restack")
+        expect(d2f.commands == [.move(id: 1, grid: Grid(1, 12, 0, 0, 6, 1))])
         // vollständiger Stapel bleibt unangetastet
         expect(Engine(ctx(ws, focus: nil, state: ["L10": .single(6)])).decide("restack") == Decision())
     }
