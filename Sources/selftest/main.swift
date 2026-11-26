@@ -13,6 +13,7 @@ struct ConfigTests {
         let c = Config.parse(Config.defaultText)
         expect(c.errors == [])
         expect(c.hotkeys.count == 13)
+        expect(c.ignore == ["System Settings"])
         expect(c.minWidths["Calendar"] == 680)
     }
 
@@ -137,6 +138,19 @@ struct EngineTests {
         expect(d.commands.contains(.move(id: 6, grid: Grid(2, 12, 10, 1, 2, 1))))
     }
 
+    func testIgnoredAppIsNotManaged() {
+        // System Settings: nicht einsortieren und nicht als Spaltennachbar mitzählen
+        let ws = [Window(id: 4, app: "A", display: 2, frame: Rect(x: 1710 + 640, y: 0, w: 1280, h: 1440)),
+                  Window(id: 9, app: "System Settings", display: 2, frame: Rect(x: 2000, y: 300, w: 723, h: 700))]
+        var cx = ctx(ws, focus: 9); cx.ignored = ["System Settings"]
+        expect(Engine(cx).decide("new") == Decision())
+        let ws2 = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 1440)),
+                   Window(id: 9, app: "System Settings", display: 2, frame: Rect(x: 1710 + 1920, y: 720, w: 640, h: 720))]
+        var cx2 = ctx(ws2, focus: nil); cx2.ignored = ["System Settings"]
+        expect(Engine(cx2).decide("restack") == Decision())
+        expect(Config.parse("ignore System Settings\n").ignore == ["System Settings"])
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -160,6 +174,7 @@ engineTests.testCenterCycleHalfThirdTwoThirds()
 engineTests.testRestackKeepsWindowInItsSlot()
 engineTests.testSideKeyInColumnKeepsPosition()
 engineTests.testMinWidthOnExternalSideColumn()
+engineTests.testIgnoredAppIsNotManaged()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }

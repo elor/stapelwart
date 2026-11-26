@@ -113,6 +113,8 @@ public struct Context: Sendable {
     public var builtinUUID: String
     /// Mindestbreiten je App (px), z. B. Calendar 680
     public var minWidths: [String: Double]
+    /// Apps, die nie automatisch verwaltet werden (ignore)
+    public var ignored: Set<String> = []
 
     public init(displays: [Display], spaces: [Space], windows: [Window], focusID: Int?,
                 state: LayoutState, builtinUUID: String, minWidths: [String: Double] = ["Calendar": 680]) {

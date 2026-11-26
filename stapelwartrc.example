@@ -25,3 +25,6 @@ minw Calendar 680
 
 # don't put new windows of these apps into the center stack automatically
 # ignore-new Finder
+
+# never manage these apps' windows automatically (hotkeys still work)
+ignore System Settings

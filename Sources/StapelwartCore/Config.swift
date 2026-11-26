@@ -23,6 +23,8 @@ public struct Config: Equatable, Sendable {
     public var hotkeys: [Hotkey] = []
     public var minWidths: [String: Double] = [:]
     public var ignoreNew: Set<String> = []
+    /// Apps, die Stapelwart nie automatisch anfasst (nicht einsortieren, nicht mitzählen, nicht mitziehen)
+    public var ignore: Set<String> = []
     public var errors: [String] = []
 
     public init() {}
@@ -59,6 +61,11 @@ public struct Config: Equatable, Sendable {
                     cfg.errors.append("Zeile \(lineNo): minw <App> <px> erwartet"); continue
                 }
                 cfg.minWidths[words[1..<(words.count - 1)].joined(separator: " ")] = px
+                continue
+            }
+            if words[0] == "ignore" {
+                guard words.count >= 2 else { cfg.errors.append("Zeile \(lineNo): ignore <App> erwartet"); continue }
+                cfg.ignore.insert(words[1...].joined(separator: " "))
                 continue
             }
             if words[0] == "ignore-new" {
@@ -129,5 +136,8 @@ public struct Config: Equatable, Sendable {
 
     # don't put new windows of these apps into the center stack automatically
     # ignore-new Finder
+
+    # never manage these apps' windows automatically (hotkeys still work)
+    ignore System Settings
     """
 }

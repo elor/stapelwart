@@ -87,7 +87,7 @@ final class Daemon {
         config = Config.parse(text)
         if config.minWidths.isEmpty { config.minWidths = ["Calendar": 680] }
         for e in config.errors { log("config FEHLER \(e)") }
-        log("config geladen: \(config.hotkeys.count) Hotkeys, minw \(config.minWidths), ignore-new \(config.ignoreNew.sorted())")
+        log("config geladen: \(config.hotkeys.count) Hotkeys, minw \(config.minWidths), ignore \(config.ignore.sorted()), ignore-new \(config.ignoreNew.sorted())")
     }
 
     var configFileSource: DispatchSourceFileSystemObject?
@@ -176,7 +176,7 @@ final class Daemon {
     func run(_ action: String, focus: Int? = nil) {
         let t0 = CFAbsoluteTimeGetCurrent()
         let snap = System.snapshot()
-        let ctx = snap.context(state: loadState(), minWidths: config.minWidths, focus: focus)
+        let ctx = snap.context(state: loadState(), minWidths: config.minWidths, ignored: config.ignore, focus: focus)
         let d = Engine(ctx).decide(action)
         let fid = focus ?? snap.focusID
         if action != "restack" || !d.commands.isEmpty {
@@ -272,7 +272,7 @@ final class Daemon {
         restackNeedsRerun = false
         let snap = System.snapshot()
         refreshWatches(snap)
-        let d = Engine(snap.context(state: loadState(), minWidths: config.minWidths)).decide("restack")
+        let d = Engine(snap.context(state: loadState(), minWidths: config.minWidths, ignored: config.ignore)).decide("restack")
         if !d.commands.isEmpty { log("restack (\(reason))"); apply(d, snap) }
         restackPending = false
         if restackNeedsRerun { scheduleRestack(reason + "+") }
@@ -283,7 +283,7 @@ final class Daemon {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             let snap = System.snapshot()
             guard let w = snap.live(id), !self.config.ignoreNew.contains(w.model.app) else { return }
-            let d = Engine(snap.context(state: self.loadState(), minWidths: self.config.minWidths, focus: id)).decide("new")
+            let d = Engine(snap.context(state: self.loadState(), minWidths: self.config.minWidths, ignored: self.config.ignore, focus: id)).decide("new")
             if !d.commands.isEmpty { self.log("neu \(self.describe(w))"); self.apply(d, snap) }
         }
     }
