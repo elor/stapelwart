@@ -166,6 +166,19 @@ struct EngineTests {
         expect(d2.commands == [.focus(id: 9, display: nil, grid: Grid(2, 12, 4, 1, 8, 1))])
     }
 
+    func testLaptopStackHalfExpandsWhenPartnerLeaves() {
+        // Laptop ½|½, links Stapel: 1 oben, 2 unten. 2 geht mit → nach rechts → 1 wird wieder voll hoch
+        let ws = [Window(id: 1, app: "A", display: 1, frame: Rect(x: 0, y: 0, w: 855, h: 556)),
+                  Window(id: 2, app: "B", display: 1, frame: Rect(x: 0, y: 556, w: 855, h: 556))]
+        let d = Engine(ctx(ws, focus: 2, state: ["L10": .single(6)])).decide("right")
+        expect(d.commands.contains(.move(id: 1, grid: Grid(1, 12, 0, 0, 6, 1))))
+        // geschlossen: nur noch die obere Hälfte da → restack macht sie voll hoch
+        let d2 = Engine(ctx([ws[0]], focus: nil, state: ["L10": .single(6)])).decide("restack")
+        expect(d2.commands == [.move(id: 1, grid: Grid(1, 12, 0, 0, 6, 1))])
+        // vollständiger Stapel bleibt unangetastet
+        expect(Engine(ctx(ws, focus: nil, state: ["L10": .single(6)])).decide("restack") == Decision())
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -191,6 +204,7 @@ engineTests.testSideKeyInColumnKeepsPosition()
 engineTests.testMinWidthOnExternalSideColumn()
 engineTests.testIgnoredAppIsNotManaged()
 engineTests.testLaptopQuarterStartsStack()
+engineTests.testLaptopStackHalfExpandsWhenPartnerLeaves()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }

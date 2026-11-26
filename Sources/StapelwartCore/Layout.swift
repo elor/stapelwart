@@ -295,10 +295,56 @@ public struct Engine {
     public static let positions = ["tl", "tc", "tr", "bl", "bc", "br"]
     public static let actions = positions + ["center", "left", "right", "q1", "q2", "q3", "q4", "restack", "new"]
 
-    /// pos: Aktion; für "new" ist ctx.focusID das neue Fenster
+    /// pos: Aktion; für "new" ist ctx.focusID das neue Fenster.
+    /// Danach Laptop-Ausgleich: bleibt in einer Laptop-Spalte nur eine Stapelhälfte übrig
+    /// (Fenster ging weg), bekommt sie wieder die volle Höhe – vorausberechnet aus den Befehlen.
     public func decide(_ pos: String) -> Decision {
+        var d = decideCore(pos)
+        var predicted = ctx.windows
+        for c in d.commands {
+            guard let i = predicted.firstIndex(where: { $0.id == c.id }) else { continue }
+            let (target, grid): (Int, Grid) = {
+                switch c {
+                case let .focus(_, disp, g): return (disp ?? predicted[i].display, g)
+                case let .move(_, g): return (predicted[i].display, g)
+                }
+            }()
+            guard let area = display(target)?.frame else { continue }
+            predicted[i].frame = grid.rect(on: area)
+            predicted[i].display = target
+        }
+        // Ausgleich ersetzt frühere Befehle für dasselbe Fenster; das Fokusfenster bleibt, wie die Aktion es setzt
+        for extra in lapRestack(predicted) where extra.id != ctx.focusID {
+            d.commands.removeAll { $0.id == extra.id }
+            d.commands.append(extra)
+        }
+        return d
+    }
+
+    /// Laptop-Spalten: einzelne Stapelhälften (nur oben oder nur unten, keine volle Höhe daneben) → volle Höhe
+    func lapRestack(_ windows: [Window]) -> [Command] {
+        var cmds: [Command] = []
+        for d in ctx.displays where isBuiltin(d) {
+            let G = d.frame
+            var L = 6
+            if case let .single(v)? = ctx.state["L" + spaceKey(d.index)] { L = v }
+            let cs = lapcols(L)
+            for c in 0..<2 {
+                let col = windows.filter { $0.display == d.index && eligible($0) && inG($0, G, cs[c]) }
+                let full = col.filter { $0.frame.h > 0.75 * G.h }
+                let half = col.filter { abs($0.frame.h - G.h / 2) < G.h / 8 }
+                let top = half.filter { $0.frame.midY < G.y + G.h / 2 }
+                let bottom = half.filter { $0.frame.midY >= G.y + G.h / 2 }
+                guard full.isEmpty, top.isEmpty != bottom.isEmpty else { continue }
+                for w in top + bottom { cmds.append(.move(id: w.id, grid: lgrid(w, G, cs[c], false))) }
+            }
+        }
+        return cmds
+    }
+
+    func decideCore(_ pos: String) -> Decision {
         if pos == "restack" {
-            guard land && isExt else { return Decision() }
+            guard land && isExt else { return Decision() }   // Laptop-Spalten: über lapRestack in decide()
             let cs = cols(lr)
             var cmds: [Command] = []
             for c in 0..<3 {
