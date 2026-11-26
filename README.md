@@ -17,8 +17,8 @@ Lean, opinionated column-based window manager for a Macbook Air with a single la
 - Two columns on the Macbook screen
 - Auto-resizing window stacks and column widths
 - Hotkeys
-- Works well with Raycast window movement
-- My personal replacement for yabai and skhd
+- Works well with [Raycast](https://www.raycast.com) window movement
+- My personal replacement for [yabai](https://github.com/asmvik/yabai) and [skhd](https://github.com/asmvik/skhd)
 
 ## Installation
 
@@ -65,14 +65,6 @@ Automatic, no key needed:
 - `stapelwart --send ACTION`: run an action in the running service
 - `stapelwart --simulate DIR ACTION`: dry run
 - `make test`: selftest + parity check against the former `yabai-columns` script
-
-## Background
-
-Stapelwart grew out of a setup with three tools and keeps what worked:
-
-- [Raycast](https://www.raycast.com) window management: the cycling behaviour of repeated hotkeys (½ → ⅓ → ⅔)
-- [yabai](https://github.com/asmvik/yabai): the window-server events (SkyLight) and the grid semantics; Stapelwart drops yabai's cached accessibility references, which went stale for apps that only hide their windows
-- [skhd](https://github.com/asmvik/skhd): the hotkey syntax of `stapelwartrc` (`mods - key : action`)
 
 ## Limitations
 
