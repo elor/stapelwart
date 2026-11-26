@@ -120,10 +120,11 @@ public struct Config: Equatable, Sendable {
     ctrl + alt - 0x27 : bc      # ⌃⌥ ' / Ä
     ctrl + alt - 0x2A : br      # ⌃⌥ \\ / #
 
-    # center / left / right
+    # center / left / right / maximize
     ctrl + alt - space : center # ⌃⌥ Space
     ctrl + alt - left  : left   # ⌃⌥ ←
     ctrl + alt - right : right  # ⌃⌥ →
+    ctrl + alt - return : maximize  # ⌃⌥ ↩ (center stack: unstack; again: full screen)
 
     # quarters on the window's screen
     ctrl + alt - 0x20 : q1      # ⌃⌥ U

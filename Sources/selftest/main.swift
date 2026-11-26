@@ -12,7 +12,7 @@ struct ConfigTests {
     func testDefaultConfigParsesCleanly() {
         let c = Config.parse(Config.defaultText)
         expect(c.errors == [])
-        expect(c.hotkeys.count == 13)
+        expect(c.hotkeys.count == 14)
         expect(c.ignore == ["System Settings"])
         expect(c.minWidths["Calendar"] == 680)
     }
@@ -200,6 +200,31 @@ struct EngineTests {
         expect(Engine(ctx([c[1]], focus: 9, state: st)).decide("new") == Decision())
     }
 
+    func testMaximizeUnstacksThenFills() {
+        let c = 2560.0 / 12
+        // Mitte ½ (Zustand [3,3]): 4 oben, 5 unten (fokussiert); links 2
+        let ws = [Window(id: 2, app: "L", display: 2, frame: Rect(x: 1710, y: 0, w: 3 * c, h: 1440)),
+                  Window(id: 4, app: "A", display: 2, frame: Rect(x: 1710 + 3 * c, y: 0, w: 6 * c, h: 720)),
+                  Window(id: 5, app: "B", display: 2, frame: Rect(x: 1710 + 3 * c, y: 720, w: 6 * c, h: 720))]
+        let d1 = Engine(ctx(ws, focus: 5)).decide("maximize")
+        expect(d1.commands == [.focus(id: 5, display: nil, grid: Grid(1, 12, 3, 0, 6, 1)),
+                               .move(id: 4, grid: Grid(1, 12, 3, 0, 6, 1))])
+        expect(d1.state?["U11"] == .single(1))
+        // aufgelöst: beide voll hoch, Merkung gesetzt → restack lässt die Mitte in Ruhe
+        let un = [ws[0], Window(id: 4, app: "A", display: 2, frame: Rect(x: 1710 + 3 * c, y: 0, w: 6 * c, h: 1440)),
+                  Window(id: 5, app: "B", display: 2, frame: Rect(x: 1710 + 3 * c, y: 0, w: 6 * c, h: 1440))]
+        expect(Engine(ctx(un, focus: nil, state: ["U11": .single(1)])).decide("restack") == Decision())
+        // nochmal ↩ auf das Mittelfenster in voller Höhe → ganzer Bildschirm
+        let d2 = Engine(ctx(un, focus: 5, state: ["U11": .single(1)])).decide("maximize")
+        expect(d2.commands.first == .focus(id: 5, display: nil, grid: Grid(1, 1, 0, 0, 1, 1)))
+        // Space stapelt neu und hebt die Merkung auf
+        let d3 = Engine(ctx(un, focus: 5, state: ["U11": .single(1)])).decide("center")
+        expect(d3.state?["U11"] == nil && !d3.commands.isEmpty)
+        // Seitenfenster maximieren: ganzer Bildschirm
+        let d4 = Engine(ctx(ws, focus: 2)).decide("maximize")
+        expect(d4.commands.first == .focus(id: 2, display: nil, grid: Grid(1, 1, 0, 0, 1, 1)))
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -227,6 +252,7 @@ engineTests.testIgnoredAppIsNotManaged()
 engineTests.testLaptopQuarterStartsStack()
 engineTests.testLaptopStackHalfExpandsWhenPartnerLeaves()
 engineTests.testLaptopDistributesOtherWindow()
+engineTests.testMaximizeUnstacksThenFills()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }

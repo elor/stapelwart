@@ -291,6 +291,28 @@ public struct Engine {
         return Decision(commands: cmds)
     }
 
+    /// Merkung „Mittelspalte bewusst aufgelöst“ (maximize auf den Mittelstapel), je Space
+    var unstackKey: String { "U" + sid }
+
+    /// ↩: Fenster im Mittelstapel → Stapel auflösen (alle in voller Höhe, Fokusfenster vorn);
+    /// Mittelfenster in voller Höhe (oder jedes andere Fenster) → ganzen Bildschirm einnehmen
+    func maximize() -> Decision {
+        guard let f = fw, let d = display(f.display) else { return Decision() }
+        let cs = cols(lr)
+        if land && isExt && f.display == ext.index && colof(f, cs) == 1 {
+            let col = column(1, cs)
+            if col.count > 1 && !col.allSatisfy({ fits($0, 1, 0) }) {
+                var st = ctx.state; st[unstackKey] = .single(1)
+                var cmds: [Command] = [.focus(id: f.id, display: nil, grid: cg(f, cs[1], 1, 0))]
+                for w in col where w.id != f.id { cmds.append(.move(id: w.id, grid: cg(w, cs[1], 1, 0))) }
+                return Decision(commands: cmds, state: st)
+            }
+        }
+        let full = abs(f.frame.x - d.frame.x) < tol && abs(f.frame.w - d.frame.w) < tol && f.frame.h > 0.9 * d.frame.h
+        if full { return Decision() }
+        return Decision(commands: [.focus(id: f.id, display: nil, grid: Grid(1, 1, 0, 0, 1, 1))] + vacate(cs, nil))
+    }
+
     // MARK: Achtel (Hochformat-Rückfall für tl–br, aus yabai-eights)
 
     func eights(_ pos: String) -> Decision {
@@ -311,13 +333,18 @@ public struct Engine {
     // MARK: Einstieg
 
     public static let positions = ["tl", "tc", "tr", "bl", "bc", "br"]
-    public static let actions = positions + ["center", "left", "right", "q1", "q2", "q3", "q4", "restack", "new"]
+    public static let actions = positions + ["center", "left", "right", "q1", "q2", "q3", "q4", "maximize", "restack", "new"]
 
     /// pos: Aktion; für "new" ist ctx.focusID das neue Fenster.
     /// Danach Laptop-Ausgleich: bleibt in einer Laptop-Spalte nur eine Stapelhälfte übrig
     /// (Fenster ging weg), bekommt sie wieder die volle Höhe – vorausberechnet aus den Befehlen.
     public func decide(_ pos: String) -> Decision {
         var d = decideCore(pos)
+        if ["tc", "bc", "center", "new"].contains(pos), !d.commands.isEmpty, ctx.state[unstackKey] != nil {
+            var st = d.state ?? ctx.state
+            st.removeValue(forKey: unstackKey)
+            d.state = st
+        }
         var predicted = ctx.windows
         for c in d.commands {
             guard let i = predicted.firstIndex(where: { $0.id == c.id }) else { continue }
@@ -367,6 +394,7 @@ public struct Engine {
             var cmds: [Command] = []
             for c in 0..<3 {
                 let col = column(c, cs)
+                if c == 1 && ctx.state[unstackKey] != nil && col.allSatisfy({ fits($0, 1, 0) }) { continue }
                 if !col.isEmpty && !stacked(col) { cmds += regrid(cs, c, col) }
             }
             return Decision(commands: cmds)
@@ -413,6 +441,9 @@ public struct Engine {
             let n = nextw(fit(f.frame, G, a))
             return Decision(commands: [.focus(id: f.id, display: nil, grid: Grid(1, 12, start(n, a), 0, n, 1))]
                             + vacate(cols(lr), nil))
+
+        case "maximize":
+            return maximize()
 
         case "q1", "q2", "q3", "q4":
             let q = ["q1": (0, 0), "q2": (1, 0), "q3": (0, 1), "q4": (1, 1)][pos]!
