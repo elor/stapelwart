@@ -5,6 +5,7 @@
 set -u
 REF=${REF:-$HOME/.local/bin/yabai-columns}
 SW=${1:-$(cd "$(dirname "$0")/.." && pwd)/.build/debug/stapelwart}
+if [ ! -x "$REF" ]; then echo "parity: übersprungen (Referenz $REF fehlt)"; exit 0; fi
 T=$(mktemp -d "${TMPDIR:-/tmp}/stapelwart-parity.XXXX"); trap 'rm -rf "$T"' EXIT
 A=$T/a; B=$T/b; mkdir -p "$A" "$B"
 export YC_BI=BUILTIN
