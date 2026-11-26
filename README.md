@@ -23,8 +23,8 @@ Lean, opinionated column-based window manager for a Macbook Air with a single la
 ## Installation
 
 ```sh
-scripts/make-cert.sh   # once: code-signing certificate "Stapelwart lokal" (stable signature)
-scripts/install.sh     # build → ~/Applications/Stapelwart.app, sign, start LaunchAgent
+make cert      # once: code-signing certificate "Stapelwart lokal" (stable signature)
+make install   # build → ~/Applications/Stapelwart.app, sign, start LaunchAgent
 ```
 
 Then allow **Stapelwart** under System Settings › Privacy & Security › Accessibility.
@@ -59,11 +59,12 @@ Automatic, no key needed:
 
 ## Diagnostics
 
-- `~/.cache/stapelwart.log`: keys, events, commands, corrections (`↻`, `≠`)
-- `stapelwart --dump`: screens, spaces, windows, focus
+- `make log`: follow `~/.cache/stapelwart.log` (keys, events, commands, corrections `↻`, `≠`)
+- `make dump`: screens, spaces, windows, focus
+- `make restart`, `make stop`, `make help`
 - `stapelwart --send ACTION`: run an action in the running service
 - `stapelwart --simulate DIR ACTION`: dry run
-- `swift run selftest`, `scripts/parity.sh`: tests
+- `make test`: selftest + parity check against the former `yabai-columns` script
 
 ## Limitations
 
