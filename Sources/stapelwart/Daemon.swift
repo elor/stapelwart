@@ -22,6 +22,10 @@ final class Daemon {
     /// eine Sekunde ignorieren, sonst rennt restack gegen langsame Apps (Spotify, Finder)
     var movedByUs: [Int: CFAbsoluteTime] = [:]
     var lastApply: CFAbsoluteTime = 0
+    /// laufende Nummer der letzten Verschiebung je Fenster: die Nachkontrolle einer älteren
+    /// Verschiebung darf ein inzwischen neu gesetztes Fenster nicht auf ihr altes Ziel zurücksetzen
+    var moveGen: [Int: Int] = [:]
+    var genCounter = 0
     var restackNeedsRerun = false
     var configSource: DispatchSourceFileSystemObject?
 
@@ -44,7 +48,10 @@ final class Daemon {
         // Aktionen von außen (stapelwart --send AKTION, z. B. zum Testen) laufen im Dienst selbst
         DistributedNotificationCenter.default().addObserver(forName: Notification.Name("local.stapelwart.action"),
                                                             object: nil, queue: .main) { n in
-            if let a = n.object as? String, Engine.actions.contains(a) { self.run(a) }
+            // object = "aktion" oder "aktion fenster-id" (Aktion auf ein bestimmtes Fenster, ohne Fokus)
+            guard let o = n.object as? String else { return }
+            let parts = o.split(separator: " ").map(String.init)
+            if let a = parts.first, Engine.actions.contains(a) { self.run(a, focus: parts.count > 1 ? Int(parts[1]) : nil) }
         }
         let trusted = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
         log("start pid=\(ProcessInfo.processInfo.processIdentifier) bedienungshilfen=\(trusted ? "ja" : "NEIN – Freigabe nötig")")
@@ -186,8 +193,10 @@ final class Daemon {
         let now = CFAbsoluteTimeGetCurrent()
         if !d.commands.isEmpty { lastApply = now }
         var targets: [(LiveWindow, AXUIElement, Rect)] = []
+        var gens: [Int: Int] = [:]
         for c in d.commands {
             movedByUs[c.id] = now
+            genCounter += 1; moveGen[c.id] = genCounter; gens[c.id] = genCounter
             guard let w = snap.live(c.id), let el = w.element else { log("  ✗ \(c) (Fenster ohne AX)"); continue }
             let target: Int
             let grid: Grid
@@ -201,17 +210,20 @@ final class Daemon {
             log("  \(ok ? "→" : "✗") \(w.model.id) \(w.model.app) --grid \(grid)\(target != w.model.display ? " (Bildschirm \(target))" : "")")
             targets.append((w, el, r))
         }
-        verify(targets, retry: true)
+        verify(targets.map { ($0.0, $0.1, $0.2, gens[$0.0.model.id] ?? 0) }, retry: true)
     }
 
     /// Nachkontrolle nach 0,3 s: Apps verschlucken gelegentlich einen Rahmen (Ghostty) →
     /// einmal neu setzen; was danach noch abweicht (Mindestgröße, langsame App), nur loggen
-    func verify(_ targets: [(LiveWindow, AXUIElement, Rect)], retry: Bool) {
-        guard !targets.isEmpty else { return }
+    func verify(_ targets: [(LiveWindow, AXUIElement, Rect, Int)], retry: Bool) {
+        // nur Fenster, die seitdem nicht neu verschoben wurden
+        let current = targets.filter { moveGen[$0.0.model.id] == $0.3 }
+        guard !current.isEmpty else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             let now = System.snapshot()
-            var again: [(LiveWindow, AXUIElement, Rect)] = []
-            for (w, el, r) in targets {
+            var again: [(LiveWindow, AXUIElement, Rect, Int)] = []
+            for (w, el, r, gen) in current {
+                guard self.moveGen[w.model.id] == gen else { continue }          // inzwischen neu gesetzt
                 guard let f = now.live(w.model.id)?.model.frame else { continue }   // inzwischen zu/ausgeblendet
                 let off = max(abs(f.x - r.x), abs(f.y - r.y), abs(f.w - r.w), abs(f.h - r.h))
                 guard off > 40 else { continue }
@@ -219,7 +231,7 @@ final class Daemon {
                     self.log("  ↻ \(w.model.id) \(w.model.app) nicht übernommen (\(Int(off)) px) – setze erneut")
                     self.movedByUs[w.model.id] = CFAbsoluteTimeGetCurrent()
                     _ = System.setFrame(el, pid: w.pid, r)
-                    again.append((w, el, r))
+                    again.append((w, el, r, gen))
                 } else {
                     self.log("  ≠ \(w.model.id) \(w.model.app) weicht \(Int(off)) px ab (x=\(Int(f.x)) y=\(Int(f.y)) w=\(Int(f.w)) h=\(Int(f.h)))")
                 }
