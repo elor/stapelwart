@@ -235,11 +235,18 @@ public struct Engine {
         }
 
         guard let fcol = fc else {
-            // erstes Anheften; maximiertes Fenster im Hintergrund kommt auf die andere Seite
+            // erstes Anheften (Taste oder neues Fenster). Ist die Gegenspalte frei, wird das andere
+            // Fenster dorthin verteilt: erst was schon in der Zielspalte steht, sonst das vorderste
+            // Fenster ohne Spalte (maximiert oder frei liegend)
             var cmds: [Command] = [.focus(id: f.id, display: nil, grid: lgrid(f, G, cs[c], false))]
-            if let bg = lv.first(where: { $0.id != f.id && !$0.nativeFullscreen
-                && abs($0.frame.x - G.x) < tol && abs($0.frame.w - G.w) < tol && $0.frame.h >= 0.9 * G.h }) {
-                cmds.append(.move(id: bg.id, grid: lgrid(bg, G, cs[1 - c], false)))
+            let others = lv.filter { $0.id != f.id && !$0.nativeFullscreen }
+            if !others.contains(where: { lcol($0) == 1 - c }) {
+                let inTarget = others.filter { lcol($0) == c }
+                if !inTarget.isEmpty {
+                    for w in inTarget { cmds.append(.move(id: w.id, grid: lgrid(w, G, cs[1 - c], true))) }
+                } else if let free = others.first(where: { lcol($0) == nil }) {
+                    cmds.append(.move(id: free.id, grid: lgrid(free, G, cs[1 - c], false)))
+                }
             }
             return Decision(commands: cmds)
         }
@@ -250,6 +257,17 @@ public struct Engine {
         let nw = c != fcol ? min(w + 2, 8) : ([8: 4, 4: 6, 6: 8][w] ?? 6)   // vergrößern bzw. ⅔ → ⅓ → ½ → ⅔
         let nL = fcol == 0 ? nw : 12 - nw
         return nL == L ? Decision() : lapmoves(nL, flip: false)
+    }
+
+    func laptopNew() -> Decision {
+        guard let f = fw, let G = display(f.display)?.frame else { return Decision() }
+        var L = 6
+        if case let .single(v)? = ctx.state["L" + spaceKey(f.display)] { L = v }
+        let cs = lapcols(L)
+        let others = ctx.windows.filter { $0.id != f.id && $0.display == f.display && eligible($0) && !$0.nativeFullscreen }
+        if others.isEmpty || (0..<2).contains(where: { inG(f, G, cs[$0]) }) { return Decision() }
+        let occupied = { (c: Int) in others.contains { self.inG($0, G, cs[c]) } }
+        return laptop(!occupied(0) ? 0 : (!occupied(1) ? 1 : 0))
     }
 
     /// Laptop: Viertel-Taste startet einen Zweierstapel in Spalte c (Breite wie die Spalte):
@@ -357,6 +375,9 @@ public struct Engine {
 
         switch pos {
         case "new":
+            // neues Fenster auf dem Laptop: in eine freie Spalte (links bevorzugt), das andere Fenster
+            // wird auf die Gegenseite verteilt; allein auf dem Bildschirm oder schon in einer Spalte: lassen
+            if let d = display(f.display), isBuiltin(d), eligible(f) { return laptopNew() }
             // neues Standardfenster auf dem externen Bildschirm (quer): unten in den Mittelstapel
             guard isExt && land && f.display == ext.index && eligible(f) else { return Decision() }
             // liegt es schon in einer Spalte (App öffnet an alter Stelle), dort lassen –

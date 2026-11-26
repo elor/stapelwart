@@ -179,6 +179,27 @@ struct EngineTests {
         expect(Engine(ctx(ws, focus: nil, state: ["L10": .single(6)])).decide("restack") == Decision())
     }
 
+    func testLaptopDistributesOtherWindow() {
+        let st: LayoutState = ["L10": .single(6)]
+        // 1 steht links (½), 9 frei → ← auf 9: 9 links, 1 wandert nach rechts
+        let a = [Window(id: 1, app: "A", display: 1, frame: Rect(x: 0, y: 0, w: 855, h: 1112)),
+                 Window(id: 9, app: "B", display: 1, frame: Rect(x: 300, y: 300, w: 500, h: 400))]
+        let d1 = Engine(ctx(a, focus: 9, state: st)).decide("left")
+        expect(d1.commands == [.focus(id: 9, display: nil, grid: Grid(1, 12, 0, 0, 6, 1)),
+                               .move(id: 1, grid: Grid(1, 12, 6, 0, 6, 1))])
+        // rechts ebenfalls belegt → nichts verteilen, 1 bleibt dahinter
+        let b = a + [Window(id: 2, app: "C", display: 1, frame: Rect(x: 855, y: 0, w: 855, h: 1112))]
+        expect(Engine(ctx(b, focus: 9, state: st)).decide("left").commands.count == 1)
+        // neues Fenster neben einem frei liegenden: neues links, das andere rechts
+        let c = [Window(id: 3, app: "A", display: 1, frame: Rect(x: 200, y: 100, w: 700, h: 600)),
+                 Window(id: 9, app: "B", display: 1, frame: Rect(x: 300, y: 300, w: 500, h: 400))]
+        let d3 = Engine(ctx(c, focus: 9, state: st)).decide("new")
+        expect(d3.commands == [.focus(id: 9, display: nil, grid: Grid(1, 12, 0, 0, 6, 1)),
+                               .move(id: 3, grid: Grid(1, 12, 6, 0, 6, 1))])
+        // neues Fenster allein auf dem Laptop: bleibt, wo es ist
+        expect(Engine(ctx([c[1]], focus: 9, state: st)).decide("new") == Decision())
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -205,6 +226,7 @@ engineTests.testMinWidthOnExternalSideColumn()
 engineTests.testIgnoredAppIsNotManaged()
 engineTests.testLaptopQuarterStartsStack()
 engineTests.testLaptopStackHalfExpandsWhenPartnerLeaves()
+engineTests.testLaptopDistributesOtherWindow()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }
