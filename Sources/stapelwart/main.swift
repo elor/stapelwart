@@ -5,7 +5,7 @@ import StapelwartCore
 // stapelwart --simulate DIR ACTION – Trockenlauf mit yabai-JSON aus DIR (displays/spaces/windows/state.json),
 //                                    Ausgabe wie yabai-columns (für den Paritätstest)
 // stapelwart --action ACTION       – Aktion einmal ausführen (Debug, wirkt auf das fokussierte Fenster)
-// stapelwart --send ACTION         – Aktion an den laufenden Dienst schicken (wie ein Hotkey)
+// stapelwart --send ACTION [ID]    – Aktion an den laufenden Dienst schicken (wie ein Hotkey; mit ID auf dieses Fenster)
 // stapelwart --default-config      – eingebaute Startbelegung ausgeben
 // stapelwart --dump                – Momentaufnahme (Bildschirme, Spaces, Fenster, Fokus) ausgeben
 
@@ -45,7 +45,7 @@ if args.count >= 4 && args[1] == "--simulate" {
 
 if args.count >= 3 && args[1] == "--send" {   // Aktion an den laufenden Dienst schicken
     DistributedNotificationCenter.default().postNotificationName(Notification.Name("local.stapelwart.action"),
-                                                                 object: args[2], userInfo: nil, deliverImmediately: true)
+                                                                 object: args[2...].joined(separator: " "), userInfo: nil, deliverImmediately: true)
     exit(0)
 }
 
