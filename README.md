@@ -68,4 +68,6 @@ Automatic, no key needed:
 
 ## Limitations
 
-Uses private macOS interfaces (SkyLight window events, `_AXUIElementGetWindow`, space IDs) that may break with macOS updates. Minimum sizes and slow frame updates of individual apps (e.g. Outlook ≥ 770 px) remain those apps' quirks.
+- Private macOS interfaces (SkyLight window events, `_AXUIElementGetWindow`, space IDs), may break with macOS updates
+- Minimum window sizes of some apps (e.g. Outlook ≥ 770 px) can make a window wider than its column
+- Slow apps apply new frames with a delay
