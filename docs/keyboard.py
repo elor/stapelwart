@@ -50,7 +50,6 @@ def monitors(W):
     out = []
 
     def screen(x, y, w, h):
-        out.append(f'<rect x="{x - 3:.1f}" y="{y - 3:.1f}" width="{w + 6:.1f}" height="{h + 6:.1f}" rx="7" fill="#1d1d1f"/>')
         out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="4" fill="url(#wall)"/>')
         out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="6" rx="2" fill="#ffffff" fill-opacity="0.75"/>')
 
