@@ -22,7 +22,6 @@ final class Daemon {
     /// eine Sekunde ignorieren, sonst rennt restack gegen langsame Apps (Spotify, Finder)
     var movedByUs: [Int: CFAbsoluteTime] = [:]
     var lastApply: CFAbsoluteTime = 0
-    var screenCaptureAsked = false
     var restackNeedsRerun = false
     var configSource: DispatchSourceFileSystemObject?
 
@@ -81,7 +80,7 @@ final class Daemon {
         config = Config.parse(text)
         if config.minWidths.isEmpty { config.minWidths = ["Calendar": 680] }
         for e in config.errors { log("config FEHLER \(e)") }
-        log("config geladen: \(config.hotkeys.count) Hotkeys, minw \(config.minWidths), ignore-new \(config.ignoreNew.sorted()), animate \(config.animation.ms) ms")
+        log("config geladen: \(config.hotkeys.count) Hotkeys, minw \(config.minWidths), ignore-new \(config.ignoreNew.sorted())")
     }
 
     var configFileSource: DispatchSourceFileSystemObject?
@@ -182,63 +181,27 @@ final class Daemon {
         }
     }
 
-    /// Befehle ausführen; mit `animate` > 0 gleiten Schnappschüsse ins Ziel (restack nur mit animate-restack on)
-    func apply(_ d: Decision, _ snap: Snapshot, restack: Bool = false) {
+    func apply(_ d: Decision, _ snap: Snapshot) {
         if let st = d.state { saveState(st) }
         let now = CFAbsoluteTimeGetCurrent()
-        let anim = config.animation
-        // Ziele berechnen
-        var targets: [(LiveWindow, AXUIElement, Rect, Grid, Int)] = []
+        if !d.commands.isEmpty { lastApply = now }
+        var targets: [(LiveWindow, AXUIElement, Rect)] = []
         for c in d.commands {
             movedByUs[c.id] = now
             guard let w = snap.live(c.id), let el = w.element else { log("  ✗ \(c) (Fenster ohne AX)"); continue }
-            let target: Int, grid: Grid
+            let target: Int
+            let grid: Grid
             switch c {
             case let .focus(_, display, g): target = display ?? w.model.display; grid = g
             case let .move(_, g): target = w.model.display; grid = g
             }
             guard let area = snap.displays.first(where: { $0.index == target })?.frame else { continue }
-            targets.append((w, el, grid.rect(on: area), grid, target))
+            let r = grid.rect(on: area)
+            let ok = System.setFrame(el, pid: w.pid, r)
+            log("  \(ok ? "→" : "✗") \(w.model.id) \(w.model.app) --grid \(grid)\(target != w.model.display ? " (Bildschirm \(target))" : "")")
+            targets.append((w, el, r))
         }
-        guard !targets.isEmpty else { return }
-        lastApply = now
-
-        func setAll() {
-            for (w, el, r, grid, target) in targets {
-                let ok = System.setFrame(el, pid: w.pid, r)
-                log("  \(ok ? "→" : "✗") \(w.model.id) \(w.model.app) --grid \(grid)\(target != w.model.display ? " (Bildschirm \(target))" : "")")
-            }
-            verify(targets.map { ($0.0, $0.1, $0.2) }, retry: true)
-        }
-
-        // animieren? nicht beim Ziehen, nicht bei winzigen Wegen, nicht bei Mindestbreite > Ziel
-        let wanted = anim.ms > 0 && (!restack || anim.restack) && !System.mouseDown
-        let movers = !wanted ? [] : targets.filter { (w, _, r, _, _) in
-            let f = w.model.frame
-            return !anim.ignore.contains(w.model.app)
-                && (config.minWidths[w.model.app] ?? 0) <= r.w
-                && max(abs(f.x - r.x), abs(f.y - r.y), abs(f.w - r.w), abs(f.h - r.h)) >= 8
-        }
-        guard !movers.isEmpty else {
-            if anim.ms > 0 { log("  (ohne Animation: \(!wanted ? (System.mouseDown ? "Maustaste unten" : "restack aus") : "keine passenden Fenster"))") }
-            setAll(); return
-        }
-        log("  animation: \(movers.count) Fenster, Freigabe=\(Animator.permitted)")
-        guard Animator.permitted else {
-            if !screenCaptureAsked { screenCaptureAsked = true; CGRequestScreenCaptureAccess()
-                log("animation: Bildschirmaufnahme-Freigabe für Stapelwart nötig – bis dahin ohne Animation") }
-            setAll(); return
-        }
-        let t0 = CFAbsoluteTimeGetCurrent()
-        lastApply = now + Double(anim.ms + anim.fadeMs) / 1000   // restack erst nach der Animation
-        Animator.capture(movers.map { $0.0.model.id }, timeout: 0.12) { images in
-            let ms = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
-            self.log("  ⟿ \(images.count)/\(movers.count) Schnappschüsse in \(ms) ms, \(anim.ms) ms \(anim.easing)")
-            for (w, _, r, _, _) in movers {
-                if let img = images[w.model.id] { Animator.slide(img, from: w.model.frame, to: r, anim) }
-            }
-            setAll()
-        }
+        verify(targets, retry: true)
     }
 
     /// Nachkontrolle nach 0,3 s: Apps verschlucken gelegentlich einen Rahmen (Ghostty) →
@@ -288,7 +251,7 @@ final class Daemon {
         let snap = System.snapshot()
         refreshWatches(snap)
         let d = Engine(snap.context(state: loadState(), minWidths: config.minWidths)).decide("restack")
-        if !d.commands.isEmpty { log("restack (\(reason))"); apply(d, snap, restack: true) }
+        if !d.commands.isEmpty { log("restack (\(reason))"); apply(d, snap) }
         restackPending = false
         if restackNeedsRerun { scheduleRestack(reason + "+") }
     }

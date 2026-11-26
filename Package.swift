@@ -16,7 +16,6 @@ let package = Package(
                 .linkedFramework("ApplicationServices"),
                 .linkedFramework("Carbon"),
                 .linkedFramework("AppKit"),
-                .linkedFramework("ScreenCaptureKit"),
             ]
         ),
         // Selbsttest (swift run selftest) – XCTest fehlt ohne Xcode
