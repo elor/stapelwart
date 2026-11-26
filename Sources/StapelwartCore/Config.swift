@@ -124,14 +124,6 @@ public struct Config: Equatable, Sendable {
     ctrl + alt - 0x26 : q3
     ctrl + alt - 0x28 : q4
 
-    # Sechstel auf dem externen Monitor: U I O / J K L
-    ctrl + alt + shift - 0x20 : t1
-    ctrl + alt + shift - 0x22 : t2
-    ctrl + alt + shift - 0x1F : t3
-    ctrl + alt + shift - 0x26 : b1
-    ctrl + alt + shift - 0x28 : b2
-    ctrl + alt + shift - 0x25 : b3
-
     # Apps mit Mindestbreite (px) – sitzen bei ⅓ bündig am Rand
     minw Calendar 680
 

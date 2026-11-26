@@ -12,7 +12,7 @@ struct ConfigTests {
     func testDefaultConfigParsesCleanly() {
         let c = Config.parse(Config.defaultText)
         expect(c.errors == [])
-        expect(c.hotkeys.count == 19)
+        expect(c.hotkeys.count == 13)
         expect(c.minWidths["Calendar"] == 680)
     }
 

@@ -49,7 +49,6 @@ ignore-new Finder            # don't place this app's new windows automatically
 | `center` | into the center stack (bottom); again → center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙; without a layout: free centering ½ → ⅓ → ⅔ |
 | `left` `right` | external: into the side column; laptop: two columns, ⅔ → ⅓ → ½, the other side follows |
 | `q1`–`q4` | quarters on the window's screen |
-| `t1 t2 t3` / `b1 b2 b3` | sixths on the external monitor |
 
 Automatic, no key needed:
 

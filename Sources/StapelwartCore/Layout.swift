@@ -233,23 +233,18 @@ public struct Engine {
         return nL == L ? Decision() : lapmoves(nL, flip: false)
     }
 
-    // MARK: Achtel/Sechstel (yabai-eights; Hochformat-Rückfall und ⌃⌥⇧)
+    // MARK: Achtel (Hochformat-Rückfall für tl–br, aus yabai-eights)
 
     func eights(_ pos: String) -> Decision {
         guard let f = fw else { return Decision() }
         let landscape: [String: Grid] = [
             "tl": Grid(2, 4, 0, 0, 1, 1), "tc": Grid(2, 4, 1, 0, 2, 1), "tr": Grid(2, 4, 3, 0, 1, 1),
             "bl": Grid(2, 4, 0, 1, 1, 1), "bc": Grid(2, 4, 1, 1, 2, 1), "br": Grid(2, 4, 3, 1, 1, 1),
-            "t1": Grid(2, 3, 0, 0, 1, 1), "t2": Grid(2, 3, 1, 0, 1, 1), "t3": Grid(2, 3, 2, 0, 1, 1),
-            "b1": Grid(2, 3, 0, 1, 1, 1), "b2": Grid(2, 3, 1, 1, 1, 1), "b3": Grid(2, 3, 2, 1, 1, 1),
         ]
         let portrait: [String: Grid] = [
             "tl": Grid(4, 2, 0, 0, 1, 1), "tr": Grid(4, 2, 1, 0, 1, 1),
             "tc": Grid(4, 2, 0, 1, 2, 1), "bc": Grid(4, 2, 0, 2, 2, 1),
             "bl": Grid(4, 2, 0, 3, 1, 1), "br": Grid(4, 2, 1, 3, 1, 1),
-            "t1": Grid(3, 2, 0, 0, 1, 1), "t3": Grid(3, 2, 1, 0, 1, 1),
-            "t2": Grid(3, 2, 0, 1, 1, 1), "b2": Grid(3, 2, 1, 1, 1, 1),
-            "b1": Grid(3, 2, 0, 2, 1, 1), "b3": Grid(3, 2, 1, 2, 1, 1),
         ]
         guard let g = (land ? landscape : portrait)[pos] else { return Decision() }
         return Decision(commands: [.focus(id: f.id, display: ext.index, grid: g)])
@@ -258,8 +253,7 @@ public struct Engine {
     // MARK: Einstieg
 
     public static let positions = ["tl", "tc", "tr", "bl", "bc", "br"]
-    public static let actions = positions + ["center", "left", "right", "q1", "q2", "q3", "q4",
-                                             "t1", "t2", "t3", "b1", "b2", "b3", "restack", "new"]
+    public static let actions = positions + ["center", "left", "right", "q1", "q2", "q3", "q4", "restack", "new"]
 
     /// pos: Aktion; für "new" ist ctx.focusID das neue Fenster
     public func decide(_ pos: String) -> Decision {
@@ -312,8 +306,6 @@ public struct Engine {
             return Decision(commands: [.focus(id: f.id, display: nil, grid: Grid(2, 2, q.0, q.1, 1, 1))]
                             + vacate(cols(lr), nil))
 
-        case "t1", "t2", "t3", "b1", "b2", "b3":
-            return eights(pos)
 
         default:
             guard let idx = Engine.positions.firstIndex(of: pos) else { return Decision() }
