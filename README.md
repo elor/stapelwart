@@ -66,6 +66,14 @@ Automatic, no key needed:
 - `stapelwart --simulate DIR ACTION`: dry run
 - `make test`: selftest + parity check against the former `yabai-columns` script
 
+## Background
+
+Stapelwart grew out of a setup with three tools and keeps what worked:
+
+- [Raycast](https://www.raycast.com) window management: the cycling behaviour of repeated hotkeys (½ → ⅓ → ⅔)
+- [yabai](https://github.com/asmvik/yabai): the window-server events (SkyLight) and the grid semantics; Stapelwart drops yabai's cached accessibility references, which went stale for apps that only hide their windows
+- [skhd](https://github.com/asmvik/skhd): the hotkey syntax of `stapelwartrc` (`mods - key : action`)
+
 ## Limitations
 
 Uses private macOS interfaces (SkyLight window events, `_AXUIElementGetWindow`, space IDs) that may break with macOS updates. Minimum sizes and slow frame updates of individual apps (e.g. Outlook ≥ 770 px) remain those apps' quirks.
