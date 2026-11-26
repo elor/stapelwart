@@ -310,6 +310,20 @@ public struct Engine {
         }
         let full = abs(f.frame.x - d.frame.x) < tol && abs(f.frame.w - d.frame.w) < tol && f.frame.h > 0.9 * d.frame.h
         if full { return Decision() }
+        // Laptop-Split: wird ein Fenster aus den Spalten maximiert, auch die anderen Spaltenfenster
+        if isBuiltin(d) {
+            var L = 6
+            if case let .single(v)? = ctx.state["L" + spaceKey(f.display)] { L = v }
+            let cs = lapcols(L)
+            func incolumn(_ w: Window) -> Bool { (0..<2).contains { inG(w, d.frame, cs[$0]) } }
+            if incolumn(f) {
+                var cmds: [Command] = [.focus(id: f.id, display: nil, grid: Grid(1, 1, 0, 0, 1, 1))]
+                for w in ctx.windows where w.id != f.id && w.display == f.display && eligible(w) && incolumn(w) {
+                    cmds.append(.move(id: w.id, grid: Grid(1, 1, 0, 0, 1, 1)))
+                }
+                return Decision(commands: cmds)
+            }
+        }
         return Decision(commands: [.focus(id: f.id, display: nil, grid: Grid(1, 1, 0, 0, 1, 1))] + vacate(cs, nil))
     }
 

@@ -271,6 +271,15 @@ struct EngineTests {
         expect(Engine(ctx(lw, focus: 6, state: ["L10": .single(3)])).decide("right").state?["L10"] != .single(6))
     }
 
+    func testLaptopMaximizeDissolvesSplit() {
+        // Laptop ½|½: 1 links, 2 rechts; maximize auf 1 → beide ganzer Bildschirm
+        let ws = [Window(id: 1, app: "A", display: 1, frame: Rect(x: 0, y: 0, w: 855, h: 1112)),
+                  Window(id: 2, app: "B", display: 1, frame: Rect(x: 855, y: 0, w: 855, h: 1112))]
+        let d = Engine(ctx(ws, focus: 1, state: ["L10": .single(6)])).decide("maximize")
+        expect(d.commands == [.focus(id: 1, display: nil, grid: Grid(1, 1, 0, 0, 1, 1)),
+                              .move(id: 2, grid: Grid(1, 1, 0, 0, 1, 1))])
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -301,6 +310,7 @@ engineTests.testLaptopDistributesOtherWindow()
 engineTests.testMaximizeUnstacksThenFills()
 engineTests.testFirstLastFourth()
 engineTests.testFreshColumnsStartWithDefaultWidths()
+engineTests.testLaptopMaximizeDissolvesSplit()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }
