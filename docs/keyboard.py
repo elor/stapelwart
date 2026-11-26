@@ -5,6 +5,7 @@ import os
 
 U, G, P = 40, 4, 16                      # Tastenbreite, Fuge, Rand
 C_MOD, C_STACK, C_QUAD, C_MOVE = "#f4a261", "#2a9d8f", "#8e7dbe", "#4a90d9"
+C_SCREEN = "#e76f51"                     # Bildschirm wechseln
 WHITE, INK, EDGE = "#ffffff", "#333333", "#c8cad0"
 
 HL = {  # Taste → (Farbe, Aktion)
@@ -14,6 +15,7 @@ HL = {  # Taste → (Farbe, Aktion)
     "U": (C_QUAD, "q1↖"), "I": (C_QUAD, "q2↗"), "J": (C_QUAD, "q3↙"), "K": (C_QUAD, "q4↘"),
     "space": (C_STACK, "center"), "←": (C_MOVE, "left"), "→": (C_MOVE, "right"),
     "A": (C_MOVE, "1/4"), "S": (C_MOVE, "1/4"),
+    "1": (C_SCREEN, "mac"), "9": (C_SCREEN, "mac"), "2": (C_SCREEN, "ext"), "0": (C_SCREEN, "ext"),
 }
 ROWS = [
     [("§", 1)] + [(k, 1) for k in "1234567890-="] + [("delete", 1.5)],
@@ -29,6 +31,7 @@ LEGEND = [  # je Zeile zwei Einträge; Segmente: (Text, Code?) – Codes in Fest
                 (" left/center/right stack, ", 0), ("center", 1)])],
     [(C_QUAD, [("quarters", 0)]),
      (C_MOVE, [("left", 1), (" ", 0), ("right", 1), (" ", 0), ("max", 1), ("imize", 0), (" ", 0), ("1/4", 1), (" first/last fourth", 0)])],
+    [(C_SCREEN, [("mac", 1), ("/", 0), ("ext", 1), (" move to MacBook / External Screen", 0)])],
 ]
 LEGEND_COL2 = 190   # x-Versatz der zweiten Spalte
 
@@ -93,7 +96,7 @@ def monitors(W):
 def build():
     W = 14.5 * U + 2 * P
     mon, kb_top = monitors(W)
-    H = kb_top + 5 * U + P + 44
+    H = kb_top + 5 * U + P + 62
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W:.0f}" height="{H:.0f}" viewBox="0 0 {W:.0f} {H:.0f}" '
            'font-family="-apple-system, Helvetica, Arial, sans-serif">',
            '<defs><linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">'

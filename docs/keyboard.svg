@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="612" height="536" viewBox="0 0 612 536" font-family="-apple-system, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="612" height="554" viewBox="0 0 612 554" font-family="-apple-system, Helvetica, Arial, sans-serif">
 <defs><linearGradient id="wall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8def"/><stop offset="1" stop-color="#7c4dce"/></linearGradient></defs>
-<rect width="612" height="536" rx="14" fill="#e9eaee"/>
+<rect width="612" height="554" rx="14" fill="#e9eaee"/>
 <rect x="20.4" y="16.0" width="380.0" height="213.8" rx="4" fill="url(#wall)"/>
 <rect x="20.4" y="16.0" width="380.0" height="6" rx="2" fill="#ffffff" fill-opacity="0.75"/>
 <rect x="22.9" y="24.5" width="90.0" height="98.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#2a9d8f" stroke-width="1.6"/>
@@ -55,10 +55,12 @@
 <text x="507.0" y="263.8" font-size="11" text-anchor="middle" fill="#333333">MacBook</text>
 <rect x="18.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
 <text x="36.0" y="301.0" font-size="15" text-anchor="middle" fill="#333333">§</text>
-<rect x="58.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
-<text x="76.0" y="301.0" font-size="15" text-anchor="middle" fill="#333333">1</text>
-<rect x="98.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
-<text x="116.0" y="301.0" font-size="15" text-anchor="middle" fill="#333333">2</text>
+<rect x="58.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#e76f51" stroke="#c8cad0" stroke-width="0.8"/>
+<text x="76.0" y="296.0" font-size="15" text-anchor="middle" fill="#ffffff">1</text>
+<text x="76.0" y="307.8" font-size="9" text-anchor="middle" fill="#ffffff" font-family="Menlo, monospace">mac</text>
+<rect x="98.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#e76f51" stroke="#c8cad0" stroke-width="0.8"/>
+<text x="116.0" y="296.0" font-size="15" text-anchor="middle" fill="#ffffff">2</text>
+<text x="116.0" y="307.8" font-size="9" text-anchor="middle" fill="#ffffff" font-family="Menlo, monospace">ext</text>
 <rect x="138.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
 <text x="156.0" y="301.0" font-size="15" text-anchor="middle" fill="#333333">3</text>
 <rect x="178.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
@@ -71,10 +73,12 @@
 <text x="316.0" y="301.0" font-size="15" text-anchor="middle" fill="#333333">7</text>
 <rect x="338.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
 <text x="356.0" y="301.0" font-size="15" text-anchor="middle" fill="#333333">8</text>
-<rect x="378.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
-<text x="396.0" y="301.0" font-size="15" text-anchor="middle" fill="#333333">9</text>
-<rect x="418.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
-<text x="436.0" y="301.0" font-size="15" text-anchor="middle" fill="#333333">0</text>
+<rect x="378.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#e76f51" stroke="#c8cad0" stroke-width="0.8"/>
+<text x="396.0" y="296.0" font-size="15" text-anchor="middle" fill="#ffffff">9</text>
+<text x="396.0" y="307.8" font-size="9" text-anchor="middle" fill="#ffffff" font-family="Menlo, monospace">mac</text>
+<rect x="418.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#e76f51" stroke="#c8cad0" stroke-width="0.8"/>
+<text x="436.0" y="296.0" font-size="15" text-anchor="middle" fill="#ffffff">0</text>
+<text x="436.0" y="307.8" font-size="9" text-anchor="middle" fill="#ffffff" font-family="Menlo, monospace">ext</text>
 <rect x="458.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
 <text x="476.0" y="301.0" font-size="15" text-anchor="middle" fill="#333333">-</text>
 <rect x="498.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
@@ -207,4 +211,6 @@
 <text x="38" y="513.75" font-size="11" fill="#333333" xml:space="preserve">quarters</text>
 <rect x="210" y="503.75" width="12" height="12" rx="3" fill="#4a90d9"/>
 <text x="228" y="513.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">left</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">right</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">max</tspan>imize <tspan font-family="Menlo, monospace" font-weight="bold">1/4</tspan> first/last fourth</text>
+<rect x="20" y="521.75" width="12" height="12" rx="3" fill="#e76f51"/>
+<text x="38" y="531.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">mac</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">ext</tspan> move to MacBook / External Screen</text>
 </svg>

@@ -53,6 +53,12 @@ ctrl + alt - return : maximize  # ⌃⌥ ↩ (center stack: unstack; again: full
 ctrl + alt - a     : first-fourth  # ⌃⌥ A (left column, ¼ wide)
 ctrl + alt - s     : last-fourth   # ⌃⌥ S (right column, ¼ wide)
 
+# move to the other screen (two keys each, for either hand)
+ctrl + alt - 1     : to-macbook    # ⌃⌥ 1 (free column, else maximized)
+ctrl + alt - 9     : to-macbook    # ⌃⌥ 9
+ctrl + alt - 2     : to-external   # ⌃⌥ 2 (bottom of the center stack)
+ctrl + alt - 0     : to-external   # ⌃⌥ 0
+
 # quarters on the window's screen
 ctrl + alt - 0x20 : q1      # ⌃⌥ U
 ctrl + alt - 0x22 : q2      # ⌃⌥ I
@@ -81,6 +87,7 @@ ignore System Settings
 | `left` `right`               | bottom of the side column<br>again / already in it: width ¼ ↔ ⅓, position kept                                                    | two columns; own side ⅔ → ⅓ → ½, other side grows, the other column follows; a window already in the target column moves to the free other side |
 | `maximize`                   | in the center stack: unstack, all full height, focused window in front<br>again (full-height center window): full screen          | full screen; from the two-column split: the other column's windows too                                                                          |
 | `first-fourth` `last-fourth` | into the left / right column, which becomes ¼ wide; neighbours follow                                                             | left / right column at ¼, the other side gets ¾                                                                                                 |
+| `to-macbook` `to-external`   | `to-external`: from the MacBook to the bottom of the center stack                                                                 | `to-macbook`: into the free column, else maximized                                                                                              |
 | `q1`–`q4`                    | quarter of the window's screen                                                                                                    | top/bottom half of the left/right column;<br>other windows there move to the other half                                                         |
 
 Automatic, no key needed:
