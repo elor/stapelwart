@@ -12,7 +12,7 @@ struct ConfigTests {
     func testDefaultConfigParsesCleanly() {
         let c = Config.parse(Config.defaultText)
         expect(c.errors == [])
-        expect(c.hotkeys.count == 16)
+        expect(c.hotkeys.count == 20)
         expect(c.ignore == ["System Settings"])
         expect(c.minWidths["Calendar"] == 680)
     }
@@ -280,6 +280,25 @@ struct EngineTests {
                               .move(id: 2, grid: Grid(1, 1, 0, 0, 1, 1))])
     }
 
+    func testMoveBetweenScreens() {
+        let c = 2560.0 / 12
+        // extern: 9 rechts; Laptop: links 1 → to-macbook: freie rechte Laptop-Spalte, rechts extern rückt nach
+        let ws = [Window(id: 1, app: "A", display: 1, frame: Rect(x: 0, y: 0, w: 855, h: 1112)),
+                  Window(id: 5, app: "S", display: 2, frame: Rect(x: 1710 + 9 * c, y: 0, w: 3 * c, h: 720)),
+                  Window(id: 9, app: "N", display: 2, frame: Rect(x: 1710 + 9 * c, y: 720, w: 3 * c, h: 720))]
+        let d = Engine(ctx(ws, focus: 9, state: ["L10": .single(6)])).decide("to-macbook")
+        expect(d.commands.first == .focus(id: 9, display: 1, grid: Grid(1, 12, 6, 0, 6, 1)))
+        expect(d.commands.contains(.move(id: 5, grid: Grid(1, 12, 9, 0, 3, 1))))
+        // Laptop leer → maximiert
+        let d2 = Engine(ctx(Array(ws[1...]), focus: 9)).decide("to-macbook")
+        expect(d2.commands.first == .focus(id: 9, display: 1, grid: Grid(1, 1, 0, 0, 1, 1)))
+        // to-external: Laptop-Fenster unten in den Mittelstapel
+        let d3 = Engine(ctx(ws, focus: 1, state: ["L10": .single(6)])).decide("to-external")
+        expect(d3.commands.first == .focus(id: 1, display: 2, grid: Grid(1, 12, 3, 0, 6, 1)))
+        // schon auf dem Ziel: nichts
+        expect(Engine(ctx(ws, focus: 9)).decide("to-external") == Decision())
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -311,6 +330,7 @@ engineTests.testMaximizeUnstacksThenFills()
 engineTests.testFirstLastFourth()
 engineTests.testFreshColumnsStartWithDefaultWidths()
 engineTests.testLaptopMaximizeDissolvesSplit()
+engineTests.testMoveBetweenScreens()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }

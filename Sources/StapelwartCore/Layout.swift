@@ -378,6 +378,33 @@ public struct Engine {
         return Decision(commands: [.focus(id: f.id, display: nil, grid: Grid(1, 4, side == 0 ? 0 : 3, 0, 1, 1))])
     }
 
+    /// ⌃⌥1/9: aufs MacBook – freie Spalte, wenn die andere belegt ist, sonst maximiert;
+    /// die verlassene Spalte auf dem externen Monitor rückt nach
+    func toMacbook() -> Decision {
+        guard let f = fw, let lap = ctx.displays.first(where: { isBuiltin($0) }), f.display != lap.index else { return Decision() }
+        let G = lap.frame
+        let key = "L" + spaceKey(lap.index)
+        var L = 6
+        if case let .single(v)? = ctx.state[key] { L = v }
+        let cs = lapcols(L)
+        let others = ctx.windows.filter { $0.id != f.id && $0.display == lap.index && eligible($0) && !$0.nativeFullscreen }
+        let used = (0..<2).map { c in others.contains { inG($0, G, cs[c]) } }
+        let grid: Grid
+        if used[0] != used[1] {
+            let c = used[0] ? 1 : 0
+            grid = lgrid(f, G, cs[c], false)
+        } else {
+            grid = Grid(1, 1, 0, 0, 1, 1)
+        }
+        return Decision(commands: [.focus(id: f.id, display: lap.index, grid: grid)] + vacate(cols(lr), nil))
+    }
+
+    /// ⌃⌥2/0: auf den externen Monitor, unten in den Mittelstapel
+    func toExternal() -> Decision {
+        guard let f = fw, isExt, land, f.display != ext.index else { return Decision() }
+        return stackpos(1, 1)
+    }
+
     // MARK: Achtel (Hochformat-Rückfall für tl–br, aus yabai-eights)
 
     func eights(_ pos: String) -> Decision {
@@ -399,7 +426,8 @@ public struct Engine {
 
     public static let positions = ["tl", "tc", "tr", "bl", "bc", "br"]
     public static let actions = positions + ["center", "left", "right", "q1", "q2", "q3", "q4", "maximize",
-                                             "first-fourth", "last-fourth", "restack", "new"]
+                                             "first-fourth", "last-fourth",
+                                             "to-macbook", "to-external", "restack", "new"]
 
     /// pos: Aktion; für "new" ist ctx.focusID das neue Fenster.
     /// Danach Laptop-Ausgleich: bleibt in einer Laptop-Spalte nur eine Stapelhälfte übrig
@@ -431,7 +459,7 @@ public struct Engine {
 
     func decidePlain(_ pos: String) -> Decision {
         var d = decideCore(pos)
-        if ["tc", "bc", "center", "new"].contains(pos), !d.commands.isEmpty, ctx.state[unstackKey] != nil {
+        if ["tc", "bc", "center", "new", "to-external"].contains(pos), !d.commands.isEmpty, ctx.state[unstackKey] != nil {
             var st = d.state ?? ctx.state
             st.removeValue(forKey: unstackKey)
             d.state = st
@@ -535,6 +563,12 @@ public struct Engine {
 
         case "maximize":
             return maximize()
+
+        case "to-macbook":
+            return toMacbook()
+
+        case "to-external":
+            return toExternal()
 
         case "first-fourth", "last-fourth":
             return fourth(pos == "first-fourth" ? 0 : 1)

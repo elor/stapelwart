@@ -128,6 +128,12 @@ public struct Config: Equatable, Sendable {
     ctrl + alt - a     : first-fourth  # ⌃⌥ A (left column, ¼ wide)
     ctrl + alt - s     : last-fourth   # ⌃⌥ S (right column, ¼ wide)
 
+    # move to the other screen (two keys each, for either hand)
+    ctrl + alt - 1     : to-macbook    # ⌃⌥ 1 (free column, else maximized)
+    ctrl + alt - 9     : to-macbook    # ⌃⌥ 9
+    ctrl + alt - 2     : to-external   # ⌃⌥ 2 (bottom of the center stack)
+    ctrl + alt - 0     : to-external   # ⌃⌥ 0
+
     # quarters on the window's screen
     ctrl + alt - 0x20 : q1      # ⌃⌥ U
     ctrl + alt - 0x22 : q2      # ⌃⌥ I
