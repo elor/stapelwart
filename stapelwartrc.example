@@ -33,3 +33,10 @@ minw Calendar 680
 
 # neue Fenster dieser Apps nicht automatisch in den Mittelstapel legen
 # ignore-new Finder
+
+# Animation (Schnappschuss gleitet ins Ziel; braucht Bildschirmaufnahme-Freigabe)
+# animate 160                 # Dauer in ms, 0 = aus
+# animate-easing ease-out     # linear | ease-in | ease-out | ease-in-out
+# animate-fade 60             # Ausblenden am Ende in ms
+# animate-restack on          # auch automatisches Nachrücken animieren
+# animate-ignore Spotify      # Fenster dieser App nie animieren

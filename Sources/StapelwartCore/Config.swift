@@ -20,7 +20,19 @@ public struct Hotkey: Equatable, Sendable {
 }
 
 public struct Config: Equatable, Sendable {
+    /// Proxy-Animation (Schnappschuss gleitet ins Ziel); ms = 0 → aus
+    public struct Animation: Equatable, Sendable {
+        public static let easings = ["linear", "ease-in", "ease-out", "ease-in-out"]
+        public var ms = 0
+        public var easing = "ease-out"
+        public var fadeMs = 60
+        public var restack = true
+        public var ignore: Set<String> = []
+        public init() {}
+    }
+
     public var hotkeys: [Hotkey] = []
+    public var animation = Animation()
     public var minWidths: [String: Double] = [:]
     public var ignoreNew: Set<String> = []
     public var errors: [String] = []
@@ -59,6 +71,30 @@ public struct Config: Equatable, Sendable {
                     cfg.errors.append("Zeile \(lineNo): minw <App> <px> erwartet"); continue
                 }
                 cfg.minWidths[words[1..<(words.count - 1)].joined(separator: " ")] = px
+                continue
+            }
+            if words[0].hasPrefix("animate") {
+                let val = words.count >= 2 ? words[1...].joined(separator: " ") : ""
+                func number(_ maxv: Int) -> Int? {
+                    guard let n = Int(val), (0...maxv).contains(n) else {
+                        cfg.errors.append("Zeile \(lineNo): \(words[0]) <0–\(maxv)> erwartet"); return nil
+                    }
+                    return n
+                }
+                switch words[0] {
+                case "animate": if let n = number(1000) { cfg.animation.ms = n }
+                case "animate-fade": if let n = number(500) { cfg.animation.fadeMs = n }
+                case "animate-easing":
+                    if Animation.easings.contains(val) { cfg.animation.easing = val }
+                    else { cfg.errors.append("Zeile \(lineNo): animate-easing \(Animation.easings.joined(separator: "|")) erwartet") }
+                case "animate-restack":
+                    if val == "on" || val == "off" { cfg.animation.restack = val == "on" }
+                    else { cfg.errors.append("Zeile \(lineNo): animate-restack on|off erwartet") }
+                case "animate-ignore":
+                    if val.isEmpty { cfg.errors.append("Zeile \(lineNo): animate-ignore <App> erwartet") }
+                    else { cfg.animation.ignore.insert(val) }
+                default: cfg.errors.append("Zeile \(lineNo): unbekannte Einstellung „\(words[0])“")
+                }
                 continue
             }
             if words[0] == "ignore-new" {
@@ -137,5 +173,12 @@ public struct Config: Equatable, Sendable {
 
     # neue Fenster dieser Apps nicht automatisch in den Mittelstapel legen
     # ignore-new Finder
+
+    # Animation (Schnappschuss gleitet ins Ziel; braucht Bildschirmaufnahme-Freigabe)
+    # animate 160                 # Dauer in ms, 0 = aus
+    # animate-easing ease-out     # linear | ease-in | ease-out | ease-in-out
+    # animate-fade 60             # Ausblenden am Ende in ms
+    # animate-restack on          # auch automatisches Nachrücken animieren
+    # animate-ignore Spotify      # Fenster dieser App nie animieren
     """
 }

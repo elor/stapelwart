@@ -35,6 +35,21 @@ struct ConfigTests {
         expect(c.errors.map { String($0.prefix(8)) } == ["Zeile 1:", "Zeile 2:", "Zeile 3:", "Zeile 4:"])
     }
 
+    func testAnimationSettings() {
+        let c = Config.parse("animate 160\nanimate-easing linear\nanimate-fade 40\nanimate-restack off\nanimate-ignore Spotify\nanimate-ignore Microsoft Teams\n")
+        expect(c.errors == [])
+        expect(c.animation.ms == 160)
+        expect(c.animation.easing == "linear")
+        expect(c.animation.fadeMs == 40)
+        expect(c.animation.restack == false)
+        expect(c.animation.ignore == ["Spotify", "Microsoft Teams"])
+        expect(Config.parse("").animation == Config.Animation())          // Standard: aus
+        let bad = Config.parse("animate 5000\nanimate-easing bouncy\nanimate-fade\nanimate-restack maybe\nanimate-ignore\nanimate-speed 3\n")
+        expect(bad.errors.count == 6)
+        expect(bad.errors.allSatisfy { $0.hasPrefix("Zeile ") })
+        expect(bad.animation == Config.Animation())
+    }
+
     func testMinwAndIgnoreNew() {
         let c = Config.parse("minw Microsoft Teams 900\nignore-new Finder\n")
         expect(c.minWidths["Microsoft Teams"] == 900)
@@ -114,6 +129,7 @@ let configTests = ConfigTests()
 configTests.testDefaultConfigParsesCleanly()
 configTests.testSkhdSyntax()
 configTests.testErrorsCarryLineNumbers()
+configTests.testAnimationSettings()
 configTests.testMinwAndIgnoreNew()
 let engineTests = EngineTests()
 engineTests.testGridRect()
