@@ -112,6 +112,17 @@ struct EngineTests {
         expect(d.commands.contains(.move(id: 6, grid: Grid(2, 12, 9, 1, 3, 1))))
     }
 
+    func testSideKeyInColumnKeepsPosition() {
+        // rechts: oberes Fenster (fokussiert) + unteres, Mitte belegt; → auf dem oberen: nur Breite ¼ → ⅓, bleibt oben
+        let ws = [Window(id: 4, app: "M", display: 2, frame: Rect(x: 1710 + 640, y: 0, w: 1280, h: 1440)),
+                  Window(id: 5, app: "S", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720)),
+                  Window(id: 6, app: "G", display: 2, frame: Rect(x: 1710 + 1920, y: 720, w: 640, h: 720))]
+        let d = Engine(ctx(ws, focus: 5)).decide("right")
+        expect(d.state?["11"] == .pair(3, 4))
+        expect(d.commands.contains(.move(id: 5, grid: Grid(2, 12, 8, 0, 4, 1))))
+        expect(d.commands.contains(.move(id: 6, grid: Grid(2, 12, 8, 1, 4, 1))))
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -133,6 +144,7 @@ engineTests.testNewWindowOnLaptopIsIgnored()
 engineTests.testNewDialogIsIgnored()
 engineTests.testCenterCycleHalfThirdTwoThirds()
 engineTests.testRestackKeepsWindowInItsSlot()
+engineTests.testSideKeyInColumnKeepsPosition()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }

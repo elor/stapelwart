@@ -292,7 +292,13 @@ public struct Engine {
             let c = pos == "left" ? 0 : 2
             let cs = cols(lr)
             if land && f.display == ext.index && isExt && vis.contains(where: { $0.id != f.id && colof($0, cs) != nil }) {
-                return stackpos(c, 1)
+                // schon in dieser Spalte: nur Breite ¼ ↔ ⅓, Position im Stapel bleibt
+                if colof(f, cs) == c {
+                    let (l, r) = lr
+                    func side(_ v: Int) -> Int { v == 3 ? 4 : 3 }
+                    return retoggle(cs, c == 0 ? (side(l), r) : (l, side(r)))
+                }
+                return stackpos(c, 1)   // sonst unten einreihen
             }
             if let d = display(f.display), isBuiltin(d) { return laptop(pos == "left" ? 0 : 1) }
             guard let G = display(f.display)?.frame else { return Decision() }

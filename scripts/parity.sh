@@ -10,7 +10,7 @@ A=$T/a; B=$T/b; mkdir -p "$A" "$B"
 export YC_BI=BUILTIN
 pass=0; fail=0; nonempty=0; skipped=0
 # bewusst geänderte Fälle (Stapelwart weicht absichtlich von yabai-columns ab; im selftest abgedeckt)
-ABSICHT="|Space Mitte umschalten|"
+ABSICHT="|Space Mitte umschalten|left schon drin|"
 
 disp_std='[{"index":1,"uuid":"BUILTIN","has-focus":true,"frame":{"x":0,"y":0,"w":1710,"h":1112}},
  {"index":2,"uuid":"EXT","has-focus":false,"frame":{"x":1710,"y":0,"w":2560,"h":1440}}]'
