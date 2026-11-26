@@ -9,11 +9,13 @@ ctrl + alt - 0x29 : bl      # ⌃⌥ ; / Ö
 ctrl + alt - 0x27 : bc      # ⌃⌥ ' / Ä
 ctrl + alt - 0x2A : br      # ⌃⌥ \ / #
 
-# center / left / right / maximize
+# center / left / right / maximize / fourths
 ctrl + alt - space : center # ⌃⌥ Space
 ctrl + alt - left  : left   # ⌃⌥ ←
 ctrl + alt - right : right  # ⌃⌥ →
 ctrl + alt - return : maximize  # ⌃⌥ ↩ (center stack: unstack; again: full screen)
+ctrl + alt - a     : first-fourth  # ⌃⌥ A (left column, ¼ wide)
+ctrl + alt - s     : last-fourth   # ⌃⌥ S (right column, ¼ wide)
 
 # quarters on the window's screen
 ctrl + alt - 0x20 : q1      # ⌃⌥ U

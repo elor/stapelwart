@@ -45,11 +45,13 @@ ctrl + alt - 0x29 : bl      # ⌃⌥ ; / Ö
 ctrl + alt - 0x27 : bc      # ⌃⌥ ' / Ä
 ctrl + alt - 0x2A : br      # ⌃⌥ \ / #
 
-# center / left / right / maximize
+# center / left / right / maximize / fourths
 ctrl + alt - space : center # ⌃⌥ Space
 ctrl + alt - left  : left   # ⌃⌥ ←
 ctrl + alt - right : right  # ⌃⌥ →
 ctrl + alt - return : maximize  # ⌃⌥ ↩ (center stack: unstack; again: full screen)
+ctrl + alt - a     : first-fourth  # ⌃⌥ A (left column, ¼ wide)
+ctrl + alt - s     : last-fourth   # ⌃⌥ S (right column, ¼ wide)
 
 # quarters on the window's screen
 ctrl + alt - 0x20 : q1      # ⌃⌥ U
@@ -71,14 +73,15 @@ ignore System Settings
 
 ## Actions
 
-| Action         | External monitor                                                                                                                  | Laptop screen                                                                                                                                   |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tl` `tc` `tr` | on top of the left / center / right stack<br>again: column width ¼ ↔ ⅓ (center ½ → ⅓ → ⅔)                                         | same, if there is no external monitor                                                                                                           |
-| `bl` `bc` `br` | below the left / center / right stack<br>again: as above                                                                          | same, if there is no external monitor                                                                                                           |
-| `center`       | bottom of the center stack, without a layout: free centering<br>again: center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙ (free: ½ → ⅓ → ⅔) | same, if there is no external monitor                                                                                                           |
-| `left` `right` | bottom of the side column<br>again / already in it: width ¼ ↔ ⅓, position kept                                                    | two columns; own side ⅔ → ⅓ → ½, other side grows, the other column follows; a window already in the target column moves to the free other side |
-| `maximize`     | in the center stack: unstack, all full height, focused window in front<br>again (full-height center window): full screen          | full screen                                                                                                                                     |
-| `q1`–`q4`      | quarter of the window's screen                                                                                                    | top/bottom half of the left/right column;<br>other windows there move to the other half                                                         |
+| Action                       | External monitor                                                                                                                  | Laptop screen                                                                                                                                   |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tl` `tc` `tr`               | on top of the left / center / right stack<br>again: column width ¼ ↔ ⅓ (center ½ → ⅓ → ⅔)                                         | same, if there is no external monitor                                                                                                           |
+| `bl` `bc` `br`               | below the left / center / right stack<br>again: as above                                                                          | same, if there is no external monitor                                                                                                           |
+| `center`                     | bottom of the center stack, without a layout: free centering<br>again: center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙ (free: ½ → ⅓ → ⅔) | same, if there is no external monitor                                                                                                           |
+| `left` `right`               | bottom of the side column<br>again / already in it: width ¼ ↔ ⅓, position kept                                                    | two columns; own side ⅔ → ⅓ → ½, other side grows, the other column follows; a window already in the target column moves to the free other side |
+| `maximize`                   | in the center stack: unstack, all full height, focused window in front<br>again (full-height center window): full screen          | full screen                                                                                                                                     |
+| `first-fourth` `last-fourth` | into the left / right column, which becomes ¼ wide; neighbours follow                                                             | left / right column at ¼, the other side gets ¾                                                                                                 |
+| `q1`–`q4`                    | quarter of the window's screen                                                                                                    | top/bottom half of the left/right column;<br>other windows there move to the other half                                                         |
 
 Automatic, no key needed:
 

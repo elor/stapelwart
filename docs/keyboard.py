@@ -13,6 +13,7 @@ HL = {  # Taste → (Farbe, Aktion)
     ";": (C_STACK, "bl"), "'": (C_STACK, "bc"), "\\": (C_STACK, "br"),
     "U": (C_QUAD, "q1"), "I": (C_QUAD, "q2"), "J": (C_QUAD, "q3"), "K": (C_QUAD, "q4"),
     "space": (C_MOVE, "center"), "←": (C_MOVE, "left"), "→": (C_MOVE, "right"),
+    "A": (C_MOVE, "1/4"), "S": (C_MOVE, "1/4"),
 }
 ROWS = [
     [("§", 1)] + [(k, 1) for k in "1234567890-="] + [("delete", 1.5)],
@@ -27,7 +28,7 @@ LEGEND = [  # je Zeile zwei Einträge; Segmente: (Text, Code?) – Codes in Fest
      (C_STACK, [("t", 1), ("/", 0), ("b", 1), (" top/bottom of the ", 0), ("l", 1), ("/", 0), ("c", 1), ("/", 0), ("r", 1),
                 (" left/center/right stack", 0)])],
     [(C_QUAD, [("q1", 1), (" ↖ ", 0), ("q2", 1), (" ↗ ", 0), ("q3", 1), (" ↙ ", 0), ("q4", 1), (" ↘ quarters", 0)]),
-     (C_MOVE, [("center", 1), (" ", 0), ("left", 1), (" ", 0), ("right", 1), (" ", 0), ("max", 1), ("imize", 0)])],
+     (C_MOVE, [("center", 1), (" ", 0), ("left", 1), (" ", 0), ("right", 1), (" ", 0), ("max", 1), ("imize", 0), (" ", 0), ("1/4", 1), (" first/last fourth", 0)])],
 ]
 LEGEND_COL2 = 190   # x-Versatz der zweiten Spalte
 
