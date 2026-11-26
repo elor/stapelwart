@@ -84,18 +84,41 @@ final class Daemon {
         log("config geladen: \(config.hotkeys.count) Hotkeys, minw \(config.minWidths), ignore-new \(config.ignoreNew.sorted()), animate \(config.animation.ms) ms")
     }
 
-    /// Verzeichnis beobachten (Editoren ersetzen die Datei beim Speichern)
+    var configFileSource: DispatchSourceFileSystemObject?
+
+    /// Verzeichnis beobachten (Editoren ersetzen die Datei beim Speichern) und die Datei selbst
+    /// (Anhängen/Überschreiben an Ort und Stelle); nach dem Ersetzen die Dateibeobachtung neu öffnen
     func watchConfig() {
         let dir = configURL.deletingLastPathComponent().path
         let fd = open(dir, O_EVTONLY)
         guard fd >= 0 else { return }
         let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete], queue: .main)
-        src.setEventHandler { [weak self] in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self?.loadConfig(); self?.registerHotkeys() }
-        }
+        src.setEventHandler { [weak self] in self?.configChanged() }
         src.setCancelHandler { close(fd) }
         src.resume()
         configSource = src
+        watchConfigFile()
+    }
+
+    func watchConfigFile() {
+        configFileSource?.cancel()
+        let fd = open(configURL.path, O_EVTONLY)
+        guard fd >= 0 else { return }
+        let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .extend, .rename, .delete], queue: .main)
+        src.setEventHandler { [weak self] in self?.configChanged() }
+        src.setCancelHandler { close(fd) }
+        src.resume()
+        configFileSource = src
+    }
+
+    var reloadPending = false
+    func configChanged() {
+        guard !reloadPending else { return }
+        reloadPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            self.reloadPending = false
+            self.loadConfig(); self.registerHotkeys(); self.watchConfigFile()
+        }
     }
 
     // MARK: Hotkeys (Carbon, braucht keine Bedienungshilfen)
