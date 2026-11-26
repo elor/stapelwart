@@ -62,6 +62,8 @@ minw Calendar 680
 
 ## Actions
 
+![Default keys](docs/keyboard.svg)
+
 | Action         | External monitor                                                                                                                  | Laptop screen                                                               |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `tl` `tc` `tr` | on top of the left / center / right stack<br>again: column width ¼ ↔ ⅓ (center ½ → ⅓ → ⅔)                                         | same, if there is no external monitor                                       |
