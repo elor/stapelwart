@@ -25,7 +25,7 @@ Then allow **Stapelwart** under System Settings › Privacy & Security › Acces
 
 ## Configuration
 
-`~/.config/stapelwart/stapelwartrc`, created on first start and re-read automatically on changes. Syntax: `mods - key : action` with mods `ctrl alt shift cmd` and key as keycode `0x..` or name (`left right up down space return tab escape`, letters, digits, `f1`–`f12`). Full default (also in [`stapelwartrc.example`](stapelwartrc.example)):
+`~/.config/stapelwart/stapelwartrc`, created on first start and re-read automatically on changes. Syntax: `mods - key : action` with mods `ctrl alt shift cmd` and key as keycode `0x..` or name (`left right up down space return tab escape`, letters, digits, `f1`–`f12`). Full default as in [`stapelwartrc.example`](stapelwartrc.example), annotated with the key combinations:
 
 ```
 # stapelwart – hotkeys in skhd syntax: mods - key : action
