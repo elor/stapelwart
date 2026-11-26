@@ -5,12 +5,21 @@
 > **Etymology:** compound of *Stapel* (“stack, pile”, from Middle Low German *stapel*) and *-wart* (“keeper, warden”, from Old High German *wart*, as in *Torwart* “goalkeeper”, *Hauswart* “caretaker”).
 >
 > **Meaning:**
+>
 > 1. *(jocular)* one who watches over stacks and keeps them in order
 > 2. *(computing)* a macOS program that stacks windows in columns and closes the gap as soon as a window leaves
 >
 > **Example:** “The window had barely closed when the Stapelwart had already filled the gap.”
 
-Lean window manager for macOS: column stacks on the external monitor, two columns on the laptop, hotkeys in skhd syntax. Replaces yabai + skhd with a single background process, no polling.
+Lean, opinionated column-based window manager for a Macbook Air with a single large external screen:
+
+- Three stacking columns on the external monitor
+- Two columns on the Macbook screen
+- Auto-resizing window stacks and column widths
+- Hotkeys
+- Transition Animation support
+- Works well with Raycast window movement
+- My personal replacement for yabai and skhd
 
 ## Installation
 
@@ -21,11 +30,10 @@ scripts/switch.sh      # stop skhd + yabai, start Stapelwart
 ```
 
 Then allow **Stapelwart** under System Settings › Privacy & Security › Accessibility.
-Way back: `scripts/rollback.sh` starts yabai and skhd again.
 
 ## Configuration
 
-`~/.config/stapelwart/stapelwartrc`, created on first start and reloaded on every change. Template: [`stapelwartrc.example`](stapelwartrc.example).
+`~/.config/stapelwart/stapelwartrc`, created on first start and re-read automatically on changes. Template: [`stapelwartrc.example`](stapelwartrc.example).
 
 ```
 # mods - key : action        (mods: ctrl alt shift cmd; key: keycode 0x.. or name)
@@ -38,7 +46,7 @@ ignore-new Finder            # don't place this app's new windows automatically
 ## Actions
 
 | Action | Effect |
-|---|---|
+| --- | --- |
 | `tl tc tr` / `bl bc br` | external monitor: put on top of the column stack / below it; again → column width ¼ ↔ ⅓ |
 | `center` | into the center stack (bottom); again → center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙; without a layout: free centering ½ → ⅓ → ⅔ |
 | `left` `right` | external: into the side column; laptop: two columns, ⅔ → ⅓ → ½, the other side follows |
@@ -46,6 +54,7 @@ ignore-new Finder            # don't place this app's new windows automatically
 | `t1 t2 t3` / `b1 b2 b3` | sixths on the external monitor |
 
 Automatic, no key needed:
+
 - closed or hidden windows → the rest of the column moves up
 - moved windows (mouse, Raycast) → the old column closes the gap
 - new windows on the external monitor → bottom of the center stack, unless they already sit in a column

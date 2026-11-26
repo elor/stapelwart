@@ -1,5 +1,5 @@
 #!/bin/bash
-# Umstieg: skhd und yabai stoppen, Stapelwart starten. Rückweg: scripts/rollback.sh
+# Umstieg: skhd und yabai stoppen, Stapelwart starten.
 set -u
 PLIST=$HOME/Library/LaunchAgents/local.stapelwart.plist
 skhd --stop-service 2>/dev/null; yabai --stop-service 2>/dev/null
