@@ -22,15 +22,14 @@ Lean, opinionated column-based window manager for a Macbook Air with a single la
 make cert      # once: create self-signed certificate for the app.
                # required for updates without re-allowing all permissions
  
-make install   # builds, installs and starts ~/Applications/Stapelwart.app
+make install   # builds, installs and starts
+               # ~/Applications/Stapelwart.app
 ```
 
 Then allow **Stapelwart** under System Settings › Privacy & Security › Accessibility.
 You'll be notified about Stapelwart running in the background, too.
 
 ## Configuration
-
-`~/.config/stapelwart/stapelwartrc` created on first start and re-read automatically on changes. Syntax: `mods - key : action` with mods `ctrl alt shift cmd` and key as keycode `0x..` or name (`left right up down space return tab escape`, letters, digits, `f1`–`f12`). Full default (also in [`stapelwartrc.example`](stapelwartrc.example)):
 
 ```
 # stapelwart – hotkeys in skhd syntax: mods - key : action
@@ -61,6 +60,8 @@ minw Calendar 680
 # don't put new windows of these apps into the center stack automatically
 # ignore-new Finder
 ```
+
+`~/.config/stapelwart/stapelwartrc` created on first start and re-read automatically on changes. Syntax: `mods - key : action` with mods `ctrl alt shift cmd` and key as keycode `0x..` or name (`left right up down space return tab escape`, letters, digits, `f1`–`f12`). Full default (also in [`stapelwartrc.example`](stapelwartrc.example)):
 
 ## Actions
 
