@@ -70,19 +70,20 @@ ignore System Settings
 
 ## Actions
 
-| Action         | External monitor                                                                                                                  | Laptop screen                                                                           |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `tl` `tc` `tr` | on top of the left / center / right stack<br>again: column width ¼ ↔ ⅓ (center ½ → ⅓ → ⅔)                                         | same, if there is no external monitor                                                   |
-| `bl` `bc` `br` | below the left / center / right stack<br>again: as above                                                                          | same, if there is no external monitor                                                   |
-| `center`       | bottom of the center stack, without a layout: free centering<br>again: center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙ (free: ½ → ⅓ → ⅔) | same, if there is no external monitor                                                   |
-| `left` `right` | bottom of the side column<br>again / already in it: width ¼ ↔ ⅓, position kept                                                    | two columns; own side ⅔ → ⅓ → ½, other side grows, the other column follows             |
-| `q1`–`q4`      | quarter of the window's screen                                                                                                    | top/bottom half of the left/right column;<br>other windows there move to the other half |
+| Action         | External monitor                                                                                                                  | Laptop screen                                                                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tl` `tc` `tr` | on top of the left / center / right stack<br>again: column width ¼ ↔ ⅓ (center ½ → ⅓ → ⅔)                                         | same, if there is no external monitor                                                                                                           |
+| `bl` `bc` `br` | below the left / center / right stack<br>again: as above                                                                          | same, if there is no external monitor                                                                                                           |
+| `center`       | bottom of the center stack, without a layout: free centering<br>again: center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙ (free: ½ → ⅓ → ⅔) | same, if there is no external monitor                                                                                                           |
+| `left` `right` | bottom of the side column<br>again / already in it: width ¼ ↔ ⅓, position kept                                                    | two columns; own side ⅔ → ⅓ → ½, other side grows, the other column follows; a window already in the target column moves to the free other side |
+| `q1`–`q4`      | quarter of the window's screen                                                                                                    | top/bottom half of the left/right column;<br>other windows there move to the other half                                                         |
 
 Automatic, no key needed:
 
 - closed or hidden windows → the rest of the column moves up
 - moved windows (mouse, Raycast) → the old column closes the gap
 - new windows on the external monitor → bottom of the center stack, unless they already sit in a column
+- new windows on the MacBook → a free column; the other window moves to the other side
 
 ## Diagnostics
 
