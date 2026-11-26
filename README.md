@@ -20,8 +20,7 @@ Lean, opinionated column-based window manager for a Macbook Air with a single la
 make cert      # once: create self-signed certificate for the app.
                # required for updates without re-allowing all permissions
  
-make install   # builds, installs and starts
- ~/Applications/Stapelwart.app
+make install   # builds, installs and starts ~/Applications/Stapelwart.app
 ```
 
 Then allow **Stapelwart** under System Settings › Privacy & Security › Accessibility.
@@ -62,24 +61,6 @@ minw Calendar 680
 ```
 
 ## Actions
-
-Default keys, all with ⌃⌥ (control + option):
-
-```
-             US layout          German layout
-           ┌───┬───┬───┐        ┌───┬───┬───┐
-  top      │ P │ [ │ ] │        │ P │ Ü │ + │    tl  tc  tr
-  bottom   │ ; │ ' │ \ │        │ Ö │ Ä │ # │    bl  bc  br
-           └───┴───┴───┘        └───┴───┴───┘
-            left center right
-
-           ┌───┬───┐                             quarters
-           │ U │ I │                             q1  q2
-           │ J │ K │                             q3  q4
-           └───┴───┘
-
-           Space  center        ←  left        →  right
-```
 
 | Action         | External monitor                                                                                                                  | Laptop screen                                                               |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
