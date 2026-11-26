@@ -330,6 +330,15 @@ struct EngineTests {
         expect(lrun(8, "right").state?["L10"] == .single(6))   // ⅔ + → → rechts, ½|½
     }
 
+    func testLaptopQuarterMovesToEmptySideFullHeight() {
+        // ½|½: q2 (rechts oben, fokussiert) + q4 (rechts unten); ← auf q2 → links volle Höhe, q4 voll hoch
+        let ws = [Window(id: 2, app: "A", display: 1, frame: Rect(x: 855, y: 0, w: 855, h: 556)),
+                  Window(id: 4, app: "B", display: 1, frame: Rect(x: 855, y: 556, w: 855, h: 556))]
+        let d = Engine(ctx(ws, focus: 2, state: ["L10": .single(6)])).decide("left")
+        expect(d.commands.contains(.move(id: 2, grid: Grid(1, 12, 0, 0, 6, 1))))
+        expect(d.commands.contains(.move(id: 4, grid: Grid(1, 12, 6, 0, 6, 1))))
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -363,6 +372,7 @@ engineTests.testFreshColumnsStartWithDefaultWidths()
 engineTests.testLaptopMaximizeDissolvesSplit()
 engineTests.testMoveBetweenScreens()
 engineTests.testSideArrowsGrowShrink()
+engineTests.testLaptopQuarterMovesToEmptySideFullHeight()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }

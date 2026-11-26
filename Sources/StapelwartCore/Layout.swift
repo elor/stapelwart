@@ -229,7 +229,9 @@ public struct Engine {
             for w in lv {
                 guard let i = lcol(w) else { continue }
                 let j = flip && w.id == f.id ? 1 - i : i
-                cmds.append(.move(id: w.id, grid: lgrid(w, G, ns[j], true)))
+                // wandert das Fenster in eine leere Spalte, bekommt es die volle Höhe
+                let keep = j == i || lv.contains { $0.id != f.id && lcol($0) == j }
+                cmds.append(.move(id: w.id, grid: lgrid(w, G, ns[j], keep)))
             }
             return Decision(commands: cmds, state: st)
         }
