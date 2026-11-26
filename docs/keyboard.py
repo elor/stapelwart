@@ -37,22 +37,22 @@ def esc(t):
 
 
 def monitors(W):
-    """Bildschirmübersicht wie in Systemeinstellungen › Displays: externer Monitor (16:9) über dem
-    MacBook (1710×1112), maßstabsgetreu; darin die Spalten mit beispielhaften Fenstern."""
-    s = 360 / 3840                                   # Maßstab
+    """Bildschirmübersicht im Stil von Systemeinstellungen › Displays: externer Monitor (16:9) und
+    MacBook (1710×1112) nebeneinander, maßstabsgetreu, Unterkanten bündig; darin die Spalten mit
+    beispielhaften Fenstern. Doppelpfeile unter den Spaltengrenzen: Spalten lassen sich verbreitern."""
+    s = 380 / 3840                                   # Maßstab
     ew, eh = 3840 * s, 2160 * s
     lw, lh = 1710 * s, 1112 * s
-    ex = (W - ew) / 2
+    gap = 22
+    ex = (W - ew - gap - lw) / 2
     ey = P
-    lx = ex + 1065 * s                               # Anordnung wie am Schreibtisch
-    ly = ey + eh + 8
+    lx, ly = ex + ew + gap, ey + eh - lh
     out = []
 
-    def screen(x, y, w, h, menubar):
+    def screen(x, y, w, h):
         out.append(f'<rect x="{x - 3:.1f}" y="{y - 3:.1f}" width="{w + 6:.1f}" height="{h + 6:.1f}" rx="7" fill="#1d1d1f"/>')
         out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="4" fill="url(#wall)"/>')
-        if menubar:
-            out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="6" rx="2" fill="#ffffff" fill-opacity="0.75"/>')
+        out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="6" rx="2" fill="#ffffff" fill-opacity="0.75"/>')
 
     def win(x, y, w, h, col, label):
         g = 2.5
@@ -63,19 +63,31 @@ def monitors(W):
         out.append(f'<text x="{x + w / 2:.1f}" y="{y + h / 2 + 4:.1f}" font-size="10" text-anchor="middle" fill="{col}" '
                    f'font-family="Menlo, monospace" font-weight="bold">{label}</text>')
 
-    screen(ex, ey, ew, eh, True)
+    def resize_arrow(cx, y):
+        """kleiner Doppelpfeil ⟷ unter einer Spaltengrenze"""
+        out.append(f'<line x1="{cx:.1f}" y1="{y - 9:.1f}" x2="{cx:.1f}" y2="{y - 3:.1f}" stroke="{INK}" stroke-width="1" stroke-dasharray="2,2"/>')
+        out.append(f'<path d="M{cx - 14:.1f},{y:.1f} H{cx + 14:.1f} M{cx - 14:.1f},{y:.1f} l4,-3 M{cx - 14:.1f},{y:.1f} l4,3 '
+                   f'M{cx + 14:.1f},{y:.1f} l-4,-3 M{cx + 14:.1f},{y:.1f} l-4,3" stroke="{INK}" stroke-width="1.4" '
+                   f'fill="none" stroke-linecap="round"/>')
+
     mb = 6                                           # Menüleiste
+    screen(ex, ey, ew, eh)
     top, hh = ey + mb, (eh - mb) / 2
     for c0, cw, names in ((0, 3, ("tl", "bl")), (3, 6, ("tc", "bc")), (9, 3, ("tr", "br"))):
         x = ex + c0 * ew / 12
         for r, n in enumerate(names):
             win(x, top + r * hh, cw * ew / 12, hh, C_STACK, n)
-    screen(lx, ly, lw, lh, True)
+    screen(lx, ly, lw, lh)
     for c, n in enumerate(("left", "right")):
         win(lx + c * lw / 2, ly + mb, lw / 2, lh - mb, C_MOVE, n)
-    out.append(f'<text x="{ex + ew + 10:.1f}" y="{ey + eh / 2 + 4:.1f}" font-size="11" fill="{INK}">external</text>')
-    out.append(f'<text x="{lx + lw + 10:.1f}" y="{ly + lh / 2 + 4:.1f}" font-size="11" fill="{INK}">MacBook</text>')
-    return out, ly + lh + 18
+
+    by = ey + eh + 16                                # unter den Monitoren
+    for split in (3, 9):
+        resize_arrow(ex + split * ew / 12, by)
+    resize_arrow(lx + lw / 2, by)
+    out.append(f'<text x="{ex + ew / 2:.1f}" y="{by + 18:.1f}" font-size="11" text-anchor="middle" fill="{INK}">external</text>')
+    out.append(f'<text x="{lx + lw / 2:.1f}" y="{by + 18:.1f}" font-size="11" text-anchor="middle" fill="{INK}">MacBook</text>')
+    return out, by + 30
 
 
 def build():
