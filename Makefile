@@ -5,7 +5,7 @@ BIN     := $(APP)/Contents/MacOS/stapelwart
 LOG     := $(HOME)/.cache/stapelwart.log
 DOMAIN   = gui/$$(id -u)
 
-.PHONY: build test cert install restart stop log dump clean help
+.PHONY: build test cert install restart stop log dump icon clean help
 
 build:            ## Release bauen
 	swift build -c release --product stapelwart
@@ -32,6 +32,9 @@ log:              ## Log mitlesen
 
 dump:             ## Momentaufnahme: Bildschirme, Spaces, Fenster, Fokus
 	$(BIN) --dump
+
+icon:             ## App-Symbol und README-Logo aus docs/logo.py neu erzeugen
+	scripts/make-icon.sh
 
 clean:            ## Build-Verzeichnis löschen
 	rm -rf .build
