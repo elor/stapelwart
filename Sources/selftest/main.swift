@@ -302,6 +302,34 @@ struct EngineTests {
         expect(Engine(ctx(ws, focus: 9)).decide("to-external") == Decision())
     }
 
+    func testSideArrowsGrowShrink() {
+        let c = 2560.0 / 12
+        // extern: Fenster 2 links, Mitte 4 belegt
+        func ext(_ lw: Int, _ st: (Int, Int)) -> [Window] {
+            [Window(id: 2, app: "L", display: 2, frame: Rect(x: 1710, y: 0, w: Double(lw) * c, h: 1440)),
+             Window(id: 4, app: "M", display: 2, frame: Rect(x: 1710 + Double(st.0) * c, y: 0, w: Double(12 - st.0 - st.1) * c, h: 1440))]
+        }
+        func run(_ ws: [Window], _ st: (Int, Int), _ a: String) -> Decision {
+            Engine(ctx(ws, focus: 2, state: ["11": .pair(st.0, st.1)])).decide(a)
+        }
+        expect(run(ext(4, (4, 3)), (4, 3), "left").state?["11"] == .pair(3, 3))     // ⅓ + ← → ¼
+        expect(run(ext(3, (3, 3)), (3, 3), "left").state?["11"] == .pair(4, 3))     // ¼ + ← → ⅓ (klein → groß)
+        expect(run(ext(3, (3, 3)), (3, 3), "right").state?["11"] == .pair(4, 3))    // ¼ + → → ⅓
+        let mv = run(ext(4, (4, 3)), (4, 3), "right")                                 // ⅓ + → → rechte Spalte
+        expect(mv.commands.first == .focus(id: 2, display: 2, grid: Grid(1, 12, 9, 0, 3, 1)))
+        // Laptop: 1 links, 2 rechts (Gegenseite belegt)
+        func lap(_ L: Int) -> [Window] {
+            [Window(id: 1, app: "A", display: 1, frame: Rect(x: 0, y: 0, w: Double(L) * 1710 / 12, h: 1112)),
+             Window(id: 2, app: "B", display: 1, frame: Rect(x: Double(L) * 1710 / 12, y: 0, w: Double(12 - L) * 1710 / 12, h: 1112))]
+        }
+        func lrun(_ L: Int, _ a: String) -> Decision { Engine(ctx(lap(L), focus: 1, state: ["L10": .single(L)])).decide(a) }
+        expect(lrun(8, "left").state?["L10"] == .single(6))    // ⅔ + ← → ½
+        expect(lrun(6, "left").state?["L10"] == .single(4))    // ½ + ← → ⅓
+        expect(lrun(4, "left").state?["L10"] == .single(8))    // ⅓ + ← → ⅔ (klein → groß)
+        expect(lrun(4, "right").state?["L10"] == .single(6))   // ⅓ + → → ½
+        expect(lrun(8, "right").state?["L10"] == .single(6))   // ⅔ + → → rechts, ½|½
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -334,6 +362,7 @@ engineTests.testFirstLastFourth()
 engineTests.testFreshColumnsStartWithDefaultWidths()
 engineTests.testLaptopMaximizeDissolvesSplit()
 engineTests.testMoveBetweenScreens()
+engineTests.testSideArrowsGrowShrink()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }

@@ -253,8 +253,11 @@ public struct Engine {
         let w = cs[fcol].width
         let other = lv.contains { $0.id != f.id && inG($0, G, cs[1 - fcol]) }
         if c != fcol && !other { return lapmoves(12 - L, flip: true) }   // Gegenseite frei: hinüber, Breite bleibt
-        if c != fcol && w == 8 { return lapmoves(6, flip: true) }
-        let nw = c != fcol ? min(w + 2, 8) : ([8: 4, 4: 6, 6: 8][w] ?? 6)   // vergrößern bzw. ⅔ → ⅓ → ½ → ⅔
+        if c != fcol && w >= 8 { return lapmoves(6, flip: true) }       // schon groß: auf die andere Seite
+        let steps = [4, 6, 8]                                           // ⅓ ½ ⅔
+        let nw = c != fcol
+            ? (steps.first { $0 > w } ?? 8)                             // Gegenseite: vergrößern
+            : (steps.last { $0 < w } ?? 8)                              // eigene Seite: verkleinern, klein → groß
         let nL = fcol == 0 ? nw : 12 - nw
         return nL == L ? Decision() : lapmoves(nL, flip: false)
     }
@@ -548,11 +551,17 @@ public struct Engine {
             let c = pos == "left" ? 0 : 2
             let cs = cols(lr)
             if land && f.display == ext.index && isExt && vis.contains(where: { $0.id != f.id && colof($0, cs) != nil }) {
-                // schon in dieser Spalte: nur Breite ¼ ↔ ⅓, Position im Stapel bleibt
-                if colof(f, cs) == c {
+                // schon in einer Seitenspalte: Richtung entscheidet, Position im Stapel bleibt
+                //   eigene Seite: verkleinern (⅓ → ¼), klein → groß
+                //   Gegenseite:   vergrößern (bis ⅓), schon groß → unten in die andere Seitenspalte
+                if let fc = colof(f, cs), fc != 1 {
                     let (l, r) = lr
-                    func side(_ v: Int) -> Int { v == 3 ? 4 : 3 }
-                    return retoggle(cs, c == 0 ? (side(l), r) : (l, side(r)))
+                    let v = fc == 0 ? l : r
+                    let nv: Int
+                    if fc == c { nv = v >= 4 ? 3 : 4 }
+                    else if v < 4 { nv = v + 1 }
+                    else { return stackpos(c, 1) }
+                    return retoggle(cs, fc == 0 ? (nv, r) : (l, nv))
                 }
                 return stackpos(c, 1)   // sonst unten einreihen
             }
