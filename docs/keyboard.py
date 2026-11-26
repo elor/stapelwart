@@ -84,7 +84,7 @@ def monitors(W):
     for split in (3, 9):
         resize_arrow(ex + split * ew / 12, by)
     resize_arrow(lx + lw / 2, by)
-    out.append(f'<text x="{ex + ew / 2:.1f}" y="{by + 18:.1f}" font-size="11" text-anchor="middle" fill="{INK}">external</text>')
+    out.append(f'<text x="{ex + ew / 2:.1f}" y="{by + 18:.1f}" font-size="11" text-anchor="middle" fill="{INK}">External Screen</text>')
     out.append(f'<text x="{lx + lw / 2:.1f}" y="{by + 18:.1f}" font-size="11" text-anchor="middle" fill="{INK}">MacBook</text>')
     return out, by + 30
 

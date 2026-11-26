@@ -51,7 +51,7 @@
 <path d="M291.4,245.8 H319.4 M291.4,245.8 l4,-3 M291.4,245.8 l4,3 M319.4,245.8 l-4,-3 M319.4,245.8 l-4,3" stroke="#333333" stroke-width="1.4" fill="none" stroke-linecap="round"/>
 <line x1="507.0" y1="236.8" x2="507.0" y2="242.8" stroke="#333333" stroke-width="1" stroke-dasharray="2,2"/>
 <path d="M493.0,245.8 H521.0 M493.0,245.8 l4,-3 M493.0,245.8 l4,3 M521.0,245.8 l-4,-3 M521.0,245.8 l-4,3" stroke="#333333" stroke-width="1.4" fill="none" stroke-linecap="round"/>
-<text x="210.4" y="263.8" font-size="11" text-anchor="middle" fill="#333333">external</text>
+<text x="210.4" y="263.8" font-size="11" text-anchor="middle" fill="#333333">External Screen</text>
 <text x="507.0" y="263.8" font-size="11" text-anchor="middle" fill="#333333">MacBook</text>
 <rect x="18.0" y="277.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
 <text x="36.0" y="301.0" font-size="15" text-anchor="middle" fill="#333333">§</text>
