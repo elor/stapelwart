@@ -17,7 +17,6 @@ Lean, opinionated column-based window manager for a Macbook Air with a single la
 - Two columns on the Macbook screen
 - Auto-resizing window stacks and column widths
 - Hotkeys
-- Transition Animation support
 - Works well with Raycast window movement
 - My personal replacement for yabai and skhd
 
@@ -25,8 +24,7 @@ Lean, opinionated column-based window manager for a Macbook Air with a single la
 
 ```sh
 scripts/make-cert.sh   # once: code-signing certificate "Stapelwart lokal" (stable signature)
-scripts/install.sh     # build → ~/Applications/Stapelwart.app, sign, set up LaunchAgent
-scripts/switch.sh      # stop skhd + yabai, start Stapelwart
+scripts/install.sh     # build → ~/Applications/Stapelwart.app, sign, start LaunchAgent
 ```
 
 Then allow **Stapelwart** under System Settings › Privacy & Security › Accessibility.

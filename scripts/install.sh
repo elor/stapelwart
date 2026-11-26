@@ -51,5 +51,5 @@ PL
 if launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
   launchctl kickstart -k "gui/$(id -u)/$LABEL" && echo "neu gestartet"
 else
-  echo "LaunchAgent bereit – aktivieren mit scripts/switch.sh"
+  launchctl bootstrap "gui/$(id -u)" "$PLIST" && echo "gestartet"
 fi
