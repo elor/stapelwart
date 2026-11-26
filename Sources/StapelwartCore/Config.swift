@@ -102,10 +102,10 @@ public struct Config: Equatable, Sendable {
 
     /// Startbelegung = bisherige skhdrc
     public static let defaultText = """
-    # stapelwart – Hotkeys im skhd-Format: mods - key : aktion
-    # Tastencodes = physische Lage (ANSI): 0x23 P  0x21 [  0x1E ]  0x29 ;  0x27 '  0x2A \\
+    # stapelwart – hotkeys in skhd syntax: mods - key : action
+    # keycodes = physical position (ANSI): 0x23 P  0x21 [  0x1E ]  0x29 ;  0x27 '  0x2A \\
 
-    # Externer Monitor: Spaltenstapel (oben auflegen / unten drunter; erneut: Breite)
+    # external monitor: column stacks (top / bottom; pressed again: column width)
     ctrl + alt - 0x23 : tl
     ctrl + alt - 0x21 : tc
     ctrl + alt - 0x1E : tr
@@ -113,21 +113,21 @@ public struct Config: Equatable, Sendable {
     ctrl + alt - 0x27 : bc
     ctrl + alt - 0x2A : br
 
-    # Mitte / links / rechts
+    # center / left / right
     ctrl + alt - space : center
     ctrl + alt - left  : left
     ctrl + alt - right : right
 
-    # Viertel auf dem Bildschirm des Fensters: U I / J K
+    # quarters on the window's screen: U I / J K
     ctrl + alt - 0x20 : q1
     ctrl + alt - 0x22 : q2
     ctrl + alt - 0x26 : q3
     ctrl + alt - 0x28 : q4
 
-    # Apps mit Mindestbreite (px) – sitzen bei ⅓ bündig am Rand
+    # apps with a minimum width (px) – sit flush with the screen edge at ⅓
     minw Calendar 680
 
-    # neue Fenster dieser Apps nicht automatisch in den Mittelstapel legen
+    # don't put new windows of these apps into the center stack automatically
     # ignore-new Finder
     """
 }
