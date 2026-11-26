@@ -25,14 +25,36 @@ Then allow **Stapelwart** under System Settings › Privacy & Security › Acces
 
 ## Configuration
 
-`~/.config/stapelwart/stapelwartrc`, created on first start and re-read automatically on changes. Template: [`stapelwartrc.example`](stapelwartrc.example).
+`~/.config/stapelwart/stapelwartrc`, created on first start and re-read automatically on changes. Syntax: `mods - key : action` with mods `ctrl alt shift cmd` and key as keycode `0x..` or name (`left right up down space return tab escape`, letters, digits, `f1`–`f12`). Full default (also in [`stapelwartrc.example`](stapelwartrc.example)):
 
 ```
-# mods - key : action        (mods: ctrl alt shift cmd; key: keycode 0x.. or name)
-ctrl + alt - 0x23  : tl
+# stapelwart – hotkeys in skhd syntax: mods - key : action
+# keycodes = physical position (ANSI): 0x23 P  0x21 [  0x1E ]  0x29 ;  0x27 '  0x2A \
+
+# external monitor: column stacks (top / bottom; pressed again: column width)
+ctrl + alt - 0x23 : tl
+ctrl + alt - 0x21 : tc
+ctrl + alt - 0x1E : tr
+ctrl + alt - 0x29 : bl
+ctrl + alt - 0x27 : bc
+ctrl + alt - 0x2A : br
+
+# center / left / right
+ctrl + alt - space : center
 ctrl + alt - left  : left
-minw Calendar 680            # minimum width of an app in px
-ignore-new Finder            # don't place this app's new windows automatically
+ctrl + alt - right : right
+
+# quarters on the window's screen: U I / J K
+ctrl + alt - 0x20 : q1
+ctrl + alt - 0x22 : q2
+ctrl + alt - 0x26 : q3
+ctrl + alt - 0x28 : q4
+
+# apps with a minimum width (px) – sit flush with the screen edge at ⅓
+minw Calendar 680
+
+# don't put new windows of these apps into the center stack automatically
+# ignore-new Finder
 ```
 
 ## Actions
@@ -41,7 +63,7 @@ ignore-new Finder            # don't place this app's new windows automatically
 | ------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `tl` `tc` `tr` · ⌃⌥ P [ ] | on top of the left / center / right stack<br>again: column width ¼ ↔ ⅓ (center ½ → ⅓ → ⅔)                       | same, if there is no external monitor                                       |
 | `bl` `bc` `br` · ⌃⌥ ; ' \ | below the left / center / right stack<br>again: as above                                                        | same, if there is no external monitor                                       |
-| `center` · ⌃⌥ Space       | bottom of the center stack, without a layout: free centering<br>again: center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙ | same, if there is no external monitor                                       |
+| `center` · ⌃⌥ Space       | bottom of the center stack, without a layout: free centering<br>again: center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙ (free: ½ → ⅓ → ⅔) | same, if there is no external monitor                                       |
 | `left` `right` · ⌃⌥ ← →   | bottom of the side column<br>again / already in it: width ¼ ↔ ⅓, position kept                                  | two columns; own side ⅔ → ⅓ → ½, other side grows, the other column follows |
 | `q1`–`q4` · ⌃⌥ U I J K    | quarter of the window's screen                                                                                  | quarter of the screen,<br>aligns to columns                                 |
 
