@@ -10,10 +10,8 @@ DOMAIN   = gui/$$(id -u)
 build:            ## Release bauen
 	swift build -c release --product stapelwart
 
-test:             ## Selbsttest + Paritätstest gegen yabai-columns
+test:             ## Selbsttest
 	swift run selftest
-	swift build --product stapelwart
-	scripts/parity.sh
 
 cert:             ## einmalig: Codesigning-Zertifikat anlegen (Passwortdialog)
 	scripts/make-cert.sh

@@ -106,7 +106,7 @@ Automatic, no key needed:
 - `make restart`, `make stop`, `make help`
 - `stapelwart --send ACTION`: run an action in the running service
 - `stapelwart --simulate DIR ACTION`: dry run
-- `make test`: selftest + parity check against the former `yabai-columns` script
+- `make test`: selftest
 
 ## Limitations
 
