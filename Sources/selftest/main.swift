@@ -151,6 +151,21 @@ struct EngineTests {
         expect(Config.parse("ignore System Settings\n").ignore == ["System Settings"])
     }
 
+    func testLaptopQuarterStartsStack() {
+        // Laptop, Spalten ½|½: links ein Fenster in voller Höhe; q1 auf einem freien Fenster →
+        // freies Fenster oben links, das vorhandene rutscht nach unten; rechte Spalte bleibt
+        let ws = [Window(id: 1, app: "A", display: 1, frame: Rect(x: 0, y: 0, w: 855, h: 1112)),
+                  Window(id: 2, app: "B", display: 1, frame: Rect(x: 855, y: 0, w: 855, h: 1112)),
+                  Window(id: 9, app: "C", display: 1, frame: Rect(x: 300, y: 300, w: 500, h: 400))]
+        let d = Engine(ctx(ws, focus: 9, state: ["L10": .single(6)])).decide("q1")
+        expect(d.commands == [.focus(id: 9, display: nil, grid: Grid(2, 12, 0, 0, 6, 1)),
+                              .move(id: 1, grid: Grid(2, 12, 0, 1, 6, 1))])
+        // Spalten ⅓|⅔: q4 → untere Hälfte der rechten ⅔-Spalte
+        let d2 = Engine(ctx([Window(id: 9, app: "C", display: 1, frame: Rect(x: 300, y: 300, w: 500, h: 400))],
+                            focus: 9, state: ["L10": .single(4)])).decide("q4")
+        expect(d2.commands == [.focus(id: 9, display: nil, grid: Grid(2, 12, 4, 1, 8, 1))])
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -175,6 +190,7 @@ engineTests.testRestackKeepsWindowInItsSlot()
 engineTests.testSideKeyInColumnKeepsPosition()
 engineTests.testMinWidthOnExternalSideColumn()
 engineTests.testIgnoredAppIsNotManaged()
+engineTests.testLaptopQuarterStartsStack()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }

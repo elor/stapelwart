@@ -252,6 +252,27 @@ public struct Engine {
         return nL == L ? Decision() : lapmoves(nL, flip: false)
     }
 
+    /// Laptop: Viertel-Taste startet einen Zweierstapel in Spalte c (Breite wie die Spalte):
+    /// Fokusfenster in Zeile r, die übrigen Fenster der Spalte in die andere Hälfte
+    func laptopStack(_ c: Int, _ r: Int) -> Decision {
+        guard let f = fw, let G = display(f.display)?.frame else { return Decision() }
+        var L = 6
+        if case let .single(v)? = ctx.state["L" + spaceKey(f.display)] { L = v }
+        let cs = lapcols(L)
+        func grid(_ w: Window, _ k: Int) -> Grid {
+            if minw(w) > Double(cs[c].width) * G.w / 12 {
+                let e = eff(w, G, cs[c])
+                return Grid(2, Int(floor(G.w)), Int(floor(e.x - G.x)), k, Int(floor(e.w)), 1)
+            }
+            return Grid(2, 12, cs[c].start, k, cs[c].width, 1)
+        }
+        var cmds: [Command] = [.focus(id: f.id, display: nil, grid: grid(f, r))]
+        for w in ctx.windows where w.id != f.id && w.display == f.display && eligible(w) && inG(w, G, cs[c]) {
+            cmds.append(.move(id: w.id, grid: grid(w, 1 - r)))
+        }
+        return Decision(commands: cmds)
+    }
+
     // MARK: Achtel (Hochformat-Rückfall für tl–br, aus yabai-eights)
 
     func eights(_ pos: String) -> Decision {
@@ -328,6 +349,7 @@ public struct Engine {
 
         case "q1", "q2", "q3", "q4":
             let q = ["q1": (0, 0), "q2": (1, 0), "q3": (0, 1), "q4": (1, 1)][pos]!
+            if let d = display(f.display), isBuiltin(d) { return laptopStack(q.0, q.1) }
             return Decision(commands: [.focus(id: f.id, display: nil, grid: Grid(2, 2, q.0, q.1, 1, 1))]
                             + vacate(cols(lr), nil))
 

@@ -10,7 +10,7 @@ A=$T/a; B=$T/b; mkdir -p "$A" "$B"
 export YC_BI=BUILTIN
 pass=0; fail=0; nonempty=0; skipped=0
 # bewusst geänderte Fälle (Stapelwart weicht absichtlich von yabai-columns ab; im selftest abgedeckt)
-ABSICHT="|Space Mitte umschalten|left schon drin|"
+ABSICHT="|Space Mitte umschalten|left schon drin|Laptopfenster→extern:q1|Laptopfenster→extern:q2|Laptopfenster→extern:q3|Laptopfenster→extern:q4|nur Laptop:q1|"
 
 disp_std='[{"index":1,"uuid":"BUILTIN","has-focus":true,"frame":{"x":0,"y":0,"w":1710,"h":1112}},
  {"index":2,"uuid":"EXT","has-focus":false,"frame":{"x":1710,"y":0,"w":2560,"h":1440}}]'
@@ -37,7 +37,7 @@ mk() {
 # t "Name" Zustand Aktion  (W, D, S gesetzt)
 t() {
   local name=$1 st=$2 act=$3
-  case $ABSICHT in *"|$name|"*) skipped=$((skipped+1)); return ;; esac
+  case $ABSICHT in *"|$name|"*|*"|$name:$act|"*) skipped=$((skipped+1)); return ;; esac
   for d in "$A" "$B"; do printf '%s' "$D" >"$d/displays.json"; printf '%s' "$S" >"$d/spaces.json"; printf '%s' "$W" >"$d/windows.json"; printf '%s' "$st" >"$d/state.json"; done
   local ra rb sa sb
   ra=$(YC_TEST=$A "$REF" "$act" 2>&1 | sort); rb=$("$SW" --simulate "$B" "$act" 2>&1 | sort)
