@@ -70,15 +70,21 @@ extension Planner {
     }
 
     /// Kante von Fenster id auf x gezogen (left: linke Kante): zugehörige Spaltengrenze setzen
-    /// Grenzen bleiben mindestens `minColumn` voneinander und vom Rand entfernt; Kanten am Bildschirmrand
+    /// Grenzen bleiben mindestens `minColumn` (bzw. die Mindestbreite der Spaltenfenster) voneinander und vom Rand entfernt; Kanten am Bildschirmrand
     /// (ganz links, ganz rechts) gehören zu keiner Grenze und werden nicht übernommen
     mutating func dragEdge(_ key: String, _ id: Int, _ D: Display, left: Bool, to x: Double) {
         guard var L = model.layouts[key], let c = L.locate(id)?.col else { return }
         let bi = left ? c - 1 : c
         guard bi >= 0, bi < L.bounds.count else { return }
-        let m = Planner.minColumn, F = D.frame
-        let lo = bi == 0 ? m : L.bounds[bi - 1] + m
-        let hi = bi == L.bounds.count - 1 ? 1 - m : L.bounds[bi + 1] - m
+        let F = D.frame
+        // jede Spalte mindestens minColumn breit und so breit wie ihr breitestes Mindestbreiten-Fenster
+        func need(_ c: Int) -> Double {
+            let ws = L.columns[c].flatMap { $0 }.filter { seen($0, D.index) }.map { minw($0) }
+            return max(Planner.minColumn, (ws.max() ?? 0) / F.w)
+        }
+        let lo = (bi == 0 ? 0 : L.bounds[bi - 1]) + need(bi)
+        let hi = (bi == L.bounds.count - 1 ? 1 : L.bounds[bi + 1]) - need(bi + 1)
+        guard lo <= hi else { return }
         let v = min(max((x - F.x) / F.w, lo), hi)
         guard abs(v - L.bounds[bi]) * F.w >= 1 else { return }
         notes.append("\(id) \(win(id)?.app ?? ""): Kante gezogen → Grenze \(bi + 1) \(String(format: "%.3f", L.bounds[bi])) → \(String(format: "%.3f", v))")
