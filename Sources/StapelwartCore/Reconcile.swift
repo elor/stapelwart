@@ -11,6 +11,10 @@ extension Planner {
         let snap = self   // Kopie: Sichtbarkeit hängt nur an der Szene
         let visNow: (Int, Int) -> Bool = { id, d in snap.seen(id, d) }
 
+        // Soll vor diesem Abgleich (alte Sichtbarkeit) – Ersatz, wenn ein Fenster noch keinen Basisrahmen hat
+        var priorTargets: [Int: Rect] = [:]
+        for key in visibleKeys { priorTargets.merge(targets(key, visBefore)) { a, _ in a } }
+
         // 1. Austragen: geschlossen, oder sichtbar auf einem anderen Bildschirm/Space als sein Layout
         for key in model.layouts.keys.sorted() {
             let D = displayOf(key: key)
@@ -27,18 +31,12 @@ extension Planner {
         // 2. Nutzeränderungen: verschoben → frei; eine senkrechte Kante gezogen → Grenze folgt
         for key in visibleKeys {
             guard let D = displayOf(key: key), model.layouts[key] != nil else { continue }
-            let tg = targets(key, visNow)
             for id in model.layouts[key]!.ids {
                 guard let w = win(id), seen(id, D.index), previous[id] == D.index, !settling.contains(id),
-                      let base = baseline[id] ?? tg[id] else { continue }
-                let a = w.frame, tol = 16.0
-                let dl = abs(a.x - base.x), dr = abs(a.x + a.w - base.x - base.w)
-                if dl <= tol && dr <= tol { continue }
-                if dl > tol && dr > tol {
+                      let base = baseline[id] ?? priorTargets[id] else { continue }
+                if !userEdges(key, id, D, w.frame, base) {
                     model.layouts[key]!.remove(id)
                     notes.append("\(id) \(w.app): verschoben → frei")
-                } else {
-                    dragEdge(key, id, D, left: dl > tol, to: dl > tol ? a.x : a.x + a.w)
                 }
             }
         }
@@ -60,13 +58,45 @@ extension Planner {
         let snap = self
         let vis: (Int, Int) -> Bool = { snap.seen($0, $1) }
         guard let base = baseline ?? targets(loc.key, vis)[id] else { return nil }
-        let a = w.frame, tol = 16.0
-        let dl = abs(a.x - base.x), dr = abs(a.x + a.w - base.x - base.w)
-        guard (dl > tol) != (dr > tol) else { return nil }
         let before = model
-        dragEdge(loc.key, id, D, left: dl > tol, to: dl > tol ? a.x : a.x + a.w)
-        guard model != before else { return nil }
+        guard userEdges(loc.key, id, D, w.frame, base), model != before else { return nil }
         return Outcome(moves: relayout(from: before, vis, vis).filter { $0.id != id }, model: model)
+    }
+
+    /// Rahmen a gegenüber Basis base: je eine gezogene senkrechte Kante verschiebt die Spaltengrenze, je eine
+    /// gezogene waagrechte Kante die Grenze zum Nachbarplatz (Ecke: beides). false = verschoben (beide
+    /// senkrechten Kanten anders) – der Aufrufer gibt das Fenster frei.
+    mutating func userEdges(_ key: String, _ id: Int, _ D: Display, _ a: Rect, _ base: Rect) -> Bool {
+        let tol = 16.0
+        let dl = abs(a.x - base.x), dr = abs(a.x + a.w - base.x - base.w)
+        let dt = abs(a.y - base.y), db = abs(a.y + a.h - base.y - base.h)
+        if dl > tol && dr > tol { return false }
+        if (dl > tol) != (dr > tol) { dragEdge(key, id, D, left: dl > tol, to: dl > tol ? a.x : a.x + a.w) }
+        if (dt > tol) != (db > tol) { dragRow(key, id, D, top: dt > tol, to: dt > tol ? a.y : a.y + a.h) }
+        return true
+    }
+
+    /// Mindesthöhe eines Platzes als Anteil der Bildschirmhöhe
+    public static let minRow = 0.08
+
+    /// obere (top) oder untere Kante von Fenster id auf y gezogen: Grenze zum Nachbarplatz in der Spalte
+    /// setzen, nur diese beiden Plätze ändern ihre Höhe. Kanten am Bildschirmrand zählen nicht.
+    mutating func dragRow(_ key: String, _ id: Int, _ D: Display, top: Bool, to y: Double) {
+        guard var L = model.layouts[key], let c = L.locate(id)?.col else { return }
+        let vs = visibleSlots(L, c, D.index, seen)
+        guard let k = vs.firstIndex(where: { $0.contains(id) }), !vs.contains(where: \.isEmpty) else { return }
+        let j = top ? k : k + 1
+        guard j > 0, j < vs.count else { return }
+        let F = D.frame, m = Planner.minRow
+        var e = L.rowEdges(vs)
+        let v = min(max((y - F.y) / F.h, e[j - 1] + m), e[j + 1] - m)
+        guard abs(v - e[j]) * F.h >= 1 else { return }
+        notes.append("\(id) \(win(id)?.app ?? ""): Kante gezogen → Zeile \(j) \(String(format: "%.3f", e[j])) → \(String(format: "%.3f", v))")
+        e[j] = v
+        // ganze Plätze (inkl. unsichtbarer IDs) gewichten, damit das Gewicht am Platz hängt
+        let full = vs.map { v in L.columns[c].first { $0.contains(v[0]) } ?? v }
+        L.setHeights(full, (0..<vs.count).map { e[$0 + 1] - e[$0] })
+        model.layouts[key] = L
     }
 
     /// Kante von Fenster id auf x gezogen (left: linke Kante): zugehörige Spaltengrenze setzen
@@ -104,10 +134,10 @@ extension Planner {
                 let prev = L0.columns[c].flatMap { $0 }.filter { visBefore($0, D.index) }
                 guard !prev.isEmpty, prev.allSatisfy({ !visAfter($0, D.index) }),
                       !occupied(L1, c, D.index, visAfter), occupied(L1, 1 - c, D.index, visAfter) else { continue }
-                let vs = visibleSlots(L1, 1 - c, D.index, visAfter)
+                let vs = visibleSlots(L1, 1 - c, D.index, visAfter), rows = L1.rowEdges(vs)
                 let G = D.frame
                 for (k, slot) in vs.enumerated() {
-                    let r = L1.rect(col: 0, slot: k, of: vs.count, in: G)
+                    let r = L1.rect(col: 0, rows: rows, slot: k, in: G)
                     for id in slot { free.append(Move(id, D.index, Rect(x: G.x, y: r.y, w: G.w, h: r.h))) }
                 }
                 model.layouts[key] = ScreenLayout(bounds: L1.bounds)

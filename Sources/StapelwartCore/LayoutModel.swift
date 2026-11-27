@@ -9,6 +9,9 @@ public typealias Slot = [Int]
 public struct ScreenLayout: Codable, Equatable, Sendable {
     public var bounds: [Double]
     public var columns: [[Slot]]
+    /// Höhenanteile je Fenster-ID (Platzgewicht = Gewicht seiner ersten ID, Standard 1);
+    /// gesetzt durch senkrechtes Kantenziehen, sonst teilen sich die Plätze die Höhe gleich
+    public var weights: [String: Double]?
 
     public init(bounds: [Double], columns: [[Slot]]? = nil) {
         self.bounds = bounds
@@ -44,12 +47,47 @@ public struct ScreenLayout: Codable, Equatable, Sendable {
         columns[c][k].removeAll { $0 == id }
         if columns[c][k].isEmpty { columns[c].remove(at: k) }
         if columns[c].allSatisfy(\.isEmpty) { columns[c] = [] }
+        weights?.removeValue(forKey: String(id))
+        if weights?.isEmpty == true { weights = nil }
         return true
+    }
+
+    /// Gewicht eines Platzes: das seiner ersten gewichteten ID, sonst 1
+    public func weight(_ slot: Slot) -> Double {
+        slot.lazy.compactMap { self.weights?[String($0)] }.first ?? 1
+    }
+
+    /// waagrechte Grenzen der gegebenen (sichtbaren) Plätze als Anteile 0 … 1, n + 1 Werte
+    public func rowEdges(_ slots: [Slot]) -> [Double] {
+        let w = slots.map(weight), t = w.reduce(0, +)
+        var e = [0.0], acc = 0.0
+        for x in w { acc += x; e.append(t > 0 ? acc / t : 0) }
+        return e
+    }
+
+    /// Gewichte der Plätze so setzen, dass sie die Höhenanteile `fractions` bekommen; die Summe der
+    /// Gewichte bleibt, damit unsichtbare Plätze (ausgeblendete Fenster) im Verhältnis bleiben
+    public mutating func setHeights(_ slots: [Slot], _ fractions: [Double]) {
+        let total = slots.map(weight).reduce(0, +)
+        var w = weights ?? [:]
+        for (slot, f) in zip(slots, fractions) { for id in slot { w[String(id)] = f * total } }
+        weights = w.isEmpty ? nil : w
+    }
+
+    /// Gewichte aller Fenster in Spalte c vergessen (wieder gleich hoch)
+    public mutating func resetHeights(_ c: Int) {
+        for id in columns[c].flatMap({ $0 }) { weights?.removeValue(forKey: String(id)) }
+        if weights?.isEmpty == true { weights = nil }
     }
 
     /// Rechteck für Platz k von n in Spalte c auf der nutzbaren Fläche F, pixelgenau.
     /// Mindestbreite: außen bündig am Bildschirmrand, in der Mitte um die Spaltenmitte.
     public func rect(col c: Int, slot k: Int, of n: Int, in F: Rect, minWidth: Double = 0) -> Rect {
+        rect(col: c, rows: (0...n).map { Double($0) / Double(n) }, slot: k, in: F, minWidth: minWidth)
+    }
+
+    /// wie oben, Platz k zwischen den waagrechten Grenzen rows[k] … rows[k + 1] (Anteile)
+    public func rect(col c: Int, rows: [Double], slot k: Int, in F: Rect, minWidth: Double = 0) -> Rect {
         let s = span(c)
         var x0 = (F.x + s.lo * F.w).rounded(), x1 = (F.x + s.hi * F.w).rounded()
         let w = x1 - x0
@@ -60,7 +98,7 @@ public struct ScreenLayout: Codable, Equatable, Sendable {
             else { x0 = min(max(((x0 + x1) / 2 - ew / 2).rounded(), F.x), F.x + F.w - ew) }
             x1 = x0 + ew
         }
-        let y0 = (F.y + Double(k) * F.h / Double(n)).rounded(), y1 = (F.y + Double(k + 1) * F.h / Double(n)).rounded()
+        let y0 = (F.y + rows[k] * F.h).rounded(), y1 = (F.y + rows[k + 1] * F.h).rounded()
         return Rect(x: x0, y: y0, w: x1 - x0, h: y1 - y0)
     }
 }

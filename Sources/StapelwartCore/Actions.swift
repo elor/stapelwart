@@ -16,6 +16,13 @@ extension Planner {
         }
         guard let f = fw else { return Outcome(model: model) }
         perform(action, f)
+        // Tasten, die eine Spalte umbauen (Fenster dazu, weg, umsortiert), teilen ihre Höhe wieder gleich
+        for key in model.layouts.keys {
+            guard let L0 = before.layouts[key], L0.columns.count == model.layouts[key]!.columns.count else { continue }
+            for c in L0.columns.indices where L0.columns[c] != model.layouts[key]!.columns[c] {
+                model.layouts[key]!.resetHeights(c)
+            }
+        }
         let after = self
         let visAfter: (Int, Int) -> Bool = { id, d in after.after(id, d) }
         laptopFill(before, visBefore, visAfter)

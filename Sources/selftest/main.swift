@@ -186,8 +186,8 @@ struct ReconcileTests {
         let o = p.reconcile(previous: [5: 2, 6: 2])
         expect(!o.model.contains(5))
         expect(o.moves == [Move(6, 2, Rect(x: 3630, y: 0, w: 640, h: 1440))])
-        // nur senkrecht verändert (Mindesthöhe, Stapel gezogen): bleibt im Modell, nichts erzwingen
-        let ws2 = [w(5, 2, 3630, 0, 640, 900), w(6, 2, 3630, 720, 640, 720)]
+        // nur senkrecht per Titelleiste verschoben (beide waagrechten Kanten): bleibt im Modell, nichts erzwingen
+        let ws2 = [w(5, 2, 3630, 100, 640, 720), w(6, 2, 3630, 720, 640, 720)]
         var q = Planner(scene(ws2), m)
         let o2 = q.reconcile(previous: [5: 2, 6: 2])
         expect(o2.moves == [] && o2.model == m)
@@ -263,9 +263,10 @@ struct ReconcileTests {
         // Kante am Bildschirmrand: keine Grenze, nichts erzwingen
         let o5 = drag(0, w(2, 2, 1800, 0, 550, 1440))
         expect(o5.moves == [] && o5.model == m)
-        // Ecke gezogen (Kante + Höhe): Grenze übernommen, Höhe kommt zurück
+        // Ecke gezogen (linke + untere Kante): Spalten- und Zeilengrenze folgen, 5 bleibt, wie gezogen
         let o6 = drag(2, w(5, 2, 3500, 0, 770, 600))
-        expect(o6.moves.contains(Move(5, 2, Rect(x: 3500, y: 0, w: 770, h: 720))))
+        expect(o6.moves.contains(Move(6, 2, Rect(x: 3500, y: 600, w: 770, h: 840))))
+        expect(!o6.moves.contains { $0.id == 5 })
         // Laptop ½|½: rechte Kante von 1 auf 1000
         let lm = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1]], [[3]]])])
         var p = Planner(scene([w(1, 1, 0, 0, 1000, 1112), w(3, 1, 855, 0, 855, 1112)]), lm)
@@ -304,6 +305,40 @@ struct ReconcileTests {
         // Kante am Bildschirmrand: keine Grenze, keine Vorschau
         var r = Planner(scene([w(2, 2, 1800, 0, 550, 1440)] + ws.dropFirst()), m)
         expect(r.dragPreview(2, baseline: Rect(x: 1710, y: 0, w: 640, h: 1440)) == nil)
+    }
+    func testRowDrag() {
+        // rechts Stapel 5/6/7 (je ⅓); untere Kante von 5 auf 600 → 6 beginnt bei 600, 7 bleibt
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[], [[4]], [[5], [6], [7]]])])
+        let ws = [w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 600), w(6, 2, 3630, 480, 640, 480), w(7, 2, 3630, 960, 640, 480)]
+        var p = Planner(scene(ws), m)
+        let o = p.reconcile(previous: [4: 2, 5: 2, 6: 2, 7: 2])
+        expect(o.moves == [Move(6, 2, Rect(x: 3630, y: 600, w: 640, h: 360))])
+        // obere Kante von 7 auf 1200 → 6 wird länger, 5 bleibt
+        let ws2 = [ws[0], w(5, 2, 3630, 0, 640, 480), w(6, 2, 3630, 480, 640, 480), w(7, 2, 3630, 1200, 640, 240)]
+        var q = Planner(scene(ws2), m)
+        let o2 = q.reconcile(previous: [4: 2, 5: 2, 6: 2, 7: 2])
+        expect(o2.moves == [Move(6, 2, Rect(x: 3630, y: 480, w: 640, h: 720))])
+        // Höhen bleiben, wenn 6 ausgeblendet wird und zurückkommt
+        let L = o.model.layouts["11"]!
+        var r = Planner(scene([ws[0], w(5, 2, 3630, 0, 640, 600), w(7, 2, 3630, 960, 640, 480)], existing: [4, 5, 6, 7]), o.model)
+        let o3 = r.reconcile(previous: [4: 2, 5: 2, 6: 2, 7: 2])
+        expect(o3.model.layouts["11"] == L)
+        // obere Kante des obersten Fensters (Bildschirmrand): nichts
+        var t = Planner(scene([ws[0], w(5, 2, 3630, 100, 640, 380), ws[2], ws[3]]), m)
+        let o5 = t.reconcile(previous: [4: 2, 5: 2, 6: 2, 7: 2])
+        expect(o5.moves == [] && o5.model == m)
+        // zu weit: Nachbar behält mindestens 8% der Höhe
+        var u = Planner(scene([ws[0], w(5, 2, 3630, 0, 640, 1400), ws[2], ws[3]]), m)
+        let ub = u.reconcile(previous: [4: 2, 5: 2, 6: 2, 7: 2]).moves.first { $0.id == 6 }
+        expect(ub?.frame.y == 845 && ub?.frame.h == 115)
+        // Taste baut die Spalte um → wieder gleich hoch
+        var k = Planner(Scene(displays: [laptop, ext], spaces: spaces, windows: [ws[0], w(5, 2, 3630, 0, 640, 600), w(6, 2, 3630, 600, 640, 360), w(7, 2, 3630, 960, 640, 480), w(9, 2, 2000, 300, 900, 700)],
+                              focusID: 9, builtinUUID: "BUILTIN"), o.model)
+        let ko = k.decide("br")
+        expect(ko.model.layouts["11"]?.weights == nil && ko.moves.contains(Move(5, 2, Rect(x: 3630, y: 0, w: 640, h: 360))))
+        // Vorschau beim Ziehen: Nachbar folgt live
+        var v = Planner(scene(ws), m)
+        expect(v.dragPreview(5, baseline: Rect(x: 3630, y: 0, w: 640, h: 480))?.moves == [Move(6, 2, Rect(x: 3630, y: 600, w: 640, h: 360))])
     }
 }
 
@@ -542,6 +577,7 @@ reconcileTests.testLaptopStackHalfAndFill()
 reconcileTests.testSettlingAndDriftAreLeftAlone()
 reconcileTests.testEdgeDrag()
 reconcileTests.testDragPreview()
+reconcileTests.testRowDrag()
 let plannerTests = PlannerTests()
 plannerTests.testNewWindows()
 plannerTests.testStackKeysAndCycling()

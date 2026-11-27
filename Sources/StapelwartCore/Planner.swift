@@ -113,11 +113,14 @@ public struct Planner {
         L.columns[c].contains { $0.contains { vis($0, d) } }
     }
 
-    struct ColSig: Equatable { var x0, x1: Double; var slots: [Slot] }
+    struct ColSig: Equatable { var x0, x1: Double; var slots: [Slot]; var rows: [Double] }
 
     func colSig(_ L: ScreenLayout, _ c: Int, _ D: Display, _ vis: (Int, Int) -> Bool) -> ColSig {
         let r = L.rect(col: c, slot: 0, of: 1, in: D.frame)
-        return ColSig(x0: r.x, x1: r.x + r.w, slots: visibleSlots(L, c, D.index, vis))
+        let vs = visibleSlots(L, c, D.index, vis)
+        // Zeilengrenzen auf ganze Pixel, damit Rundungsrauschen nicht als Änderung zählt
+        let rows = L.rowEdges(vs).map { ($0 * D.frame.h).rounded() }
+        return ColSig(x0: r.x, x1: r.x + r.w, slots: vs, rows: rows)
     }
 
     /// Soll-Rechtecke aller sichtbaren Fenster eines Layouts
@@ -125,9 +128,9 @@ public struct Planner {
         guard let L = model.layouts[key], let D = displayOf(key: key) else { return [:] }
         var out: [Int: Rect] = [:]
         for c in L.columns.indices {
-            let vs = visibleSlots(L, c, D.index, vis)
+            let vs = visibleSlots(L, c, D.index, vis), rows = L.rowEdges(vs)
             for (k, slot) in vs.enumerated() {
-                for id in slot { out[id] = L.rect(col: c, slot: k, of: vs.count, in: D.frame, minWidth: minw(id)) }
+                for id in slot { out[id] = L.rect(col: c, rows: rows, slot: k, in: D.frame, minWidth: minw(id)) }
             }
         }
         return out
@@ -156,9 +159,10 @@ public struct Planner {
             for c in L1.columns.indices {
                 let s1 = colSig(L1, c, D, visAfter)
                 if !force, let L0, L0.columns.count == L1.columns.count, colSig(L0, c, D, visBefore) == s1 { continue }
+                let rows = L1.rowEdges(s1.slots)
                 for (k, slot) in s1.slots.enumerated() {
                     for id in slot where !freeIDs.contains(id) {
-                        let r = L1.rect(col: c, slot: k, of: s1.slots.count, in: D.frame, minWidth: minw(id))
+                        let r = L1.rect(col: c, rows: rows, slot: k, in: D.frame, minWidth: minw(id))
                         if let w = win(id), override[id] == nil, Planner.close(w.frame, r) { continue }
                         out.append(Move(id, D.index, r))
                     }
