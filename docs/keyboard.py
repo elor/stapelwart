@@ -30,7 +30,7 @@ LEGEND = [  # je Zeile zwei Einträge; Segmente: (Text, Code?) – Codes in Fest
      (C_STACK, [("t", 1), ("/", 0), ("b", 1), (" top/bottom of the ", 0), ("l", 1), ("/", 0), ("c", 1), ("/", 0), ("r", 1),
                 (" left/center/right stack, ", 0), ("center", 1)])],
     [(C_QUAD, [("quarters", 0)]),
-     (C_MOVE, [("left", 1), (" ", 0), ("right", 1), (" ", 0), ("max", 1), ("imize", 0), (" ", 0), ("1/4", 1), (" first/last fourth", 0)])],
+     (C_MOVE, [("left", 1), (" ", 0), ("right", 1), (" ", 0), ("max", 1), ("imize", 0), (" ", 0), ("1/4", 1), (" first/last fourth (external: ", 0), ("1/6", 1), (")", 0)])],
     [(C_SCREEN, [("mac", 1), ("/", 0), ("ext", 1), (" move to MacBook / External Screen", 0)])],
 ]
 LEGEND_COL2 = 190   # x-Versatz der zweiten Spalte

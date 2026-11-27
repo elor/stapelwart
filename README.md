@@ -52,8 +52,8 @@ ctrl + alt - space : center # ⌃⌥ Space
 ctrl + alt - left  : left   # ⌃⌥ ←
 ctrl + alt - right : right  # ⌃⌥ →
 ctrl + alt - return : maximize  # ⌃⌥ ↩ (center stack: unstack; again: full screen)
-ctrl + alt - a     : first-fourth  # ⌃⌥ A (left column, ¼ wide)
-ctrl + alt - s     : last-fourth   # ⌃⌥ S (right column, ¼ wide)
+ctrl + alt - a     : first-fourth  # ⌃⌥ A (left column: ⅙ external, ¼ MacBook)
+ctrl + alt - s     : last-fourth   # ⌃⌥ S (right column: ⅙ external, ¼ MacBook)
 
 # move to the other screen (two keys each, for either hand)
 ctrl + alt - 1     : to-macbook    # ⌃⌥ 1 (free column, else maximized)
@@ -88,7 +88,7 @@ ignore System Settings
 | `center`                     | bottom of the center stack, without a layout: free centering<br>again: center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙ (free: ½ → ⅓ → ⅔)                                                            | same, if there is no external monitor                                                   |
 | `left` `right`               | not in a side column: bottom of that column<br>in a side column: toward its own edge shrinks (¼ ↔ ⅓, small → large), toward the other side grows, already large → into the other side column | same rule with ⅓ / ½ / ⅔; the other side follows; other side empty → moves over         |
 | `maximize`                   | in the center stack: unstack, all full height, focused window in front<br>again (full-height center window): full screen                                                                     | full screen; from the two-column split: the other column's windows too                  |
-| `first-fourth` `last-fourth` | into the left / right column, which becomes ¼ wide; neighbours follow                                                                                                                        | left / right column at ¼, the other side gets ¾                                         |
+| `first-fourth` `last-fourth` | into the left / right column, which becomes ⅙ wide; neighbours follow                                                                                                                        | left / right column at ¼, the other side gets ¾                                         |
 | `to-macbook` `to-external`   | `to-external`: from the MacBook to the bottom of the center stack                                                                                                                            | `to-macbook`: into the free column, else maximized                                      |
 | `q1`–`q4`                    | quarter of the window's screen                                                                                                                                                               | top/bottom half of the left/right column;<br>other windows there move to the other half |
 

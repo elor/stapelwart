@@ -210,7 +210,7 @@
 <rect x="20" y="503.75" width="12" height="12" rx="3" fill="#8e7dbe"/>
 <text x="38" y="513.75" font-size="11" fill="#333333" xml:space="preserve">quarters</text>
 <rect x="210" y="503.75" width="12" height="12" rx="3" fill="#4a90d9"/>
-<text x="228" y="513.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">left</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">right</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">max</tspan>imize <tspan font-family="Menlo, monospace" font-weight="bold">1/4</tspan> first/last fourth</text>
+<text x="228" y="513.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">left</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">right</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">max</tspan>imize <tspan font-family="Menlo, monospace" font-weight="bold">1/4</tspan> first/last fourth (external: <tspan font-family="Menlo, monospace" font-weight="bold">1/6</tspan>)</text>
 <rect x="20" y="521.75" width="12" height="12" rx="3" fill="#e76f51"/>
 <text x="38" y="531.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">mac</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">ext</tspan> move to MacBook / External Screen</text>
 </svg>
