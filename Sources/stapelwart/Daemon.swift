@@ -195,6 +195,20 @@ final class Daemon {
         return true
     }
 
+    /// Nutzer zieht ein Fenster schmaler als seine gelernte Mindestbreite (Finder blendet dann die Sidebar aus):
+    /// der gelernte Wert war zu hoch → auf die beobachtete Breite senken
+    func unlearnNarrower(_ snap: Snapshot) {
+        var changed = false
+        for w in snap.windows {
+            let app = w.model.app
+            guard config.minWidths[app] == nil, let l = learned[app], w.model.frame.w < l - 1 else { continue }
+            learned[app] = w.model.frame.w.rounded()
+            changed = true
+            log("minw gesenkt: \(app) \(Int(l)) → \(Int(w.model.frame.w)) px (schmaler gezogen)")
+        }
+        if changed, let d = try? JSONSerialization.data(withJSONObject: learned, options: [.sortedKeys]) { try? d.write(to: learnedURL) }
+    }
+
     // MARK: Layoutmodell
 
     lazy var modelURL = home.appendingPathComponent(".cache/stapelwart-layout.json")
@@ -373,6 +387,7 @@ final class Daemon {
         endLiveDrag()
         let snap = System.snapshot()
         refreshWatches(snap)
+        unlearnNarrower(snap)
         var p = planner(snap)
         let busy = settling
         let o = p.reconcile(previous: lastSeen, settling: busy, baseline: baseline)

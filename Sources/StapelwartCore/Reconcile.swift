@@ -77,9 +77,10 @@ extension Planner {
         let bi = left ? c - 1 : c
         guard bi >= 0, bi < L.bounds.count else { return }
         let F = D.frame
-        // jede Spalte mindestens minColumn breit und so breit wie ihr breitestes Mindestbreiten-Fenster
+        // jede Spalte mindestens minColumn breit und so breit wie ihr breitestes Mindestbreiten-Fenster –
+        // außer dem gezogenen selbst: wie schmal es geht, zeigt der Nutzer gerade
         func need(_ c: Int) -> Double {
-            let ws = L.columns[c].flatMap { $0 }.filter { seen($0, D.index) }.map { minw($0) }
+            let ws = L.columns[c].flatMap { $0 }.filter { $0 != id && seen($0, D.index) }.map { minw($0) }
             return max(Planner.minColumn, (ws.max() ?? 0) / F.w)
         }
         let lo = (bi == 0 ? 0 : L.bounds[bi - 1]) + need(bi)

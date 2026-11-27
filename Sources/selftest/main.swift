@@ -281,6 +281,11 @@ struct ReconcileTests {
         expect(approx(fo.model.layouts["L10"]?.bounds, [1221.0 / 1710]))
         expect(fo.moves.contains(Move(1, 1, Rect(x: 0, y: 0, w: 1221, h: 1112))))
         expect(fo.moves.contains(Move(3, 1, Rect(x: 1221, y: 0, w: 489, h: 1112))))
+        // das gezogene Fenster selbst darf schmaler werden als seine Mindestbreite (Finder ohne Sidebar)
+        var gp = Planner(Scene(displays: [laptop, ext], spaces: spaces,
+                               windows: [w(1, 1, 0, 0, 316, 1112, app: "Finder"), w(3, 1, 855, 0, 855, 1112, app: "Finder")],
+                               focusID: nil, builtinUUID: "BUILTIN", minWidths: ["Finder": 489], existing: [1, 3]), fm)
+        expect(approx(gp.reconcile(previous: [1: 1, 3: 1]).model.layouts["L10"]?.bounds, [316.0 / 1710]))
         // Basisrahmen statt Soll: eine App mit Mindestbreite liegt breiter, das ist keine Nutzeränderung
         var q = Planner(scene([w(1, 1, 0, 0, 1000, 1112), w(3, 1, 855, 0, 855, 1112)]), lm)
         let o8 = q.reconcile(previous: [1: 1, 3: 1], baseline: [1: Rect(x: 0, y: 0, w: 1000, h: 1112)])
