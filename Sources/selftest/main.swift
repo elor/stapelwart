@@ -231,15 +231,15 @@ struct EngineTests {
 
     func testFirstLastFourth() {
         let c = 2560.0 / 12
-        // extern [4,4]: links 2 (⅓), Mitte 4; 9 frei → first-fourth: links ¼, 2 zieht mit, 9 unten links
+        // extern [4,4]: links 2 (⅓), Mitte 4; 9 frei → first-fourth: links ⅙, 2 zieht mit, 9 unten links
         let ws = [Window(id: 2, app: "L", display: 2, frame: Rect(x: 1710, y: 0, w: 4 * c, h: 1440)),
                   Window(id: 4, app: "M", display: 2, frame: Rect(x: 1710 + 4 * c, y: 0, w: 4 * c, h: 1440)),
                   Window(id: 9, app: "N", display: 2, frame: Rect(x: 2000, y: 300, w: 900, h: 700))]
         let d = Engine(ctx(ws, focus: 9, state: ["11": .pair(4, 4)])).decide("first-fourth")
-        expect(d.state?["11"] == .pair(3, 4))
-        expect(d.commands.contains(.focus(id: 9, display: 2, grid: Grid(2, 12, 0, 1, 3, 1))))
-        expect(d.commands.contains(.move(id: 2, grid: Grid(2, 12, 0, 0, 3, 1))))
-        expect(d.commands.contains(.move(id: 4, grid: Grid(1, 12, 3, 0, 5, 1))))
+        expect(d.state?["11"] == .pair(2, 4))
+        expect(d.commands.contains(.focus(id: 9, display: 2, grid: Grid(2, 12, 0, 1, 2, 1))))
+        expect(d.commands.contains(.move(id: 2, grid: Grid(2, 12, 0, 0, 2, 1))))
+        expect(d.commands.contains(.move(id: 4, grid: Grid(1, 12, 2, 0, 6, 1))))
         // Laptop ½|½: rechts 2; last-fourth auf 9 → rechts ¼ (L=9), 2 bleibt rechts mit ¼
         let lw = [Window(id: 1, app: "A", display: 1, frame: Rect(x: 0, y: 0, w: 855, h: 1112)),
                   Window(id: 9, app: "B", display: 1, frame: Rect(x: 300, y: 300, w: 500, h: 400))]

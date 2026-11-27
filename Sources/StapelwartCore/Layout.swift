@@ -332,12 +332,12 @@ public struct Engine {
         return Decision(commands: [.focus(id: f.id, display: nil, grid: Grid(1, 1, 0, 0, 1, 1))] + vacate(cs, nil))
     }
 
-    /// First/Last Fourth (Raycast): Fenster in die linke/rechte Spalte, die Spalte auf ¼ Breite
+    /// First/Last Fourth (Raycast): Fenster in die linke/rechte Spalte, die Spalte schmal – extern ⅙, Laptop ¼
     func fourth(_ side: Int) -> Decision {
         guard let f = fw, let d = display(f.display) else { return Decision() }
         if land && isExt && f.display == ext.index {
             let (l, r) = lr
-            let nlr = side == 0 ? (3, r) : (l, 3)
+            let nlr = side == 0 ? (2, r) : (l, 2)            // extern ⅙ (¼ ist dort der Standard)
             let c = side == 0 ? 0 : 2
             var d1 = retoggle(cols(lr), nlr)              // Spalten auf neue Breiten, Mitglieder ziehen mit
             // Lage nach Schritt 1 vorausrechnen, dann (falls nötig) unten in den Stapel einreihen

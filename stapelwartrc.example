@@ -14,8 +14,8 @@ ctrl + alt - space : center # ⌃⌥ Space
 ctrl + alt - left  : left   # ⌃⌥ ←
 ctrl + alt - right : right  # ⌃⌥ →
 ctrl + alt - return : maximize  # ⌃⌥ ↩ (center stack: unstack; again: full screen)
-ctrl + alt - a     : first-fourth  # ⌃⌥ A (left column, ¼ wide)
-ctrl + alt - s     : last-fourth   # ⌃⌥ S (right column, ¼ wide)
+ctrl + alt - a     : first-fourth  # ⌃⌥ A (left column: ⅙ external, ¼ MacBook)
+ctrl + alt - s     : last-fourth   # ⌃⌥ S (right column: ⅙ external, ¼ MacBook)
 
 # move to the other screen (two keys each, for either hand)
 ctrl + alt - 1     : to-macbook    # ⌃⌥ 1 (free column, else maximized)
