@@ -15,6 +15,8 @@ _ = NSApplication.shared   // nötig, damit NSScreen.visibleFrame die Menüleist
 if args.count >= 2 && args[1] == "--default-config" { print(Config.defaultText); exit(0) }
 
 if args.count >= 2 && args[1] == "--dump" {   // nur lesen: Momentaufnahme ausgeben
+    let rc = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/stapelwart/stapelwartrc")
+    System.floatingApps = Config.parse((try? String(contentsOf: rc, encoding: .utf8)) ?? "").manageFloating
     let s = System.snapshot()
     print("eingebaut: \(s.builtinUUID)  fokus: \(s.focusID.map(String.init) ?? "–")  bedienungshilfen: \(AXIsProcessTrusted())")
     for d in s.displays { print("display \(d.index) \(d.uuid) \(d.frame)") }

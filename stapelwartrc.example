@@ -42,3 +42,6 @@ minw Calendar 680
 
 # never manage these apps' windows automatically (hotkeys still work)
 ignore System Settings
+
+# also manage these apps' floating windows (always on top, e.g. Zoom's shared screen)
+# manage-floating Zoom

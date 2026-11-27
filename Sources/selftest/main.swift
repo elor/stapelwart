@@ -48,6 +48,11 @@ struct ConfigTests {
         expect(c.errors.count == 2)
     }
 
+    func testManageFloating() {
+        let c = Config.parse("manage-floating Zoom\nmanage-floating\n")
+        expect(c.manageFloating == ["Zoom"] && c.errors.count == 1)
+    }
+
     func testMinwAndIgnoreNew() {
         let c = Config.parse("minw Microsoft Teams 900\nignore-new Finder\n")
         expect(c.minWidths["Microsoft Teams"] == 900)
@@ -630,6 +635,7 @@ configTests.testSkhdSyntax()
 configTests.testErrorsCarryLineNumbers()
 configTests.testPlace()
 configTests.testMinwAndIgnoreNew()
+configTests.testManageFloating()
 let modelTests = ModelTests()
 modelTests.testRectsFromBoundsAndSlots()
 modelTests.testMinWidthFlushAtEdges()

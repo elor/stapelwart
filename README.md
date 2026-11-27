@@ -80,6 +80,9 @@ minw Calendar 680
 
 # never manage these apps' windows automatically (hotkeys still work)
 ignore System Settings
+
+# also manage these apps' floating windows (always on top, e.g. Zoom's shared screen)
+# manage-floating Zoom
 ```
 
 `~/.config/stapelwart/stapelwartrc` created on first start and re-read automatically on changes. Syntax: `mods - key : action` with mods `ctrl alt shift cmd` and key as keycode `0x..` or name (`left right up down space return tab escape`, letters, digits, `f1`–`f12`). Full default (also in [`stapelwartrc.example`](stapelwartrc.example)):

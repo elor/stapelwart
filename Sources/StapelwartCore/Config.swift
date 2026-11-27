@@ -7,6 +7,7 @@ import Foundation
 ///     ctrl + alt - left  : left   # ⌃⌥ ←
 ///     minw Calendar 680          # Mindestbreite einer App (px)
 ///     ignore-new Finder          # neue Fenster dieser App nicht einsortieren
+///     manage-floating Zoom       # auch schwebende Fenster dieser App verwalten
 public struct Hotkey: Equatable, Sendable {
     public var keyCode: UInt32
     public var ctrl = false, alt = false, shift = false, cmd = false
@@ -27,6 +28,8 @@ public struct Config: Equatable, Sendable {
     public var placements: [String: String] = [:]
     /// Apps, die Stapelwart nie automatisch anfasst (nicht einsortieren, nicht mitzählen, nicht mitziehen)
     public var ignore: Set<String> = []
+    /// Apps, deren schwebende Fenster (Ebene 1–3, z. B. Zooms geteilter Bildschirm) wie normale verwaltet werden
+    public var manageFloating: Set<String> = []
     public var errors: [String] = []
 
     public init() {}
@@ -76,6 +79,11 @@ public struct Config: Equatable, Sendable {
             if words[0] == "ignore" {
                 guard words.count >= 2 else { cfg.errors.append("Zeile \(lineNo): ignore <App> erwartet"); continue }
                 cfg.ignore.insert(words[1...].joined(separator: " "))
+                continue
+            }
+            if words[0] == "manage-floating" {
+                guard words.count >= 2 else { cfg.errors.append("Zeile \(lineNo): manage-floating <App> erwartet"); continue }
+                cfg.manageFloating.insert(words[1...].joined(separator: " "))
                 continue
             }
             if words[0] == "ignore-new" {
@@ -163,5 +171,8 @@ public struct Config: Equatable, Sendable {
 
     # never manage these apps' windows automatically (hotkeys still work)
     ignore System Settings
+
+    # also manage these apps' floating windows (always on top, e.g. Zoom's shared screen)
+    # manage-floating Zoom
     """
 }

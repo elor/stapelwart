@@ -52,6 +52,8 @@ struct Snapshot {
 enum System {
     static let cid = SLSMainConnectionID()
     static let ownPID = ProcessInfo.processInfo.processIdentifier
+    /// Apps aus `manage-floating`: auch ihre schwebenden Fenster (Ebene 1–3) gehören in die Momentaufnahme
+    static var floatingApps: Set<String> = []
 
     static func axAttr<T>(_ el: AXUIElement, _ name: String) -> T? {
         var v: CFTypeRef?
@@ -103,7 +105,9 @@ enum System {
         var axByPID: [pid_t: [Int: AXUIElement]] = [:]
         var windows: [LiveWindow] = []
         for w in info {
-            guard (w[kCGWindowLayer as String] as? Int) == 0,
+            let layer = w[kCGWindowLayer as String] as? Int ?? -1
+            let owner = w[kCGWindowOwnerName as String] as? String ?? ""
+            guard layer == 0 || (1...3).contains(layer) && floatingApps.contains(owner),
                   let id = w[kCGWindowNumber as String] as? Int,
                   let pid = w[kCGWindowOwnerPID as String] as? pid_t, pid != ownPID,
                   ((w[kCGWindowAlpha as String] as? Double) ?? 1) > 0,

@@ -101,7 +101,8 @@ final class Daemon {
         config = Config.parse(text)
         if config.minWidths.isEmpty { config.minWidths = ["Calendar": 680] }
         for e in config.errors { log("config FEHLER \(e)") }
-        log("config geladen: \(config.hotkeys.count) Hotkeys, minw \(config.minWidths), ignore \(config.ignore.sorted()), ignore-new \(config.ignoreNew.sorted())")
+        System.floatingApps = config.manageFloating
+        log("config geladen: \(config.hotkeys.count) Hotkeys, minw \(config.minWidths), ignore \(config.ignore.sorted()), ignore-new \(config.ignoreNew.sorted()), manage-floating \(config.manageFloating.sorted())")
     }
 
     var configFileSource: DispatchSourceFileSystemObject?
