@@ -14,7 +14,7 @@ HL = {  # Taste → (Farbe, Aktion)
     ";": (C_STACK, "bl"), "'": (C_STACK, "bc"), "\\": (C_STACK, "br"),
     "U": (C_QUAD, "q1↖"), "I": (C_QUAD, "q2↗"), "J": (C_QUAD, "q3↙"), "K": (C_QUAD, "q4↘"),
     "space": (C_STACK, "center"), "←": (C_MOVE, "left"), "→": (C_MOVE, "right"),
-    "A": (C_MOVE, "1/4", "⇧"), "S": (C_MOVE, "1/4", "⇧"), "C": (C_MOVE, "float"),
+    "A": (C_MOVE, "1/4", "⇧span"), "S": (C_MOVE, "1/4", "⇧span"), "C": (C_MOVE, "float"),
     "1": (C_SCREEN, "mac"), "9": (C_SCREEN, "mac"), "2": (C_SCREEN, "ext"), "0": (C_SCREEN, "ext"),
 }
 ROWS = [
@@ -32,7 +32,7 @@ LEGEND = [  # je Zeile zwei Einträge; Segmente: (Text, Code?) – Codes in Fest
     [(C_QUAD, [("quarters", 0)]),
      (C_MOVE, [("left", 1), (" ", 0), ("right", 1), (" ", 0), ("max", 1), ("imize", 0), (" ", 0), ("1/4", 1), (" first/last fourth (external: ", 0), ("1/6", 1), ("), ", 0), ("float", 1)])],
     [(C_SCREEN, [("mac", 1), ("/", 0), ("ext", 1), (" move to MacBook / External Screen", 0)])],
-    [(C_MOVE, [("⇧A", 1), ("/", 0), ("⇧S", 1), (" one window across the two left/right columns", 0)])],
+    [(C_MOVE, [("⇧A", 1), ("/", 0), ("⇧S", 1), (" span window across left/right and center column", 0)])],
 ]
 LEGEND_COL2 = 190   # x-Versatz der zweiten Spalte
 
@@ -104,16 +104,19 @@ def build():
            '<stop offset="0" stop-color="#5b8def"/><stop offset="1" stop-color="#7c4dce"/></linearGradient></defs>',
            f'<rect width="{W:.0f}" height="{H:.0f}" rx="14" fill="#e9eaee"/>'] + mon
 
-    def key(x, y, w, h, label, fill=WHITE, sub="", corner=""):
+    def key(x, y, w, h, label, fill=WHITE, sub="", sub2=""):
         fg = WHITE if fill != WHITE else INK
         svg.append(f'<rect x="{x + G / 2:.1f}" y="{y + G / 2:.1f}" width="{w - G:.1f}" height="{h - G:.1f}" rx="5" '
                    f'fill="{fill}" stroke="{EDGE}" stroke-width="0.8"/>')
         text = {"⌥L": "⌥", "shiftL": "shift"}.get(label, label)
         fs = 10 if len(text) > 1 else 15
-        ty = y + h / 2 + fs * 0.35 - (5 if sub else 0)
+        ty = y + h / 2 + fs * 0.35 - (9 if sub2 else 5 if sub else 0)
         svg.append(f'<text x="{x + w / 2:.1f}" y="{ty:.1f}" font-size="{fs}" text-anchor="middle" fill="{fg}">{esc(text)}</text>')
-        if corner:   # Zweitbelegung mit ⇧ (oben rechts)
-            svg.append(f'<text x="{x + w - G / 2 - 3:.1f}" y="{y + G / 2 + 10:.1f}" font-size="8" text-anchor="end" fill="{fg}">{esc(corner)}</text>')
+        if sub2:     # Zweitbelegung mit ⇧: zwei kleine Zeilen unter dem Buchstaben
+            for i, t in enumerate((sub, sub2)):
+                svg.append(f'<text x="{x + w / 2:.1f}" y="{y + h - 13 + i * 9:.1f}" font-size="8" text-anchor="middle" fill="{fg}" '
+                           f'font-family="Menlo, monospace">{esc(t)}</text>')
+            return
         if sub:
             # Pfeile (↖↗↙↘) in der Grundschrift, größer – in Menlo sind sie winzig
             spans = "".join(f'<tspan font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="11">{ch}</tspan>'
@@ -137,8 +140,8 @@ def build():
                 key(x, y, ww, U / 2, "↑")
                 key(x, y + U / 2, ww, U / 2, "↓")
             elif label:
-                fill, sub, *corner = HL.get(label, (WHITE, ""))
-                key(x, y, ww, U, label, fill, sub, corner[0] if corner else "")
+                fill, sub, *sub2 = HL.get(label, (WHITE, ""))
+                key(x, y, ww, U, label, fill, sub, sub2[0] if sub2 else "")
             x += ww
         y += U
 
