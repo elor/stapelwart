@@ -161,6 +161,26 @@ final class Daemon {
         }
     }
 
+    // MARK: Mindestbreiten (Config + gelernt)
+
+    lazy var learnedURL = home.appendingPathComponent(".cache/stapelwart-minw.json")
+    lazy var learned: [String: Double] = {
+        guard let d = try? Data(contentsOf: learnedURL),
+              let o = try? JSONSerialization.jsonObject(with: d) as? [String: Double] else { return [:] }
+        return o
+    }()
+
+    /// gelernte Mindestbreiten, Config-Einträge haben Vorrang
+    var minWidths: [String: Double] { learned.merging(config.minWidths) { _, cfg in cfg } }
+
+    /// Fenster blieb trotz zweitem Setzen breiter als verlangt → Mindestbreite der App merken
+    func learnMinWidth(_ app: String, _ w: Double) {
+        guard config.minWidths[app] == nil, w > (learned[app] ?? 0) + 1 else { return }
+        learned[app] = w.rounded()
+        if let d = try? JSONSerialization.data(withJSONObject: learned, options: [.sortedKeys]) { try? d.write(to: learnedURL) }
+        log("minw gelernt: \(app) \(Int(w)) px")
+    }
+
     // MARK: Zustand
 
     func loadState() -> LayoutState { (try? YabaiJSON.parseState(try? Data(contentsOf: stateURL))) ?? [:] }
@@ -178,7 +198,7 @@ final class Daemon {
     func run(_ action: String, focus: Int? = nil) {
         let t0 = CFAbsoluteTimeGetCurrent()
         let snap = System.snapshot()
-        let ctx = snap.context(state: loadState(), minWidths: config.minWidths, ignored: config.ignore, focus: focus)
+        let ctx = snap.context(state: loadState(), minWidths: minWidths, ignored: config.ignore, focus: focus)
         let d = Engine(ctx).decide(action)
         let fid = focus ?? snap.focusID
         if action != "restack" || !d.commands.isEmpty {
@@ -187,6 +207,22 @@ final class Daemon {
         apply(d, snap)
         if !d.commands.isEmpty || d.state != nil {
             log("  ↳ \(d.commands.count) Befehle in \(Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)) ms")
+        }
+        if action != "restack" && !d.commands.isEmpty { afterAction(d, snap) }
+    }
+
+    /// nach eigenen Aktionen: Laptop-Spaltenbelegung neu merken (0,4 s, wenn die Rahmen stehen).
+    /// Verlässt ein Fenster per Taste den Laptop, stattdessen nachrücken – das prüft mit der alten Belegung.
+    func afterAction(_ d: Decision, _ snap: Snapshot) {
+        let laptops = Set(snap.displays.filter { $0.uuid == snap.builtinUUID }.map(\.index))
+        let leavesLaptop = d.commands.contains { c in
+            if case let .focus(id, disp?, _) = c, let w = snap.live(id) { return laptops.contains(w.model.display) && disp != w.model.display }
+            return false
+        }
+        if leavesLaptop { scheduleRestack("Fenster verlässt den Laptop"); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            let s = System.snapshot()
+            self.lastLapCols = Engine(s.context(state: self.loadState(), minWidths: self.minWidths, ignored: self.config.ignore)).laptopColumns()
         }
     }
 
@@ -246,6 +282,7 @@ final class Daemon {
                     again.append((w, el, r, gen))
                 } else {
                     self.log("  ≠ \(w.model.id) \(w.model.app) weicht \(Int(off)) px ab (x=\(Int(f.x)) y=\(Int(f.y)) w=\(Int(f.w)) h=\(Int(f.h)))")
+                    if f.w > r.w + 8 { self.learnMinWidth(w.model.app, f.w) }   // App lässt sich nicht schmaler machen
                 }
             }
             self.verify(again, retry: false)
@@ -274,16 +311,17 @@ final class Daemon {
         restackNeedsRerun = false
         let snap = System.snapshot()
         refreshWatches(snap)
-        let eng = Engine(snap.context(state: loadState(), minWidths: config.minWidths, ignored: config.ignore))
+        let eng = Engine(snap.context(state: loadState(), minWidths: minWidths, ignored: config.ignore))
         var d = eng.decide("restack")
         // Laptop: wurde eine Spalte leer, weil ihre Fenster verschwunden sind (geschlossen, ausgeblendet,
         // minimiert – nicht bloß verschoben), füllt die andere Spalte den Bildschirm
         let now = eng.laptopColumns()
-        let onScreen = Set(snap.windows.map(\.model.id))
+        let displayOf = Dictionary(snap.windows.map { ($0.model.id, $0.model.display) }, uniquingKeysWith: { a, _ in a })
         for (disp, cols) in now {
             guard let prev = lastLapCols[disp] else { continue }
+            // weg vom Laptop: geschlossen/ausgeblendet/minimiert oder auf einen anderen Bildschirm gewechselt
             for c in 0..<2 where !prev[c].isEmpty && cols[c].isEmpty && !cols[1 - c].isEmpty
-                && prev[c].allSatisfy({ !onScreen.contains($0) }) {
+                && prev[c].allSatisfy({ displayOf[$0] == nil || displayOf[$0] != disp }) {
                 let fill = eng.laptopFill(display: disp, emptied: c)
                 log("laptop: Spalte \(c == 0 ? "links" : "rechts") leer → andere Spalte füllt den Bildschirm")
                 for cmd in fill { d.commands.removeAll { $0.id == cmd.id }; d.commands.append(cmd) }
@@ -300,8 +338,8 @@ final class Daemon {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             let snap = System.snapshot()
             guard let w = snap.live(id), !self.config.ignoreNew.contains(w.model.app) else { return }
-            let d = Engine(snap.context(state: self.loadState(), minWidths: self.config.minWidths, ignored: self.config.ignore, focus: id)).decide("new")
-            if !d.commands.isEmpty { self.log("neu \(self.describe(w))"); self.apply(d, snap) }
+            let d = Engine(snap.context(state: self.loadState(), minWidths: self.minWidths, ignored: self.config.ignore, focus: id)).decide("new")
+            if !d.commands.isEmpty { self.log("neu \(self.describe(w))"); self.apply(d, snap); self.afterAction(d, snap) }
         }
     }
 
