@@ -73,6 +73,10 @@ minw Calendar 680
 # don't put new windows of these apps into the center stack automatically
 # ignore-new Finder
 
+# default place for new windows of an app (any action)
+# place Signal tr
+# place Microsoft Outlook tl
+
 # never manage these apps' windows automatically (hotkeys still work)
 ignore System Settings
 ```

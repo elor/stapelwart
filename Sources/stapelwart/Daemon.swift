@@ -18,6 +18,8 @@ final class Daemon {
     var watchedWindows: Set<Int> = []
     var slsWindows: Set<UInt32> = []
     var restackPending = false
+    /// neue Fenster, die schon einsortiert wurden (ein Durchgang je Fenster)
+    var handledNew: Set<Int> = []
     /// zuletzt gesehene Laptop-Spaltenbelegung je Bildschirm: [IDs links, IDs rechts]
     var lastLapCols: [Int: [[Int]]] = [:]
     /// eigene Verschiebungen: Fenster-ID → Zeitpunkt; deren AX-Ereignisse (verschoben/Größe)
@@ -346,9 +348,15 @@ final class Daemon {
     func handleNewWindow(_ id: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             let snap = System.snapshot()
-            guard let w = snap.live(id), !self.config.ignoreNew.contains(w.model.app) else { return }
-            let d = Engine(snap.context(state: self.loadState(), minWidths: self.minWidths, ignored: self.config.ignore, focus: id)).decide("new")
-            if !d.commands.isEmpty { self.log("neu \(self.describe(w))"); self.apply(d, snap); self.afterAction(d, snap) }
+            // je Fenster nur einmal (AX- und Fensterserver-Ereignis kommen beide; ein zweites „tr“ würde
+            // sonst die Spaltenbreite umschalten); nur echte App-Fenster, ignore/ignore-new haben Vorrang
+            guard !self.handledNew.contains(id), let w = snap.live(id), w.model.standard, w.model.closable,
+                  !self.config.ignoreNew.contains(w.model.app), !self.config.ignore.contains(w.model.app) else { return }
+            self.handledNew.insert(id)
+            // Standardplatz aus der Config (place <App> <Aktion>), sonst die allgemeine Regel
+            let action = self.config.placements[w.model.app] ?? "new"
+            let d = Engine(snap.context(state: self.loadState(), minWidths: self.minWidths, ignored: self.config.ignore, focus: id)).decide(action)
+            if !d.commands.isEmpty { self.log("neu \(self.describe(w))" + (action == "new" ? "" : " → place \(action)")); self.apply(d, snap); self.afterAction(d, snap) }
         }
     }
 

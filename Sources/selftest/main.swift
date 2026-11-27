@@ -36,6 +36,12 @@ struct ConfigTests {
         expect(c.errors.map { String($0.prefix(8)) } == ["Zeile 1:", "Zeile 2:", "Zeile 3:", "Zeile 4:"])
     }
 
+    func testPlace() {
+        let c = Config.parse("place Signal tr\nplace Microsoft Outlook tl\nplace Foo fliegen\nplace Bar\n")
+        expect(c.placements == ["Signal": "tr", "Microsoft Outlook": "tl"])
+        expect(c.errors.count == 2)
+    }
+
     func testMinwAndIgnoreNew() {
         let c = Config.parse("minw Microsoft Teams 900\nignore-new Finder\n")
         expect(c.minWidths["Microsoft Teams"] == 900)
@@ -370,6 +376,7 @@ let configTests = ConfigTests()
 configTests.testDefaultConfigParsesCleanly()
 configTests.testSkhdSyntax()
 configTests.testErrorsCarryLineNumbers()
+configTests.testPlace()
 configTests.testMinwAndIgnoreNew()
 let engineTests = EngineTests()
 engineTests.testGridRect()

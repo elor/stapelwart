@@ -23,6 +23,8 @@ public struct Config: Equatable, Sendable {
     public var hotkeys: [Hotkey] = []
     public var minWidths: [String: Double] = [:]
     public var ignoreNew: Set<String> = []
+    /// Standardplatz je App für neue Fenster: App → Aktion (z. B. Signal → tr)
+    public var placements: [String: String] = [:]
     /// Apps, die Stapelwart nie automatisch anfasst (nicht einsortieren, nicht mitzählen, nicht mitziehen)
     public var ignore: Set<String> = []
     public var errors: [String] = []
@@ -61,6 +63,14 @@ public struct Config: Equatable, Sendable {
                     cfg.errors.append("Zeile \(lineNo): minw <App> <px> erwartet"); continue
                 }
                 cfg.minWidths[words[1..<(words.count - 1)].joined(separator: " ")] = px
+                continue
+            }
+            if words[0] == "place" {
+                guard words.count >= 3, let act = words.last,
+                      Engine.actions.contains(act), act != "restack", act != "new" else {
+                    cfg.errors.append("Zeile \(lineNo): place <App> <Aktion> erwartet"); continue
+                }
+                cfg.placements[words[1..<(words.count - 1)].joined(separator: " ")] = act
                 continue
             }
             if words[0] == "ignore" {
@@ -145,6 +155,10 @@ public struct Config: Equatable, Sendable {
 
     # don't put new windows of these apps into the center stack automatically
     # ignore-new Finder
+
+    # default place for new windows of an app (any action)
+    # place Signal tr
+    # place Microsoft Outlook tl
 
     # never manage these apps' windows automatically (hotkeys still work)
     ignore System Settings
