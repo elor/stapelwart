@@ -315,6 +315,16 @@ public struct Engine {
         }
         let full = abs(f.frame.x - d.frame.x) < tol && abs(f.frame.w - d.frame.w) < tol && f.frame.h > 0.9 * d.frame.h
         if full { return Decision() }
+        // extern, Fenster aus einer Seitenspalte oder frei liegend: erst in voller Höhe in die Mitte
+        // (wie ein aufgelöstes Mittelfenster, vorn), erst der nächste Druck macht Vollbild
+        if land && isExt && f.display == ext.index && colof(f, cs) != 1 {
+            let others = column(1, cs, excluding: f.id)
+            var cmds: [Command] = [.focus(id: f.id, display: nil, grid: cg(f, cs[1], 1, 0))]
+            for w in others { cmds.append(.move(id: w.id, grid: cg(w, cs[1], 1, 0))) }
+            var st: LayoutState? = nil
+            if !others.isEmpty { var s2 = ctx.state; s2[unstackKey] = .single(1); st = s2 }
+            return Decision(commands: cmds + vacate(cs, 1), state: st)
+        }
         // Laptop-Split: wird ein Fenster aus den Spalten maximiert, auch die anderen Spaltenfenster
         if isBuiltin(d) {
             var L = 6

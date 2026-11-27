@@ -224,9 +224,18 @@ struct EngineTests {
         // Space stapelt neu und hebt die Merkung auf
         let d3 = Engine(ctx(un, focus: 5, state: ["U11": .single(1)])).decide("center")
         expect(d3.state?["U11"] == nil && !d3.commands.isEmpty)
-        // Seitenfenster maximieren: ganzer Bildschirm
+        // Seitenfenster: erst in voller Höhe in die Mitte (Mittelfenster dahinter, Mitte aufgelöst) …
         let d4 = Engine(ctx(ws, focus: 2)).decide("maximize")
-        expect(d4.commands.first == .focus(id: 2, display: nil, grid: Grid(1, 1, 0, 0, 1, 1)))
+        expect(d4.commands.first == .focus(id: 2, display: nil, grid: Grid(1, 12, 3, 0, 6, 1)))
+        expect(d4.commands.contains(.move(id: 4, grid: Grid(1, 12, 3, 0, 6, 1))))
+        expect(d4.state?["U11"] == .single(1))
+        // … erst der nächste Druck (jetzt Mittelfenster in voller Höhe) macht Vollbild
+        let mid = [Window(id: 2, app: "L", display: 2, frame: Rect(x: 1710 + 3 * c, y: 0, w: 6 * c, h: 1440))]
+        let d5 = Engine(ctx(mid, focus: 2)).decide("maximize")
+        expect(d5.commands.first == .focus(id: 2, display: nil, grid: Grid(1, 1, 0, 0, 1, 1)))
+        // frei liegendes Fenster ohne Spaltenlayout: ebenfalls zuerst in die Mitte
+        let free = [Window(id: 7, app: "F", display: 2, frame: Rect(x: 2000, y: 300, w: 900, h: 700))]
+        expect(Engine(ctx(free, focus: 7)).decide("maximize").commands.first == .focus(id: 7, display: nil, grid: Grid(1, 12, 3, 0, 6, 1)))
     }
 
     func testFirstLastFourth() {
