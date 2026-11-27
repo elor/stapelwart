@@ -118,6 +118,8 @@ public struct Context: Sendable {
     public var minWidths: [String: Double]
     /// automatisches Platzieren (place <App> <Aktion>): nur einsortieren, nie Breiten durchwechseln
     public var placing = false
+    /// frei schwebende Fenster (⌃⌥C): gehören zu keiner Spalte, bis eine Taste sie wieder einsortiert
+    public var floating: Set<Int> = []
     /// Apps, die nie automatisch verwaltet werden (ignore)
     public var ignored: Set<String> = []
 

@@ -137,6 +137,7 @@ public struct Config: Equatable, Sendable {
     ctrl + alt - return : maximize  # ⌃⌥ ↩ (center stack: unstack; again: full screen)
     ctrl + alt - a     : first-fourth  # ⌃⌥ A (left column: ⅙ external, ¼ MacBook)
     ctrl + alt - s     : last-fourth   # ⌃⌥ S (right column: ⅙ external, ¼ MacBook)
+    ctrl + alt - c     : float-center  # ⌃⌥ C (center on this screen, window floats)
 
     # move to the other screen (two keys each, for either hand)
     ctrl + alt - 1     : to-macbook    # ⌃⌥ 1 (free column, else maximized)

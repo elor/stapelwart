@@ -18,6 +18,8 @@ final class Daemon {
     var watchedWindows: Set<Int> = []
     var slsWindows: Set<UInt32> = []
     var restackPending = false
+    /// frei schwebende Fenster (⌃⌥C), werden von keiner Spaltenlogik erfasst
+    var floating: Set<Int> = []
     /// neue Fenster, die schon einsortiert wurden (ein Durchgang je Fenster)
     var handledNew: Set<Int> = []
     /// zuletzt gesehene Laptop-Spaltenbelegung je Bildschirm: [IDs links, IDs rechts]
@@ -209,7 +211,9 @@ final class Daemon {
     func run(_ action: String, focus: Int? = nil) {
         let t0 = CFAbsoluteTimeGetCurrent()
         let snap = System.snapshot()
-        let ctx = snap.context(state: loadState(), minWidths: minWidths, ignored: config.ignore, focus: focus)
+        // jede andere Taste auf einem schwebenden Fenster holt es zurück in die Verwaltung
+        if let id = focus ?? snap.focusID, action != "float-center", action != "restack" { floating.remove(id) }
+        let ctx = snap.context(state: loadState(), minWidths: minWidths, ignored: config.ignore, focus: focus, floating: floating)
         let d = Engine(ctx).decide(action)
         let fid = focus ?? snap.focusID
         if action != "restack" || !d.commands.isEmpty {
@@ -219,6 +223,7 @@ final class Daemon {
         if !d.commands.isEmpty || d.state != nil {
             log("  ↳ \(d.commands.count) Befehle in \(Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)) ms")
         }
+        if action == "float-center", let id = focus ?? snap.focusID, !d.commands.isEmpty { floating.insert(id) }
         if action != "restack" && !d.commands.isEmpty { afterAction(d, snap) }
     }
 
@@ -233,7 +238,7 @@ final class Daemon {
         if leavesLaptop { scheduleRestack("Fenster verlässt den Laptop"); return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             let s = System.snapshot()
-            self.lastLapCols = Engine(s.context(state: self.loadState(), minWidths: self.minWidths, ignored: self.config.ignore)).laptopColumns()
+            self.lastLapCols = Engine(s.context(state: self.loadState(), minWidths: self.minWidths, ignored: self.config.ignore, floating: self.floating)).laptopColumns()
         }
     }
 
@@ -322,7 +327,7 @@ final class Daemon {
         restackNeedsRerun = false
         let snap = System.snapshot()
         refreshWatches(snap)
-        let eng = Engine(snap.context(state: loadState(), minWidths: minWidths, ignored: config.ignore))
+        let eng = Engine(snap.context(state: loadState(), minWidths: minWidths, ignored: config.ignore, floating: floating))
         var d = eng.decide("restack")
         // Laptop: wurde eine Spalte leer, weil ihre Fenster verschwunden sind (geschlossen, ausgeblendet,
         // minimiert – nicht bloß verschoben), füllt die andere Spalte den Bildschirm
@@ -355,7 +360,7 @@ final class Daemon {
             self.handledNew.insert(id)
             // Standardplatz aus der Config (place <App> <Aktion>), sonst die allgemeine Regel
             let action = self.config.placements[w.model.app] ?? "new"
-            var cx = snap.context(state: self.loadState(), minWidths: self.minWidths, ignored: self.config.ignore, focus: id)
+            var cx = snap.context(state: self.loadState(), minWidths: self.minWidths, ignored: self.config.ignore, focus: id, floating: self.floating)
             cx.placing = action != "new"
             let d = Engine(cx).decide(action)
             if !d.commands.isEmpty { self.log("neu \(self.describe(w))" + (action == "new" ? "" : " → place \(action)")); self.apply(d, snap); self.afterAction(d, snap) }

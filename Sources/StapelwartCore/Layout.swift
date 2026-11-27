@@ -41,7 +41,9 @@ public struct Engine {
         return (3, 3)
     }
 
-    func eligible(_ w: Window) -> Bool { w.visible && w.standard && w.closable && !ctx.ignored.contains(w.app) }
+    func eligible(_ w: Window) -> Bool {
+        w.visible && w.standard && w.closable && !ctx.ignored.contains(w.app) && !ctx.floating.contains(w.id)
+    }
     var vis: [Window] { ctx.windows.filter { $0.display == ext.index && eligible($0) } }
 
     // MARK: Spalten (extern)
@@ -445,7 +447,7 @@ public struct Engine {
 
     public static let positions = ["tl", "tc", "tr", "bl", "bc", "br"]
     public static let actions = positions + ["center", "left", "right", "q1", "q2", "q3", "q4", "maximize",
-                                             "first-fourth", "last-fourth",
+                                             "first-fourth", "last-fourth", "float-center",
                                              "to-macbook", "to-external", "restack", "new"]
 
     /// pos: Aktion; für "new" ist ctx.focusID das neue Fenster.
@@ -618,6 +620,16 @@ public struct Engine {
             if ctx.placing && fit(f.frame, G, a) != nil { return Decision() }
             let n = nextw(fit(f.frame, G, a))
             return Decision(commands: [.focus(id: f.id, display: nil, grid: Grid(1, 12, start(n, a), 0, n, 1))]
+                            + vacate(cols(lr), nil))
+
+        case "float-center":
+            // auf dem aktuellen Bildschirm zentrieren, Größe behalten (höchstens Bildschirmgröße);
+            // das Fenster schwebt danach frei, die verlassene Spalte rückt nach
+            guard let d = display(f.display) else { return Decision() }
+            let G = d.frame, w = min(f.frame.w, G.w), h = min(f.frame.h, G.h)
+            let x = (G.w - w) / 2, y = (G.h - h) / 2
+            return Decision(commands: [.focus(id: f.id, display: nil,
+                                              grid: Grid(Int(G.h), Int(G.w), Int(x), Int(y), Int(w), Int(h)))]
                             + vacate(cols(lr), nil))
 
         case "maximize":

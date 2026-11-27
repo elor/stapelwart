@@ -41,10 +41,12 @@ struct Snapshot {
 
     func live(_ id: Int) -> LiveWindow? { windows.first { $0.model.id == id } }
 
-    func context(state: LayoutState, minWidths: [String: Double], ignored: Set<String> = [], focus: Int? = nil) -> Context {
+    func context(state: LayoutState, minWidths: [String: Double], ignored: Set<String> = [], focus: Int? = nil,
+                 floating: Set<Int> = []) -> Context {
         var c = Context(displays: displays, spaces: spaces, windows: windows.map(\.model), focusID: focus ?? focusID,
                         state: state, builtinUUID: builtinUUID, minWidths: minWidths)
         c.ignored = ignored
+        c.floating = floating
         return c
     }
 }

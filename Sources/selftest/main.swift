@@ -12,7 +12,7 @@ struct ConfigTests {
     func testDefaultConfigParsesCleanly() {
         let c = Config.parse(Config.defaultText)
         expect(c.errors == [])
-        expect(c.hotkeys.count == 20)
+        expect(c.hotkeys.count == 21)
         expect(c.ignore == ["System Settings"])
         expect(c.minWidths["Calendar"] == 680)
     }
@@ -374,6 +374,21 @@ struct EngineTests {
         expect(Engine(ctx(ws, focus: 5)).decide("tr").state?["11"] == .pair(3, 4))
     }
 
+    func testFloatCenter() {
+        // rechts: 5 oben, 6 unten; ⌃⌥C auf 5 → mittig auf dem externen Bildschirm, Größe bleibt, 6 bekommt volle Höhe
+        let ws = [Window(id: 4, app: "M", display: 2, frame: Rect(x: 1710 + 640, y: 0, w: 1280, h: 1440)),
+                  Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720)),
+                  Window(id: 6, app: "B", display: 2, frame: Rect(x: 1710 + 1920, y: 720, w: 640, h: 720))]
+        let d = Engine(ctx(ws, focus: 5)).decide("float-center")
+        expect(d.commands.first == .focus(id: 5, display: nil, grid: Grid(1440, 2560, 960, 360, 640, 720)))
+        expect(d.commands.contains(.move(id: 6, grid: Grid(1, 12, 9, 0, 3, 1))))
+        // schwebend und zufällig in Spaltenlage: restack zählt es nicht mit (6 bleibt voll hoch)
+        let after = [ws[0], Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720)),
+                     Window(id: 6, app: "B", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 1440))]
+        var cx = ctx(after, focus: nil); cx.floating = [5]
+        expect(Engine(cx).decide("restack") == Decision())
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -411,6 +426,7 @@ engineTests.testSideArrowsGrowShrink()
 engineTests.testLaptopQuarterMovesToEmptySideFullHeight()
 engineTests.testLaptopFillAfterColumnEmptied()
 engineTests.testPlacingNeverCycles()
+engineTests.testFloatCenter()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }
