@@ -51,6 +51,24 @@ extension Planner {
         return Outcome(moves: moves, model: model, notes: notes)
     }
 
+    /// Vorschau während des Ziehens (Maustaste gedrückt): weicht von Fenster id genau eine senkrechte Kante
+    /// vom Basisrahmen ab, Grenze vorläufig setzen und Geschwister/Nachbarn nachziehen – das gezogene Fenster
+    /// selbst nie. nil = kein Kantenziehen (verschoben, nicht im Modell, Kante am Bildschirmrand).
+    /// Übernommen wird erst beim Abgleich nach dem Loslassen.
+    public mutating func dragPreview(_ id: Int, baseline: Rect?) -> Outcome? {
+        guard let loc = model.locate(id), let D = displayOf(key: loc.key), let w = win(id), seen(id, D.index) else { return nil }
+        let snap = self
+        let vis: (Int, Int) -> Bool = { snap.seen($0, $1) }
+        guard let base = baseline ?? targets(loc.key, vis)[id] else { return nil }
+        let a = w.frame, tol = 16.0
+        let dl = abs(a.x - base.x), dr = abs(a.x + a.w - base.x - base.w)
+        guard (dl > tol) != (dr > tol) else { return nil }
+        let before = model
+        dragEdge(loc.key, id, D, left: dl > tol, to: dl > tol ? a.x : a.x + a.w)
+        guard model != before else { return nil }
+        return Outcome(moves: relayout(from: before, vis, vis).filter { $0.id != id }, model: model)
+    }
+
     /// Kante von Fenster id auf x gezogen (left: linke Kante): zugehörige Spaltengrenze setzen
     /// Grenzen bleiben mindestens `minColumn` voneinander und vom Rand entfernt; Kanten am Bildschirmrand
     /// (ganz links, ganz rechts) gehören zu keiner Grenze und werden nicht übernommen

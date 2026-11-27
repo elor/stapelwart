@@ -100,7 +100,7 @@ ignore System Settings
 
 Automatic, no key needed:
 
-- column edge dragged with the mouse → the column boundary follows (any width; each column stays ≥ 8%); stacked siblings and the neighbouring column follow. Keys cycle on from there to the nearest preset in the pressed direction
+- column edge dragged with the mouse → the column boundary follows (any width; each column stays ≥ 8%); stacked siblings and the neighbouring column follow live while you drag. Keys cycle on from there to the nearest preset in the pressed direction
 - closed or hidden windows → the rest of the column moves up; hidden windows return to their place when shown again
 - moved windows (mouse, Raycast) → leave their column and float freely, the old column closes the gap; the next key press places them again
 - new windows on the external monitor → bottom of the center stack, unless they already sit in a column

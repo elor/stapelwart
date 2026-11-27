@@ -276,7 +276,8 @@ final class Daemon {
         apply(o.moves, snap)
     }
 
-    func apply(_ moves: [Move], _ snap: Snapshot) {
+    /// live: Vorschau beim Ziehen – nicht nachsetzen, nicht nachkontrollieren, nicht loggen
+    func apply(_ moves: [Move], _ snap: Snapshot, live: Bool = false) {
         let now = CFAbsoluteTimeGetCurrent()
         if !moves.isEmpty { lastApply = now }
         var targets: [(LiveWindow, AXUIElement, Rect)] = []
@@ -288,11 +289,13 @@ final class Daemon {
             lastSeen[m.id] = m.display
             guard let w = snap.live(m.id), let el = w.element else { log("  ✗ \(m) (Fenster ohne AX)"); continue }
             let ok = System.setFrame(el, pid: w.pid, m.frame)
+            if live { continue }
             log("  \(ok ? "→" : "✗") \(w.model.app) \(m)")
             targets.append((w, el, m.frame))
         }
         // Ghostty & Co. übernehmen eine Größenänderung gelegentlich nicht (z. B. beim Zeichnen):
         // bei geänderter Größe nach 80 ms einfach noch einmal setzen, statt auf die Nachkontrolle zu warten
+        if live { return }
         let resized = targets.filter { abs($0.0.model.frame.w - $0.2.w) > 1 || abs($0.0.model.frame.h - $0.2.h) > 1 }
         if !resized.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
@@ -372,6 +375,24 @@ final class Daemon {
         if reconcileNeedsRerun { scheduleReconcile(reason + "+") }
     }
 
+    // MARK: Kante ziehen, live
+
+    var liveDragPending = false
+
+    /// während die Maustaste gedrückt ist, höchstens alle 50 ms Geschwister und Nachbarn nachziehen
+    func scheduleLiveDrag(_ id: Int) {
+        guard !liveDragPending else { return }
+        liveDragPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            self.liveDragPending = false
+            guard System.mouseDown else { return }   // losgelassen: der Abgleich übernimmt
+            let snap = System.snapshot()
+            var p = self.planner(snap)
+            guard let o = p.dragPreview(id, baseline: self.baseline[id]), !o.moves.isEmpty else { return }
+            self.apply(o.moves, snap, live: true)
+        }
+    }
+
     /// neues Fenster: kurz warten (Rahmen steht noch nicht), dann einsortieren
     func handleNewWindow(_ id: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
@@ -439,7 +460,9 @@ final class Daemon {
         case kAXUIElementDestroyedNotification:
             scheduleReconcile("zu")
         case kAXWindowMovedNotification, kAXWindowResizedNotification:
-            if let id = System.windowID(el), let t = movedByUs[id], CFAbsoluteTimeGetCurrent() - t < 1.0 { return }
+            guard let id = System.windowID(el) else { scheduleReconcile("Rahmen"); return }
+            if let t = movedByUs[id], CFAbsoluteTimeGetCurrent() - t < 1.0 { return }
+            if note == kAXWindowResizedNotification && System.mouseDown && model.contains(id) { scheduleLiveDrag(id) }
             scheduleReconcile(note.replacingOccurrences(of: "AX", with: ""))
         default:
             scheduleReconcile(note.replacingOccurrences(of: "AX", with: ""))

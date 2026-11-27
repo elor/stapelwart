@@ -277,6 +277,20 @@ struct ReconcileTests {
         let o8 = q.reconcile(previous: [1: 1, 3: 1], baseline: [1: Rect(x: 0, y: 0, w: 1000, h: 1112)])
         expect(o8.moves == [] && o8.model == lm)
     }
+    func testDragPreview() {
+        // rechte Kante von 2 auf 0,3, Maus noch gedrückt: Mitte folgt, 2 selbst wird nicht angefasst
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[[2]], [[4]], [[5], [6]]])])
+        let ws = [w(2, 2, 1710, 0, 768, 1440), w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 720), w(6, 2, 3630, 720, 640, 720)]
+        var p = Planner(scene(ws), m)
+        let o = p.dragPreview(2, baseline: Rect(x: 1710, y: 0, w: 640, h: 1440))
+        expect(o?.moves == [Move(4, 2, Rect(x: 2478, y: 0, w: 1152, h: 1440))])
+        // per Titelleiste verschoben (beide Kanten): keine Vorschau
+        var q = Planner(scene([w(2, 2, 1900, 0, 640, 1440)] + ws.dropFirst()), m)
+        expect(q.dragPreview(2, baseline: Rect(x: 1710, y: 0, w: 640, h: 1440)) == nil)
+        // Kante am Bildschirmrand: keine Grenze, keine Vorschau
+        var r = Planner(scene([w(2, 2, 1800, 0, 550, 1440)] + ws.dropFirst()), m)
+        expect(r.dragPreview(2, baseline: Rect(x: 1710, y: 0, w: 640, h: 1440)) == nil)
+    }
 }
 
 struct PlannerTests {
@@ -513,6 +527,7 @@ reconcileTests.testOtherDisplayLeavesColumn()
 reconcileTests.testLaptopStackHalfAndFill()
 reconcileTests.testSettlingAndDriftAreLeftAlone()
 reconcileTests.testEdgeDrag()
+reconcileTests.testDragPreview()
 let plannerTests = PlannerTests()
 plannerTests.testNewWindows()
 plannerTests.testStackKeysAndCycling()
