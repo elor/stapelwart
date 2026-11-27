@@ -11,7 +11,7 @@
 Why should my beautiful, large screen be split right in the middle, with a window border right where I'm looking?
 Stapelwart puts the main content front and center, with other windows neatly to both sides.
 
-Stapelwart places windows in predefined, resizable columns. It's designed with a single large external screen in mind (4K 32", 5K2K 40", ultrawides should work well, too): dedicated placement keys move windows to the external screen, where a large center column holds the main content and other windows are stacked on both sides.
+Stapelwart places windows in columns with preset widths, and you can drag any column edge to the exact pixel. It's designed with a single large external screen in mind (4K 32", 5K2K 40", ultrawides should work well, too): dedicated placement keys move windows to the external screen, where a large center column holds the main content and other windows are stacked on both sides.
 
 Originally built on [yabai](https://github.com/asmvik/yabai) and [skhd](https://github.com/asmvik/skhd), and re-written from scratch to solve performance and reliability issues. Tested with German and English keyboard layouts.
 
@@ -90,7 +90,7 @@ ignore System Settings
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `tl` `tc` `tr`               | on top of the left / center / right stack<br>again: column width ¼ ↔ ⅓ (center ½ → ⅓ → ⅔)                                                                                                    | same, if there is no external monitor                                                   |
 | `bl` `bc` `br`               | below the left / center / right stack<br>again: as above                                                                                                                                     | same, if there is no external monitor                                                   |
-| `center`                     | bottom of the center stack, without a layout: free centering<br>again: center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙ (free: ½ → ⅓ → ⅔)                                                            | same, if there is no external monitor                                                   |
+| `center`                     | bottom of the center stack<br>again: center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙                                                                                                                 | same, if there is no external monitor                                                   |
 | `left` `right`               | not in a side column: bottom of that column<br>in a side column: toward its own edge shrinks (¼ ↔ ⅓, small → large), toward the other side grows, already large → into the other side column | same rule with ⅓ / ½ / ⅔; the other side follows; other side empty → moves over         |
 | `maximize`                   | in the center stack: unstack, all full height, focused window in front; side column or floating: into the center at full height<br>again (full-height center window): full screen            | full screen; from the two-column split: the other column's windows too                  |
 | `first-fourth` `last-fourth` | into the left / right column, which becomes ⅙ wide; neighbours follow                                                                                                                        | left / right column at ¼, the other side gets ¾                                         |
@@ -100,11 +100,13 @@ ignore System Settings
 
 Automatic, no key needed:
 
-- closed or hidden windows → the rest of the column moves up
-- moved windows (mouse, Raycast) → the old column closes the gap
+- column edge dragged with the mouse → the column boundary follows (any width; each column stays ≥ 8%); stacked siblings and the neighbouring column follow. Keys cycle on from there to the nearest preset in the pressed direction
+- closed or hidden windows → the rest of the column moves up; hidden windows return to their place when shown again
+- moved windows (mouse, Raycast) → leave their column and float freely, the old column closes the gap; the next key press places them again
 - new windows on the external monitor → bottom of the center stack, unless they already sit in a column
 - new windows on the MacBook → a free column; the other window moves to the other side
 - MacBook column emptied by closing, hiding, minimizing or moving its window to the other screen → the other column fills the screen
+- the layout (column boundaries, which window sits where) lives in `~/.cache/stapelwart-layout.json`, so a restart keeps it
 - apps that refuse to get narrower → their minimum width is learned (`~/.cache/stapelwart-minw.json`) and treated like `minw`
 
 ## Diagnostics
@@ -113,7 +115,7 @@ Automatic, no key needed:
 - `make dump`: screens, spaces, windows, focus
 - `make restart`, `make stop`, `make help`
 - `stapelwart --send ACTION`: run an action in the running service
-- `stapelwart --simulate DIR ACTION`: dry run
+- `stapelwart --simulate DIR ACTION`: dry run on yabai-style JSON in `DIR`, layout in `DIR/layout.json`
 - `make test`: selftest
 
 ## Limitations
