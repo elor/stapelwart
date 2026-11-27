@@ -67,7 +67,7 @@ public struct Config: Equatable, Sendable {
             }
             if words[0] == "place" {
                 guard words.count >= 3, let act = words.last,
-                      Engine.actions.contains(act), act != "restack", act != "new" else {
+                      Planner.actions.contains(act), act != "restack", act != "new" else {
                     cfg.errors.append("Zeile \(lineNo): place <App> <Aktion> erwartet"); continue
                 }
                 cfg.placements[words[1..<(words.count - 1)].joined(separator: " ")] = act
@@ -90,7 +90,7 @@ public struct Config: Equatable, Sendable {
             }
             let lhs = line[..<colon].trimmingCharacters(in: .whitespaces)
             let action = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-            guard Engine.actions.contains(action), action != "restack", action != "new" else {
+            guard Planner.actions.contains(action), action != "restack", action != "new" else {
                 cfg.errors.append("Zeile \(lineNo): unbekannte Aktion „\(action)“"); continue
             }
             var modsPart = "", keyPart = lhs

@@ -47,15 +47,6 @@ struct Snapshot {
         Scene(displays: displays, spaces: spaces, windows: windows.map(\.model), focusID: focus ?? focusID,
               builtinUUID: builtinUUID, minWidths: minWidths, ignored: ignored, existing: existing)
     }
-
-    func context(state: LayoutState, minWidths: [String: Double], ignored: Set<String> = [], focus: Int? = nil,
-                 floating: Set<Int> = []) -> Context {
-        var c = Context(displays: displays, spaces: spaces, windows: windows.map(\.model), focusID: focus ?? focusID,
-                        state: state, builtinUUID: builtinUUID, minWidths: minWidths)
-        c.ignored = ignored
-        c.floating = floating
-        return c
-    }
 }
 
 enum System {

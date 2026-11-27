@@ -16,18 +16,18 @@ final class Daemon {
     var observers: [pid_t: AXObserver] = [:]
     var watchedWindows: Set<Int> = []
     var slsWindows: Set<UInt32> = []
-    var restackPending = false
+    var reconcilePending = false
     /// neue Fenster, die schon einsortiert wurden (ein Durchgang je Fenster)
     var handledNew: Set<Int> = []
     /// eigene Verschiebungen: Fenster-ID → Zeitpunkt; deren AX-Ereignisse (verschoben/Größe)
-    /// eine Sekunde ignorieren, sonst rennt restack gegen langsame Apps (Spotify, Finder)
+    /// eine Sekunde ignorieren, sonst rennt der Abgleich gegen langsame Apps (Spotify, Finder)
     var movedByUs: [Int: CFAbsoluteTime] = [:]
     var lastApply: CFAbsoluteTime = 0
     /// laufende Nummer der letzten Verschiebung je Fenster: die Nachkontrolle einer älteren
     /// Verschiebung darf ein inzwischen neu gesetztes Fenster nicht auf ihr altes Ziel zurücksetzen
     var moveGen: [Int: Int] = [:]
     var genCounter = 0
-    var restackNeedsRerun = false
+    var reconcileNeedsRerun = false
     var configSource: DispatchSourceFileSystemObject?
 
     // MARK: Log
@@ -338,24 +338,24 @@ final class Daemon {
 
     // MARK: Abgleich (gebündelt: sofort laufen, danach einmal nachfassen)
 
-    func scheduleRestack(_ reason: String) {
-        if restackPending { restackNeedsRerun = true; return }
-        restackPending = true
-        DispatchQueue.main.async { self.runRestack(reason) }
+    func scheduleReconcile(_ reason: String) {
+        if reconcilePending { reconcileNeedsRerun = true; return }
+        reconcilePending = true
+        DispatchQueue.main.async { self.runReconcile(reason) }
     }
 
-    func runRestack(_ reason: String) {
+    func runReconcile(_ reason: String) {
         // frühestens 0,5 s nach der letzten eigenen Verschiebung (Apps setzen Rahmen verzögert)
         let wait = lastApply + 0.5 - CFAbsoluteTimeGetCurrent()
         if wait > 0 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self.runRestack(reason) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self.runReconcile(reason) }
             return
         }
         if System.mouseDown {   // Fenster wird gezogen: nach dem Loslassen
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.runRestack(reason) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.runReconcile(reason) }
             return
         }
-        restackNeedsRerun = false
+        reconcileNeedsRerun = false
         let snap = System.snapshot()
         refreshWatches(snap)
         var p = planner(snap)
@@ -368,8 +368,8 @@ final class Daemon {
         for w in snap.windows where !moved.contains(w.model.id) && !busy.contains(w.model.id) { baseline[w.model.id] = w.model.frame }
         remember(snap)
         for m in o.moves { lastSeen[m.id] = m.display }
-        restackPending = false
-        if restackNeedsRerun { scheduleRestack(reason + "+") }
+        reconcilePending = false
+        if reconcileNeedsRerun { scheduleReconcile(reason + "+") }
     }
 
     /// neues Fenster: kurz warten (Rahmen steht noch nicht), dann einsortieren
@@ -435,14 +435,14 @@ final class Daemon {
         switch note {
         case kAXWindowCreatedNotification:
             if let id = System.windowID(el) { handleNewWindow(id) }
-            scheduleRestack("neu")
+            scheduleReconcile("neu")
         case kAXUIElementDestroyedNotification:
-            scheduleRestack("zu")
+            scheduleReconcile("zu")
         case kAXWindowMovedNotification, kAXWindowResizedNotification:
             if let id = System.windowID(el), let t = movedByUs[id], CFAbsoluteTimeGetCurrent() - t < 1.0 { return }
-            scheduleRestack(note.replacingOccurrences(of: "AX", with: ""))
+            scheduleReconcile(note.replacingOccurrences(of: "AX", with: ""))
         default:
-            scheduleRestack(note.replacingOccurrences(of: "AX", with: ""))
+            scheduleReconcile(note.replacingOccurrences(of: "AX", with: ""))
         }
     }
 
@@ -457,11 +457,11 @@ final class Daemon {
             if let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
                 self.observers[app.processIdentifier] = nil
             }
-            self.scheduleRestack("App beendet")
+            self.scheduleReconcile("App beendet")
         }
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didHideApplicationNotification,
                      NSWorkspace.didUnhideApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
-            nc.addObserver(forName: name, object: nil, queue: .main) { _ in self.scheduleRestack(name.rawValue) }
+            nc.addObserver(forName: name, object: nil, queue: .main) { _ in self.scheduleReconcile(name.rawValue) }
         }
     }
 
@@ -486,7 +486,7 @@ final class Daemon {
     func slsEvent(_ type: UInt32, _ wid: UInt32) {
         log("sls \(type) \(Daemon.slsNames[type] ?? "?") win=\(wid)")
         switch type {
-        case 803, 804, 816: scheduleRestack("sls \(type)")
+        case 803, 804, 816: scheduleReconcile("sls \(type)")
         case 811: handleNewWindow(Int(wid))
         default: break
         }

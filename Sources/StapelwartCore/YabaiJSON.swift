@@ -1,7 +1,6 @@
 import Foundation
 
-/// Liest Kontexte im JSON-Format von `yabai -m query` (Trockenlauf-Dateien von yabai-columns),
-/// damit Stapelwart und yabai-columns mit denselben Szenarien verglichen werden können.
+/// Liest Szenen im JSON-Format von `yabai -m query` (Trockenlauf-Dateien für `stapelwart --simulate`).
 public enum YabaiJSON {
     static func rect(_ o: Any?) -> Rect {
         let d = o as? [String: Any] ?? [:]
@@ -9,7 +8,7 @@ public enum YabaiJSON {
         return Rect(x: v("x"), y: v("y"), w: v("w"), h: v("h"))
     }
 
-    public static func context(displays: Data, spaces: Data, windows: Data, state: Data?, builtinUUID: String) throws -> Context {
+    public static func scene(displays: Data, spaces: Data, windows: Data, builtinUUID: String) throws -> Scene {
         let ds = try JSONSerialization.jsonObject(with: displays) as? [[String: Any]] ?? []
         let ss = try JSONSerialization.jsonObject(with: spaces) as? [[String: Any]] ?? []
         let ws = try JSONSerialization.jsonObject(with: windows) as? [[String: Any]] ?? []
@@ -25,19 +24,6 @@ public enum YabaiJSON {
                           standard: (w["subrole"] as? String) == "AXStandardWindow",
                           nativeFullscreen: w["is-native-fullscreen"] as? Bool ?? false)
         }
-        return Context(displays: displays, spaces: spaces, windows: windows, focusID: focus,
-                       state: try parseState(state), builtinUUID: builtinUUID)
-    }
-
-    public static func parseState(_ data: Data?) throws -> LayoutState {
-        guard let data, !data.isEmpty, let o = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
-        var st: LayoutState = [:]
-        for (k, v) in o { if let sv = StateValue(jsonObject: v) { st[k] = sv } }
-        return st
-    }
-
-    public static func encodeState(_ st: LayoutState) -> Data {
-        let o = st.mapValues { $0.jsonObject }
-        return (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])) ?? Data("{}".utf8)
+        return Scene(displays: displays, spaces: spaces, windows: windows, focusID: focus, builtinUUID: builtinUUID)
     }
 }

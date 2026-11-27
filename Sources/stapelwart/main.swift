@@ -30,12 +30,9 @@ if args.count >= 4 && args[1] == "--simulate" {
     let dir = URL(fileURLWithPath: args[2])
     func read(_ n: String) -> Data { (try? Data(contentsOf: dir.appendingPathComponent(n))) ?? Data("[]".utf8) }
     do {
-        let ctx = try YabaiJSON.context(displays: read("displays.json"), spaces: read("spaces.json"),
+        let scene = try YabaiJSON.scene(displays: read("displays.json"), spaces: read("spaces.json"),
                                         windows: read("windows.json"),
-                                        state: try? Data(contentsOf: dir.appendingPathComponent("state.json")),
                                         builtinUUID: ProcessInfo.processInfo.environment["YC_BI"] ?? "")
-        let scene = Scene(displays: ctx.displays, spaces: ctx.spaces, windows: ctx.windows, focusID: ctx.focusID,
-                          builtinUUID: ctx.builtinUUID, minWidths: ctx.minWidths)
         let modelURL = dir.appendingPathComponent("layout.json")
         var p = Planner(scene, LayoutModel())
         if let m = LayoutModel.decode(try? Data(contentsOf: modelURL)) { p.model = m }
