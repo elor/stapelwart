@@ -116,7 +116,8 @@ extension Planner {
     /// (ganz links, ganz rechts) gehören zu keiner Grenze und werden nicht übernommen
     mutating func dragEdge(_ key: String, _ id: Int, _ D: Display, left: Bool, to x: Double) {
         guard var L = model.layouts[key], let c = L.locate(id)?.col else { return }
-        let bi = left ? c - 1 : c
+        let n = L.wideOf(id)?.cols ?? 1   // breites Fenster: rechte Kante gehört zur Grenze hinter seiner letzten Spalte
+        let bi = left ? c - 1 : c + n - 1
         guard bi >= 0, bi < L.bounds.count else { return }
         let F = D.frame
         // jede Spalte mindestens minColumn breit und so breit wie ihr breitestes Mindestbreiten-Fenster –

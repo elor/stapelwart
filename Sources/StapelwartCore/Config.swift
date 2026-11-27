@@ -147,6 +147,10 @@ public struct Config: Equatable, Sendable {
     ctrl + alt - s     : last-fourth   # ⌃⌥ S (right column: ⅙ external, ¼ MacBook)
     ctrl + alt - c     : float-center  # ⌃⌥ C (center on this screen, window floats)
 
+    # wide: one window across two columns, its inner edge resizes against the remaining column
+    ctrl + alt + shift - a : wide-left   # ⌃⌥⇧ A (left + center column)
+    ctrl + alt + shift - s : wide-right  # ⌃⌥⇧ S (center + right column)
+
     # move to the other screen (two keys each, for either hand)
     ctrl + alt - 1     : to-macbook    # ⌃⌥ 1 (free column, else maximized)
     ctrl + alt - 9     : to-macbook    # ⌃⌥ 9

@@ -4,7 +4,7 @@ extension Planner {
     public static let positions = ["tl", "tc", "tr", "bl", "bc", "br"]
     public static let actions = positions + ["center", "left", "right", "q1", "q2", "q3", "q4", "maximize",
                                              "first-fourth", "last-fourth", "float-center",
-                                             "to-macbook", "to-external", "restack", "new"]
+                                             "to-macbook", "to-external", "wide-left", "wide-right", "restack", "new"]
 
     /// Aktion auf das Fokusfenster (für "new": das neue Fenster). "restack" setzt alle Spalten neu.
     public mutating func decide(_ action: String) -> Outcome {
@@ -35,7 +35,12 @@ extension Planner {
     }
 
     mutating func perform(_ action: String, _ f: Window) {
+        // jede andere Taste auf einem breiten Fenster behandelt es wie ein freies
+        if !action.hasPrefix("wide-"), model.locate(f.id).map({ model.layouts[$0.key]?.wideOf(f.id) != nil }) == true {
+            model.remove(f.id)
+        }
         switch action {
+        case "wide-left", "wide-right": wideCols(f, action == "wide-left" ? 0 : 1)
         case "new": placeNew(f)
         case "center":
             if land { stackpos(f, 1, top: false) } else { freeBand(f, ext, "c", vertical: true) }
@@ -116,6 +121,27 @@ extension Planner {
         } else {
             if L.columns[c].last?.isEmpty == true { L.columns[c][L.columns[c].count - 1] = [f.id] } else { L.columns[c].append([f.id]) }
         }
+        model.layouts[key] = L
+        if f.display != E.index { override[f.id] = E.index }
+    }
+
+    /// ⌃⌥⇧A/S: über die beiden linken (side 0) bzw. rechten Spalten (side 1), volle Höhe; die Fenster dieser
+    /// Spalten bleiben dahinter. Erneuter Druck: die verbleibende Spalte ¼ ↔ ⅓.
+    mutating func wideCols(_ f: Window, _ side: Int) {
+        guard land else { return }
+        let key = key3, E = ext, col = side == 0 ? 0 : 1
+        var L = model.layouts[key] ?? .three()
+        if let w = L.wideOf(f.id), w.col == col, seen(f.id, E.index) {
+            if placing { return }
+            L.bounds = toggled(L.bounds, side == 0 ? 2 : 0)
+            model.layouts[key] = L
+            return
+        }
+        if !othersVisible(L, E.index, except: f.id) { L.bounds = ScreenLayout.threeDefault }
+        model.layouts[key] = L
+        model.remove(f.id)
+        L = model.layouts[key]!
+        L.wide = (L.wide ?? []) + [ScreenLayout.Wide(id: f.id, col: col, cols: 2)]
         model.layouts[key] = L
         if f.display != E.index { override[f.id] = E.index }
     }

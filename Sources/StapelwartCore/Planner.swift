@@ -133,6 +133,16 @@ public struct Planner {
                 for id in slot { out[id] = L.rect(col: c, rows: rows, slot: k, in: D.frame, minWidth: minw(id)) }
             }
         }
+        for (id, r) in wideRects(L, D, vis) { out[id] = r }
+        return out
+    }
+
+    /// breite Fenster: volle Höhe über ihre Spalten
+    func wideRects(_ L: ScreenLayout, _ D: Display, _ vis: (Int, Int) -> Bool) -> [Int: Rect] {
+        var out: [Int: Rect] = [:]
+        for w in L.wide ?? [] where vis(w.id, D.index) {
+            out[w.id] = L.rect(col: w.col, rows: [0, 1], slot: 0, in: D.frame, minWidth: minw(w.id), cols: w.cols)
+        }
         return out
     }
 
@@ -166,6 +176,13 @@ public struct Planner {
                         if let w = win(id), override[id] == nil, Planner.close(w.frame, r) { continue }
                         out.append(Move(id, D.index, r))
                     }
+                }
+            }
+            let w1 = wideRects(L1, D, visAfter)
+            if force || L0.map({ wideRects($0, D, visBefore) }) != w1 {
+                for (id, r) in w1.sorted(by: { $0.key < $1.key }) where !freeIDs.contains(id) {
+                    if let w = win(id), override[id] == nil, Planner.close(w.frame, r) { continue }
+                    out.append(Move(id, D.index, r))
                 }
             }
         }

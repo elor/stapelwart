@@ -18,7 +18,7 @@ struct ConfigTests {
     func testDefaultConfigParsesCleanly() {
         let c = Config.parse(Config.defaultText)
         expect(c.errors == [])
-        expect(c.hotkeys.count == 21)
+        expect(c.hotkeys.count == 23)
         expect(c.ignore == ["System Settings"])
         expect(c.minWidths["Calendar"] == 680)
     }
@@ -456,6 +456,37 @@ struct PlannerTests {
         expect(approx(f.model.layouts["11"]?.bounds, [0.25, 0.75]) && f.moves == [Move(9, 2, top(left))])
     }
 
+    func testWideWindows() {
+        // ¼|½|¼: links 2, Mitte 4, rechts 5; ⌃⌥⇧A auf 9 → über links+Mitte, volle Höhe; 2 und 4 bleiben dahinter
+        let ws = [w(2, 2, 1710, 0, 640, 1440), w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 1440), w(9, 2, 2000, 300, 900, 700)]
+        let m = ext3([[[2]], [[4]], [[5]]])
+        let o = run(ws, m, focus: 9, "wide-left")
+        expect(o.moves == [Move(9, 2, Rect(x: 1710, y: 0, w: 1920, h: 1440))])
+        expect(o.model.layouts["11"]?.wide == [ScreenLayout.Wide(id: 9, col: 0, cols: 2)] && o.model.layouts["11"]?.columns == m.layouts["11"]?.columns)
+        // erneuter Druck: rechte Spalte ¼ → ⅓, das breite Fenster wird schmaler
+        let ws2 = [ws[0], ws[1], ws[2], w(9, 2, 1710, 0, 1920, 1440)]
+        let o2 = run(ws2, o.model, focus: 9, "wide-left")
+        expect(approx(o2.model.layouts["11"]?.bounds, [0.25, 2.0 / 3]))
+        expect(o2.moves.contains(Move(9, 2, Rect(x: 1710, y: 0, w: 1707, h: 1440))))
+        // ⌃⌥⇧S: über Mitte+rechts
+        let o3 = run(ws, m, focus: 9, "wide-right")
+        expect(o3.moves == [Move(9, 2, Rect(x: 2350, y: 0, w: 1920, h: 1440))])
+        // Innenkante ziehen (rechte Kante von 9 auf 3800): Grenze rechts folgt, rechte Spalte zieht nach
+        var p = Planner(Scene(displays: [laptop, ext], spaces: spaces, windows: [ws[0], ws[1], w(5, 2, 3630, 0, 640, 1440), w(9, 2, 1710, 0, 2090, 1440)],
+                              focusID: nil, builtinUUID: "BUILTIN", existing: [2, 4, 5, 9]), o.model)
+        let o4 = p.reconcile(previous: [2: 2, 4: 2, 5: 2, 9: 2])
+        expect(approx(o4.model.layouts["11"]?.bounds, [0.25, 2090.0 / 2560]))
+        expect(o4.moves.contains(Move(5, 2, Rect(x: 3800, y: 0, w: 470, h: 1440))))
+        // Stapeltaste auf dem breiten Fenster: wieder normal einsortiert
+        let o5 = run(ws2, o.model, focus: 9, "br")
+        expect(o5.model.layouts["11"]?.wide == nil && o5.model.layouts["11"]?.columns[2] == [[5], [9]])
+        // geschlossen: dahinter liegende Fenster bleiben, wo sie sind
+        var q = Planner(Scene(displays: [laptop, ext], spaces: spaces, windows: Array(ws[0...2]), focusID: nil, builtinUUID: "BUILTIN",
+                              existing: [2, 4, 5]), o.model)
+        let o6 = q.reconcile(previous: [2: 2, 4: 2, 5: 2, 9: 2])
+        expect(o6.moves == [] && o6.model.layouts["11"]?.wide == nil)
+    }
+
     func testSideKeysKeepHalfFree() {
         // tr in leere rechte Spalte: obere Hälfte, unten bleibt frei
         let ws = [w(4, 2, 2350, 0, 1280, 1440), w(9, 2, 2000, 300, 900, 700)]
@@ -660,6 +691,7 @@ let plannerTests = PlannerTests()
 plannerTests.testNewWindows()
 plannerTests.testStackKeysAndCycling()
 plannerTests.testSideKeysKeepHalfFree()
+plannerTests.testWideWindows()
 plannerTests.testSideArrows()
 plannerTests.testLaptopPinAndDistribute()
 plannerTests.testLaptopStacks()

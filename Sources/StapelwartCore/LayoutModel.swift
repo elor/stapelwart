@@ -12,6 +12,13 @@ public struct ScreenLayout: Codable, Equatable, Sendable {
     /// Höhenanteile je Fenster-ID (Platzgewicht = Gewicht seiner ersten ID, Standard 1);
     /// gesetzt durch senkrechtes Kantenziehen, sonst teilen sich die Plätze die Höhe gleich
     public var weights: [String: Double]?
+    /// breite Fenster über mehrere Spalten (⌃⌥⇧A/S), volle Höhe, vor den Fenstern der überdeckten Spalten
+    public var wide: [Wide]?
+
+    public struct Wide: Codable, Equatable, Sendable {
+        public var id: Int, col: Int, cols: Int
+        public init(id: Int, col: Int, cols: Int) { self.id = id; self.col = col; self.cols = cols }
+    }
 
     public init(bounds: [Double], columns: [[Slot]]? = nil) {
         self.bounds = bounds
@@ -24,14 +31,18 @@ public struct ScreenLayout: Codable, Equatable, Sendable {
     public static func two() -> ScreenLayout { ScreenLayout(bounds: twoDefault) }
 
     public var isTwo: Bool { bounds.count == 1 }
-    public var ids: [Int] { columns.flatMap { $0.flatMap { $0 } } }
+    public var ids: [Int] { columns.flatMap { $0.flatMap { $0 } } + (wide ?? []).map(\.id) }
 
+    /// Spalte und Platz; breite Fenster: erste überdeckte Spalte, Platz -1
     public func locate(_ id: Int) -> (col: Int, slot: Int)? {
         for (c, col) in columns.enumerated() {
             if let k = col.firstIndex(where: { $0.contains(id) }) { return (c, k) }
         }
+        if let w = wideOf(id) { return (w.col, -1) }
         return nil
     }
+
+    public func wideOf(_ id: Int) -> Wide? { wide?.first { $0.id == id } }
 
     /// linke und rechte Kante von Spalte c als Anteil
     public func span(_ c: Int) -> (lo: Double, hi: Double) {
@@ -43,6 +54,11 @@ public struct ScreenLayout: Codable, Equatable, Sendable {
     /// eine Spalte nur aus leeren Plätzen ebenso
     @discardableResult
     public mutating func remove(_ id: Int) -> Bool {
+        if wideOf(id) != nil {
+            wide!.removeAll { $0.id == id }
+            if wide!.isEmpty { wide = nil }
+            return true
+        }
         guard let (c, k) = locate(id) else { return false }
         columns[c][k].removeAll { $0 == id }
         if columns[c][k].isEmpty { columns[c].remove(at: k) }
@@ -87,14 +103,14 @@ public struct ScreenLayout: Codable, Equatable, Sendable {
     }
 
     /// wie oben, Platz k zwischen den waagrechten Grenzen rows[k] … rows[k + 1] (Anteile)
-    public func rect(col c: Int, rows: [Double], slot k: Int, in F: Rect, minWidth: Double = 0) -> Rect {
-        let s = span(c)
+    public func rect(col c: Int, rows: [Double], slot k: Int, in F: Rect, minWidth: Double = 0, cols: Int = 1) -> Rect {
+        let s = (lo: span(c).lo, hi: span(c + cols - 1).hi)
         var x0 = (F.x + s.lo * F.w).rounded(), x1 = (F.x + s.hi * F.w).rounded()
         let w = x1 - x0
         if minWidth > w {
             let ew = min(minWidth.rounded(.up), F.w)
             if c == 0 { x0 = F.x }
-            else if c == columns.count - 1 { x0 = F.x + F.w - ew }
+            else if c + cols - 1 == columns.count - 1 { x0 = F.x + F.w - ew }
             else { x0 = min(max(((x0 + x1) / 2 - ew / 2).rounded(), F.x), F.x + F.w - ew) }
             x1 = x0 + ew
         }
