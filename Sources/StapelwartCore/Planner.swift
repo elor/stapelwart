@@ -172,39 +172,95 @@ public struct Planner {
         return out
     }
 
-    // MARK: Erster Start: Modell aus der heutigen Geometrie erschließen
+    // MARK: Modell aus der Geometrie erschließen (erster Start, verlorenes Modell)
 
-    /// Einmalig beim ersten Start: Grenzen aus dem alten Zwölftel-Zustand, Spaltenzugehörigkeit aus der Lage
-    /// (30 px Toleranz wie früher), Reihenfolge von oben nach unten; gleich liegende Fenster teilen einen Platz.
+    /// Einmalig beim ersten Start (oder wenn das gespeicherte Modell fehlt/unlesbar ist): Grenzen aus dem alten
+    /// Zwölftel-Zustand bzw. den Fensterkanten, Spaltenzugehörigkeit aus der Lage
     public mutating func adoptExisting(legacy: Data?) {
         let (m, unstacked) = LayoutModel.migrate(legacy)
         model = m
-        var taken = Set<Int>()
-        func infer(_ key: String, _ D: Display, _ fresh: ScreenLayout) {
-            var L = model.layouts[key] ?? fresh
-            let F = D.frame, tol = 30.0
-            L.columns = L.columns.map { _ in [] }
-            for c in L.columns.indices {
-                var ws = scene.windows.filter { w in
-                    guard !taken.contains(w.id), eligible(w), !w.nativeFullscreen, w.display == D.index else { return false }
-                    let e = L.rect(col: c, slot: 0, of: 1, in: F, minWidth: minw(w.id))
-                    return abs(w.frame.x - e.x) < tol && w.frame.w - e.w > -tol && w.frame.w - e.w < F.w / 24
-                }
-                ws.sort { $0.frame.y < $1.frame.y }
-                var slots: [Slot] = [], last: Rect?
-                for w in ws {
-                    if let l = last, abs(l.y - w.frame.y) < tol, abs(l.h - w.frame.h) < tol { slots[slots.count - 1].append(w.id) }
-                    else { slots.append([w.id]) }
-                    last = w.frame
-                    taken.insert(w.id)
-                }
-                // nicht aufgelöste Mitte: hintereinander liegende Fenster wieder einzeln stapeln
-                if !L.isTwo && c == 1 && !unstacked.contains(key) { slots = slots.flatMap { $0.map { [$0] } } }
-                L.columns[c] = slots
+        for key in recoverableKeys { recover(key, stackCenter: !unstacked.contains(key)) }
+    }
+
+    /// Layouts, die Stapelwart auf den sichtbaren Bildschirmen führt: Laptop zweispaltig, extern dreispaltig
+    var recoverableKeys: [String] {
+        scene.displays.filter(isBuiltin).map { key2($0.index) } + (land && isExt ? [key3] : [])
+    }
+
+    /// Sicherheitsnetz: steht auf einem sichtbaren Bildschirm kein Fenster mehr im Modell, liegen dort aber Fenster
+    /// genau an Spaltenplätzen (Modell verloren, Neustart mit neuen Fenster-IDs, fälschlich freigegeben), wird das
+    /// Modell nach bestem Wissen aus diesen Fenstern wiederhergestellt
+    public mutating func recoverLost() -> Outcome {
+        let before = model
+        for key in recoverableKeys {
+            guard let D = displayOf(key: key) else { continue }
+            if let L = model.layouts[key], L.ids.contains(where: { seen($0, D.index) }) { continue }
+            if recover(key, stackCenter: true) {
+                notes.append("modell wiederhergestellt aus den Fensterlagen: \(key)")
             }
-            if !L.ids.isEmpty || model.layouts[key] != nil { model.layouts[key] = L }
         }
-        for D in scene.displays where isBuiltin(D) { infer(key2(D.index), D, .two()) }
-        if land && isExt { infer(key3, ext, .three()) }
+        let snap = self
+        let vis: (Int, Int) -> Bool = { snap.seen($0, $1) }
+        return Outcome(moves: model == before ? [] : relayout(from: before, vis, vis), model: model, notes: notes)
+    }
+
+    /// Layout `key` aus freien Fenstern erschließen: Grenzen aus den Kanten der Fenster am linken/rechten Rand
+    /// (sonst gespeichert bzw. Standard), Spalte aus der Lage (30 px Toleranz), Plätze von oben nach unten,
+    /// gleich liegende Fenster teilen einen Platz, Höhen wie vorgefunden. true = mindestens ein Fenster aufgenommen.
+    @discardableResult
+    mutating func recover(_ key: String, stackCenter: Bool) -> Bool {
+        guard let D = displayOf(key: key) else { return false }
+        let F = D.frame, tol = 30.0, m = Planner.minColumn
+        var L = model.layouts[key] ?? (key.hasPrefix("L") ? .two() : .three())
+        let free = scene.windows.filter {
+            eligible($0) && !$0.nativeFullscreen && $0.display == D.index && !model.contains($0.id) && $0.frame.h > 0.2 * F.h
+        }
+        // Grenzen aus Fensterkanten; Fenster mit Mindestbreite verraten ihre Spalte nicht
+        func median(_ a: [Double]) -> Double? { a.isEmpty ? nil : a.sorted()[a.count / 2] }
+        let maxW = L.isTwo ? 0.9 : 0.5
+        let plain = free.filter { $0.frame.w < maxW * F.w && !(minw($0.id) > 0 && $0.frame.w <= minw($0.id) + 2) }
+        let atLeft = plain.filter { abs($0.frame.x - F.x) < tol }.map { ($0.frame.x + $0.frame.w - F.x) / F.w }
+        let atRight = plain.filter { abs($0.frame.x + $0.frame.w - F.x - F.w) < tol }.map { ($0.frame.x - F.x) / F.w }
+        var b = L.bounds
+        if L.isTwo {
+            if let v = median(atLeft) ?? median(atRight) { b = [v] }
+        } else {
+            if let v = median(atLeft) { b[0] = v }
+            if let v = median(atRight) { b[1] = v }
+        }
+        if b.first! >= m && b.last! <= 1 - m && zip(b, b.dropFirst()).allSatisfy({ $1 - $0 >= m }) { L.bounds = b }
+
+        var taken = Set<Int>(), cols = L.columns.map { _ in [Slot]() }, heights = [[Double]](repeating: [], count: L.columns.count)
+        for c in L.columns.indices {
+            var ws = free.filter { w in
+                guard !taken.contains(w.id) else { return false }
+                let e = L.rect(col: c, slot: 0, of: 1, in: F, minWidth: minw(w.id))
+                return abs(w.frame.x - e.x) < tol && w.frame.w - e.w > -tol && w.frame.w - e.w < F.w / 24
+            }
+            ws.sort { $0.frame.y < $1.frame.y }
+            var last: Rect?
+            for w in ws {
+                if let l = last, abs(l.y - w.frame.y) < tol, abs(l.h - w.frame.h) < tol { cols[c][cols[c].count - 1].append(w.id) }
+                else { cols[c].append([w.id]); heights[c].append(w.frame.h) }
+                last = w.frame
+                taken.insert(w.id)
+            }
+            // nicht aufgelöste Mitte: hintereinander liegende Fenster wieder einzeln stapeln
+            if !L.isTwo && c == 1 && stackCenter && cols[c].contains(where: { $0.count > 1 }) {
+                cols[c] = cols[c].flatMap { $0.map { [$0] } }
+                heights[c] = []
+            }
+        }
+        guard !taken.isEmpty else { return false }
+        L.columns = cols
+        L.weights = nil
+        for c in L.columns.indices where L.columns[c].count > 1 && heights[c].count == L.columns[c].count {
+            let t = heights[c].reduce(0, +)
+            if heights[c].contains(where: { abs($0 - t / Double(heights[c].count)) > tol }) {
+                L.setHeights(L.columns[c], heights[c].map { $0 / t })
+            }
+        }
+        model.layouts[key] = L
+        return true
     }
 }

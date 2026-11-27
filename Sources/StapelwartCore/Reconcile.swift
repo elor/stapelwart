@@ -33,17 +33,24 @@ extension Planner {
         }
 
         // 2. Nutzeränderungen: verschoben → frei; eine senkrechte Kante gezogen → Grenze folgt
+        var toFree: [(String, Int, String)] = []
         for key in visibleKeys {
             guard let D = displayOf(key: key), model.layouts[key] != nil else { continue }
             for id in model.layouts[key]!.ids {
                 guard touched?.contains(id) ?? true,
                       let w = win(id), seen(id, D.index), previous[id] == D.index, !settling.contains(id),
                       let base = baseline[id] ?? priorTargets[id] else { continue }
-                if !userEdges(key, id, D, w.frame, base) {
-                    model.layouts[key]!.remove(id)
-                    notes.append("\(id) \(w.app): verschoben → frei")
-                }
+                if !userEdges(key, id, D, w.frame, base) { toFree.append((key, id, w.app)) }
             }
+        }
+
+        // ein Fenster verschoben: frei. Mehrere auf einmal kann kein Mensch – das war das System (Space-Wechsel,
+        // Bildschirm umgesteckt): nichts freigeben
+        if toFree.count == 1, let (key, id, app) = toFree.first {
+            model.layouts[key]!.remove(id)
+            notes.append("\(id) \(app): verschoben → frei")
+        } else if toFree.count > 1 {
+            notes.append("\(toFree.count) Fenster gleichzeitig verschoben (\(toFree.map(\.2).joined(separator: ", "))) – System, nicht freigegeben")
         }
 
         // 3. Laptop: Spalte durch Weggang leer → die andere füllt den Bildschirm

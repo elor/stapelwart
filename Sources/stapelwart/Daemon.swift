@@ -220,13 +220,22 @@ final class Daemon {
         if let m = LayoutModel.decode(try? Data(contentsOf: modelURL)) {
             model = m
             log("modell geladen: \(m.layouts.count) Layouts")
+            recoverLost(snap)   // z. B. nach einem Neustart des Macs: neue Fenster-IDs, Fenster liegen noch da
             return
         }
+        if FileManager.default.fileExists(atPath: modelURL.path) { log("modell unlesbar – erschließe es aus den Fensterlagen") }
         var p = Planner(snap.scene(minWidths: minWidths, ignored: config.ignore), LayoutModel())
         p.adoptExisting(legacy: try? Data(contentsOf: legacyURL))
         model = p.model
         saveModel()
         log("modell erschlossen: \(describeModel())")
+    }
+
+    /// Sicherheitsnetz: Bildschirm ohne Modellfenster, aber Fenster an Spaltenplätzen → Modell daraus wiederherstellen
+    func recoverLost(_ snap: Snapshot) {
+        var p = planner(snap)
+        let o = p.recoverLost()
+        if o.model != model { commit(o, snap) }
     }
 
     func saveModel() { try? model.encoded().write(to: modelURL) }
@@ -396,6 +405,7 @@ final class Daemon {
         touched = []
         if !o.moves.isEmpty || o.model != model { log("abgleich (\(reason))") }
         commit(o, snap)
+        recoverLost(snap)
         // was nicht bewegt wurde und nicht unterwegs ist, gilt so, wie es jetzt liegt
         let moved = Set(o.moves.map(\.id))
         for w in snap.windows where !moved.contains(w.model.id) && !busy.contains(w.model.id) { baseline[w.model.id] = w.model.frame }

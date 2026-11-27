@@ -351,6 +351,33 @@ struct ReconcileTests {
         var q = Planner(scene(ws), m)
         expect(!q.reconcile(previous: [1: 2, 2: 2, 4: 2], touched: [4]).model.contains(4))
     }
+    func testRecoverLostModel() {
+        // Modell leer (verloren/neue IDs), Fenster liegen noch: links 1 (Grenze gezogen auf 0,3), Mitte 4, rechts
+        // Stapel 5 (oben, 500 hoch) / 6; dazu ein freies Fenster 9 → Grenzen, Plätze und Höhen werden erschlossen
+        let ws = [w(1, 2, 1710, 0, 768, 1440), w(4, 2, 2478, 0, 1152, 1440), w(5, 2, 3630, 0, 640, 500),
+                  w(6, 2, 3630, 500, 640, 940), w(9, 2, 2000, 300, 900, 700)]
+        var p = Planner(scene(ws), LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[[77]], [], []])]))
+        let o = p.recoverLost()
+        let L = o.model.layouts["11"]
+        expect(approx(L?.bounds, [0.3, 0.75]))
+        expect(L?.columns == [[[1]], [[4]], [[5], [6]]])
+        expect(o.moves == [])
+        // Bildschirm mit Modellfenstern: nichts anfassen
+        var q = Planner(scene(ws), o.model)
+        expect(q.recoverLost().model == o.model)
+        // keine Fenster an Spaltenplätzen: nichts erfinden
+        var r = Planner(scene([w(9, 2, 2000, 300, 900, 700)]), LayoutModel())
+        expect(r.recoverLost().model.layouts["11"] == nil)
+    }
+
+    func testMassFreeIsIgnored() {
+        // zwei Fenster melden gleichzeitig eine Verschiebung (Bildschirm umgesteckt): nicht freigeben
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[[1]], [[4]], []])])
+        let ws = [w(1, 2, 1910, 100, 640, 1440), w(4, 2, 2550, 100, 1280, 1440)]
+        var p = Planner(scene(ws), m)
+        let o = p.reconcile(previous: [1: 2, 4: 2], touched: [1, 4])
+        expect(o.model == m)
+    }
 }
 
 struct PlannerTests {
@@ -590,6 +617,8 @@ reconcileTests.testEdgeDrag()
 reconcileTests.testDragPreview()
 reconcileTests.testRowDrag()
 reconcileTests.testSpaceSwitchDoesNotFreeWindows()
+reconcileTests.testRecoverLostModel()
+reconcileTests.testMassFreeIsIgnored()
 let plannerTests = PlannerTests()
 plannerTests.testNewWindows()
 plannerTests.testStackKeysAndCycling()
