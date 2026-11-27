@@ -513,6 +513,35 @@ public struct Engine {
         return cmds
     }
 
+    /// Laptop-Spalten je eingebautem Bildschirm: [IDs links, IDs rechts] (für „Spalte durch Schließen leer“)
+    public func laptopColumns() -> [Int: [[Int]]] {
+        var out: [Int: [[Int]]] = [:]
+        for d in ctx.displays where isBuiltin(d) {
+            var L = 6
+            if case let .single(v)? = ctx.state["L" + spaceKey(d.index)] { L = v }
+            let cs = lapcols(L)
+            out[d.index] = (0..<2).map { c in
+                ctx.windows.filter { $0.display == d.index && eligible($0) && inG($0, d.frame, cs[c]) }.map(\.id)
+            }
+        }
+        return out
+    }
+
+    /// Laptop wie ein Tiling-Fenstermanager: ist Spalte `emptied` durch Schließen leer geworden, nehmen die
+    /// Fenster der anderen Spalte die volle Breite ein (ein Stapel bleibt übereinander)
+    public func laptopFill(display index: Int, emptied: Int) -> [Command] {
+        guard let d = display(index) else { return [] }
+        let G = d.frame
+        var L = 6
+        if case let .single(v)? = ctx.state["L" + spaceKey(index)] { L = v }
+        let cs = lapcols(L)
+        return ctx.windows.filter { $0.display == index && eligible($0) && inG($0, G, cs[1 - emptied]) }.map { w in
+            let n = max(Int((G.h / w.frame.h).rounded()), 1)
+            let k = max(min(Int(floor((w.frame.midY - G.y) / G.h * Double(n))), n - 1), 0)
+            return .move(id: w.id, grid: Grid(n, 1, 0, k, 1, 1))
+        }
+    }
+
     func decideCore(_ pos: String) -> Decision {
         if pos == "restack" {
             guard land && isExt else { return Decision() }   // Laptop-Spalten: über lapRestack in decide()

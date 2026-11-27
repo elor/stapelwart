@@ -18,6 +18,8 @@ final class Daemon {
     var watchedWindows: Set<Int> = []
     var slsWindows: Set<UInt32> = []
     var restackPending = false
+    /// zuletzt gesehene Laptop-Spaltenbelegung je Bildschirm: [IDs links, IDs rechts]
+    var lastLapCols: [Int: [[Int]]] = [:]
     /// eigene Verschiebungen: Fenster-ID → Zeitpunkt; deren AX-Ereignisse (verschoben/Größe)
     /// eine Sekunde ignorieren, sonst rennt restack gegen langsame Apps (Spotify, Finder)
     var movedByUs: [Int: CFAbsoluteTime] = [:]
@@ -272,7 +274,22 @@ final class Daemon {
         restackNeedsRerun = false
         let snap = System.snapshot()
         refreshWatches(snap)
-        let d = Engine(snap.context(state: loadState(), minWidths: config.minWidths, ignored: config.ignore)).decide("restack")
+        let eng = Engine(snap.context(state: loadState(), minWidths: config.minWidths, ignored: config.ignore))
+        var d = eng.decide("restack")
+        // Laptop: wurde eine Spalte leer, weil ihre Fenster verschwunden sind (geschlossen, ausgeblendet,
+        // minimiert – nicht bloß verschoben), füllt die andere Spalte den Bildschirm
+        let now = eng.laptopColumns()
+        let onScreen = Set(snap.windows.map(\.model.id))
+        for (disp, cols) in now {
+            guard let prev = lastLapCols[disp] else { continue }
+            for c in 0..<2 where !prev[c].isEmpty && cols[c].isEmpty && !cols[1 - c].isEmpty
+                && prev[c].allSatisfy({ !onScreen.contains($0) }) {
+                let fill = eng.laptopFill(display: disp, emptied: c)
+                log("laptop: Spalte \(c == 0 ? "links" : "rechts") leer → andere Spalte füllt den Bildschirm")
+                for cmd in fill { d.commands.removeAll { $0.id == cmd.id }; d.commands.append(cmd) }
+            }
+        }
+        lastLapCols = now
         if !d.commands.isEmpty { log("restack (\(reason))"); apply(d, snap) }
         restackPending = false
         if restackNeedsRerun { scheduleRestack(reason + "+") }

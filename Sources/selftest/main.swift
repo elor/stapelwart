@@ -339,6 +339,16 @@ struct EngineTests {
         expect(d.commands.contains(.move(id: 4, grid: Grid(1, 12, 6, 0, 6, 1))))
     }
 
+    func testLaptopFillAfterColumnEmptied() {
+        // Laptop ½|½: rechts Zweierstapel 2 (oben) / 3 (unten); links leer → beide in voller Breite, übereinander
+        let ws = [Window(id: 2, app: "B", display: 1, frame: Rect(x: 855, y: 0, w: 855, h: 556)),
+                  Window(id: 3, app: "C", display: 1, frame: Rect(x: 855, y: 556, w: 855, h: 556))]
+        let e = Engine(ctx(ws, focus: nil, state: ["L10": .single(6)]))
+        expect(e.laptopColumns()[1] == [[], [2, 3]])
+        expect(e.laptopFill(display: 1, emptied: 0) == [.move(id: 2, grid: Grid(2, 1, 0, 0, 1, 1)),
+                                                         .move(id: 3, grid: Grid(2, 1, 0, 1, 1, 1))])
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -373,6 +383,7 @@ engineTests.testLaptopMaximizeDissolvesSplit()
 engineTests.testMoveBetweenScreens()
 engineTests.testSideArrowsGrowShrink()
 engineTests.testLaptopQuarterMovesToEmptySideFullHeight()
+engineTests.testLaptopFillAfterColumnEmptied()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }
