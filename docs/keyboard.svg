@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="612" height="572" viewBox="0 0 612 572" font-family="-apple-system, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="612" height="554" viewBox="0 0 612 554" font-family="-apple-system, Helvetica, Arial, sans-serif">
 <defs><linearGradient id="wall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8def"/><stop offset="1" stop-color="#7c4dce"/></linearGradient></defs>
-<rect width="612" height="572" rx="14" fill="#e9eaee"/>
+<rect width="612" height="554" rx="14" fill="#e9eaee"/>
 <rect x="20.4" y="16.0" width="380.0" height="213.8" rx="4" fill="#2a9d8f"/>
 <rect x="20.4" y="16.0" width="380.0" height="6" rx="2" fill="#ffffff" fill-opacity="0.75"/>
 <rect x="22.9" y="24.5" width="90.0" height="98.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#2a9d8f" stroke-width="1.6"/>
@@ -215,7 +215,7 @@
 <rect x="210" y="503.75" width="12" height="12" rx="3" fill="#4a90d9"/>
 <text x="228" y="513.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">left</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">right</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">max</tspan>imize <tspan font-family="Menlo, monospace" font-weight="bold">1/4</tspan> first/last fourth (external: <tspan font-family="Menlo, monospace" font-weight="bold">1/6</tspan>), <tspan font-family="Menlo, monospace" font-weight="bold">float</tspan></text>
 <rect x="20" y="521.75" width="12" height="12" rx="3" fill="#e76f51"/>
-<text x="38" y="531.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">mac</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">ext</tspan> move to MacBook / External Screen</text>
-<rect x="20" y="539.75" width="12" height="12" rx="3" fill="#4a90d9"/>
-<text x="38" y="549.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">⇧A</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">⇧S</tspan> span window across left/right and center column</text>
+<text x="38" y="531.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">mac</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">ext</tspan> move to screen</text>
+<rect x="210" y="521.75" width="12" height="12" rx="3" fill="#4a90d9"/>
+<text x="228" y="531.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">⇧A</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">⇧S</tspan> span window across left/right and center column</text>
 </svg>
