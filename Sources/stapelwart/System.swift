@@ -143,6 +143,14 @@ enum System {
         return windowID(el)
     }
 
+    /// leichte Variante fürs Ziehen: nur die Größe, die Position nur, wenn sie sich ändert
+    /// (Reihenfolge Position → Größe), ohne AXEnhancedUserInterface umzuschalten
+    static func setFrameLight(_ el: AXUIElement, _ r: Rect, moveToo: Bool) {
+        var size = CGSize(width: r.w, height: r.h), pos = CGPoint(x: r.x, y: r.y)
+        if moveToo, let pv = AXValueCreate(.cgPoint, &pos) { AXUIElementSetAttributeValue(el, kAXPositionAttribute as CFString, pv) }
+        if let sv = AXValueCreate(.cgSize, &size) { AXUIElementSetAttributeValue(el, kAXSizeAttribute as CFString, sv) }
+    }
+
     /// aktueller Rahmen eines Fensters über sein AX-Element (billig, ohne Momentaufnahme)
     static func frame(_ el: AXUIElement) -> Rect? {
         guard let pv: AXValue = axAttr(el, kAXPositionAttribute), let sv: AXValue = axAttr(el, kAXSizeAttribute) else { return nil }

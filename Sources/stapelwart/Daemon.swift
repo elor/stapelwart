@@ -281,21 +281,32 @@ final class Daemon {
         let now = CFAbsoluteTimeGetCurrent()
         if !moves.isEmpty { lastApply = now }
         var targets: [(LiveWindow, AXUIElement, Rect)] = []
+        var liveJobs: [(LiveWindow, AXUIElement, Rect)] = []
         var gens: [Int: Int] = [:]
         for m in moves {
             movedByUs[m.id] = now
             genCounter += 1; moveGen[m.id] = genCounter; gens[m.id] = genCounter
             baseline[m.id] = m.frame
             lastSeen[m.id] = m.display
-            guard let w = snap.live(m.id), let el = w.element else { log("  ✗ \(m) (Fenster ohne AX)"); continue }
+            guard let w = snap.live(m.id), let el = w.element else { if !live { log("  ✗ \(m) (Fenster ohne AX)") }; continue }
+            if live { liveJobs.append((w, el, m.frame)); continue }
             let ok = System.setFrame(el, pid: w.pid, m.frame)
-            if live { continue }
             log("  \(ok ? "→" : "✗") \(w.model.app) \(m)")
             targets.append((w, el, m.frame))
         }
         // Ghostty & Co. übernehmen eine Größenänderung gelegentlich nicht (z. B. beim Zeichnen):
         // bei geänderter Größe nach 80 ms einfach noch einmal setzen, statt auf die Nachkontrolle zu warten
-        if live { return }
+        if live {
+            // Vorschau: je App parallel (dann zählt nur die langsamste), innerhalb einer App nacheinander
+            let groups = Dictionary(grouping: liveJobs, by: { $0.0.pid }).map(\.value)
+            DispatchQueue.concurrentPerform(iterations: groups.count) { gi in
+                for (w, el, r) in groups[gi] {
+                    let o = w.model.frame
+                    System.setFrameLight(el, r, moveToo: abs(o.x - r.x) > 0.5 || abs(o.y - r.y) > 0.5)
+                }
+            }
+            return
+        }
         let resized = targets.filter { abs($0.0.model.frame.w - $0.2.w) > 1 || abs($0.0.model.frame.h - $0.2.h) > 1 }
         if !resized.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
