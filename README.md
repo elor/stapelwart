@@ -98,6 +98,7 @@ Automatic, no key needed:
 - moved windows (mouse, Raycast) → the old column closes the gap
 - new windows on the external monitor → bottom of the center stack, unless they already sit in a column
 - new windows on the MacBook → a free column; the other window moves to the other side
+- MacBook column emptied by closing, hiding or minimizing → the other column fills the screen
 
 ## Diagnostics
 
