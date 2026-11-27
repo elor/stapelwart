@@ -33,10 +33,13 @@ public struct Window: Equatable, Sendable {
     /// AXStandardWindow
     public var standard: Bool
     public var nativeFullscreen: Bool
+    /// hat einen Schließen-Knopf – Hover-/Popover-Fenster (z. B. Kalender-Termindetails) haben keinen
+    public var closable: Bool
     public init(id: Int, app: String, display: Int, frame: Rect, visible: Bool = true,
-                standard: Bool = true, nativeFullscreen: Bool = false) {
+                standard: Bool = true, nativeFullscreen: Bool = false, closable: Bool = true) {
         self.id = id; self.app = app; self.display = display; self.frame = frame
         self.visible = visible; self.standard = standard; self.nativeFullscreen = nativeFullscreen
+        self.closable = closable
     }
 }
 

@@ -120,10 +120,14 @@ enum System {
             let subrole: String? = el.flatMap { axAttr($0, kAXSubroleAttribute) }
             let full: Bool = el.flatMap { axAttr($0, "AXFullScreen") } ?? false
             let title: String = el.flatMap { axAttr($0, kAXTitleAttribute) } ?? ""
+            let closable = el.map { e -> Bool in
+                var v: CFTypeRef?
+                return AXUIElementCopyAttributeValue(e, kAXCloseButtonAttribute as CFString, &v) == .success && v != nil
+            } ?? false
             let model = Window(id: id, app: w[kCGWindowOwnerName as String] as? String ?? "",
                                display: displayOf(b), frame: Rect(x: b.minX, y: b.minY, w: b.width, h: b.height),
                                visible: true, standard: subrole == (kAXStandardWindowSubrole as String),
-                               nativeFullscreen: full)
+                               nativeFullscreen: full, closable: closable)
             windows.append(LiveWindow(model: model, pid: pid, element: el, title: title))
         }
         return Snapshot(displays: displays, spaces: spaces, windows: windows, focusID: focusedWindowID(), builtinUUID: builtin)

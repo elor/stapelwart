@@ -52,6 +52,14 @@ final class Daemon {
                                                             object: nil, queue: .main) { n in
             // object = "aktion" oder "aktion fenster-id" (Aktion auf ein bestimmtes Fenster, ohne Fokus)
             guard let o = n.object as? String else { return }
+            if o == "dump" {   // Diagnose: Momentaufnahme mit den Augen des Dienstes (der hat die Freigabe)
+                let s = System.snapshot()
+                for w in s.windows {
+                    let f = w.model.frame
+                    self.log("dump \(w.model.id) \(w.model.app) disp=\(w.model.display) \(Int(f.w))×\(Int(f.h)) std=\(w.model.standard) close=\(w.model.closable)")
+                }
+                return
+            }
             let parts = o.split(separator: " ").map(String.init)
             if let a = parts.first, Engine.actions.contains(a) { self.run(a, focus: parts.count > 1 ? Int(parts[1]) : nil) }
         }
@@ -192,6 +200,7 @@ final class Daemon {
         guard let w else { return "fw=–" }
         let f = w.model.frame
         return "fw=\(w.model.id) \(w.model.app) disp=\(w.model.display) x=\(Int(f.x)) y=\(Int(f.y)) w=\(Int(f.w)) h=\(Int(f.h))"
+            + (w.model.closable ? "" : " (ohne Schließen-Knopf)")
     }
 
     /// Hotkey-Aktion: frische Momentaufnahme, entscheiden, anwenden

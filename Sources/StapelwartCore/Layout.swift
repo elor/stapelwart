@@ -41,7 +41,7 @@ public struct Engine {
         return (3, 3)
     }
 
-    func eligible(_ w: Window) -> Bool { w.visible && w.standard && !ctx.ignored.contains(w.app) }
+    func eligible(_ w: Window) -> Bool { w.visible && w.standard && w.closable && !ctx.ignored.contains(w.app) }
     var vis: [Window] { ctx.windows.filter { $0.display == ext.index && eligible($0) } }
 
     // MARK: Spalten (extern)
