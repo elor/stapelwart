@@ -160,8 +160,9 @@
 <text x="126.0" y="421.0" font-size="15" text-anchor="middle" fill="#333333">Z</text>
 <rect x="148.0" y="397.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
 <text x="166.0" y="421.0" font-size="15" text-anchor="middle" fill="#333333">X</text>
-<rect x="188.0" y="397.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
-<text x="206.0" y="421.0" font-size="15" text-anchor="middle" fill="#333333">C</text>
+<rect x="188.0" y="397.8" width="36.0" height="36.0" rx="5" fill="#4a90d9" stroke="#c8cad0" stroke-width="0.8"/>
+<text x="206.0" y="416.0" font-size="15" text-anchor="middle" fill="#ffffff">C</text>
+<text x="206.0" y="427.8" font-size="9" text-anchor="middle" fill="#ffffff" font-family="Menlo, monospace">float</text>
 <rect x="228.0" y="397.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
 <text x="246.0" y="421.0" font-size="15" text-anchor="middle" fill="#333333">V</text>
 <rect x="268.0" y="397.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
@@ -210,7 +211,7 @@
 <rect x="20" y="503.75" width="12" height="12" rx="3" fill="#8e7dbe"/>
 <text x="38" y="513.75" font-size="11" fill="#333333" xml:space="preserve">quarters</text>
 <rect x="210" y="503.75" width="12" height="12" rx="3" fill="#4a90d9"/>
-<text x="228" y="513.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">left</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">right</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">max</tspan>imize <tspan font-family="Menlo, monospace" font-weight="bold">1/4</tspan> first/last fourth (external: <tspan font-family="Menlo, monospace" font-weight="bold">1/6</tspan>)</text>
+<text x="228" y="513.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">left</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">right</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">max</tspan>imize <tspan font-family="Menlo, monospace" font-weight="bold">1/4</tspan> first/last fourth (external: <tspan font-family="Menlo, monospace" font-weight="bold">1/6</tspan>), <tspan font-family="Menlo, monospace" font-weight="bold">float</tspan></text>
 <rect x="20" y="521.75" width="12" height="12" rx="3" fill="#e76f51"/>
 <text x="38" y="531.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">mac</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">ext</tspan> move to MacBook / External Screen</text>
 </svg>
