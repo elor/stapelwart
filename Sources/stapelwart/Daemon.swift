@@ -3,13 +3,12 @@ import ApplicationServices
 import Carbon
 import StapelwartCore
 
-/// Hält alles zusammen: Hotkeys → Entscheidung → Verschieben; Ereignisse → restack.
+/// Hält alles zusammen: Hotkeys → Modell → Verschieben; Ereignisse → Abgleich.
 final class Daemon {
     static let shared = Daemon()
 
     let home = FileManager.default.homeDirectoryForCurrentUser
     lazy var logURL = home.appendingPathComponent(".cache/stapelwart.log")
-    lazy var stateURL = home.appendingPathComponent(".cache/yabai-columns.json")
     lazy var configURL = home.appendingPathComponent(".config/stapelwart/stapelwartrc")
 
     var config = Config()
@@ -18,12 +17,8 @@ final class Daemon {
     var watchedWindows: Set<Int> = []
     var slsWindows: Set<UInt32> = []
     var restackPending = false
-    /// frei schwebende Fenster (⌃⌥C), werden von keiner Spaltenlogik erfasst
-    var floating: Set<Int> = []
     /// neue Fenster, die schon einsortiert wurden (ein Durchgang je Fenster)
     var handledNew: Set<Int> = []
-    /// zuletzt gesehene Laptop-Spaltenbelegung je Bildschirm: [IDs links, IDs rechts]
-    var lastLapCols: [Int: [[Int]]] = [:]
     /// eigene Verschiebungen: Fenster-ID → Zeitpunkt; deren AX-Ereignisse (verschoben/Größe)
     /// eine Sekunde ignorieren, sonst rennt restack gegen langsame Apps (Spotify, Finder)
     var movedByUs: [Int: CFAbsoluteTime] = [:]
@@ -60,12 +55,13 @@ final class Daemon {
                 let s = System.snapshot()
                 for w in s.windows {
                     let f = w.model.frame
-                    self.log("dump \(w.model.id) \(w.model.app) disp=\(w.model.display) \(Int(f.w))×\(Int(f.h)) std=\(w.model.standard) close=\(w.model.closable)")
+                    self.log("dump \(w.model.id) \(w.model.app) disp=\(w.model.display) \(Int(f.x)),\(Int(f.y)) \(Int(f.w))×\(Int(f.h)) std=\(w.model.standard) close=\(w.model.closable)")
                 }
+                self.log("dump modell: \(self.describeModel())")
                 return
             }
             let parts = o.split(separator: " ").map(String.init)
-            if let a = parts.first, Engine.actions.contains(a) { self.run(a, focus: parts.count > 1 ? Int(parts[1]) : nil) }
+            if let a = parts.first, Planner.actions.contains(a) { self.run(a, focus: parts.count > 1 ? Int(parts[1]) : nil) }
         }
         let trusted = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
         log("start pid=\(ProcessInfo.processInfo.processIdentifier) bedienungshilfen=\(trusted ? "ja" : "NEIN – Freigabe nötig")")
@@ -76,7 +72,11 @@ final class Daemon {
         for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular { observe(app.processIdentifier) }
         observeWorkspace()
         registerSLS()
-        refreshWatches(System.snapshot())
+        let snap = System.snapshot()
+        refreshWatches(snap)
+        loadModel(snap)
+        for w in snap.windows { baseline[w.model.id] = w.model.frame }
+        remember(snap)
         if !trusted {
             // Freigabe kommt später: einmal pro Sekunde prüfen, dann Beobachter neu aufsetzen (kein Fenster-Polling)
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { t in
@@ -186,17 +186,60 @@ final class Daemon {
     var minWidths: [String: Double] { learned.merging(config.minWidths) { _, cfg in cfg } }
 
     /// Fenster blieb trotz zweitem Setzen breiter als verlangt → Mindestbreite der App merken
-    func learnMinWidth(_ app: String, _ w: Double) {
-        guard config.minWidths[app] == nil, w > (learned[app] ?? 0) + 1 else { return }
+    @discardableResult
+    func learnMinWidth(_ app: String, _ w: Double) -> Bool {
+        guard config.minWidths[app] == nil, w > (learned[app] ?? 0) + 1 else { return false }
         learned[app] = w.rounded()
         if let d = try? JSONSerialization.data(withJSONObject: learned, options: [.sortedKeys]) { try? d.write(to: learnedURL) }
         log("minw gelernt: \(app) \(Int(w)) px")
+        return true
     }
 
-    // MARK: Zustand
+    // MARK: Layoutmodell
 
-    func loadState() -> LayoutState { (try? YabaiJSON.parseState(try? Data(contentsOf: stateURL))) ?? [:] }
-    func saveState(_ st: LayoutState) { try? YabaiJSON.encodeState(st).write(to: stateURL) }
+    lazy var modelURL = home.appendingPathComponent(".cache/stapelwart-layout.json")
+    lazy var legacyURL = home.appendingPathComponent(".cache/yabai-columns.json")
+    var model = LayoutModel()
+
+    /// Modell laden; beim ersten Start einmalig aus dem alten Zustand und der heutigen Geometrie erschließen
+    func loadModel(_ snap: Snapshot) {
+        if let m = LayoutModel.decode(try? Data(contentsOf: modelURL)) {
+            model = m
+            log("modell geladen: \(m.layouts.count) Layouts")
+            return
+        }
+        var p = Planner(snap.scene(minWidths: minWidths, ignored: config.ignore), LayoutModel())
+        p.adoptExisting(legacy: try? Data(contentsOf: legacyURL))
+        model = p.model
+        saveModel()
+        log("modell erschlossen: \(describeModel())")
+    }
+
+    func saveModel() { try? model.encoded().write(to: modelURL) }
+
+    func describeModel() -> String {
+        model.layouts.keys.sorted().compactMap { k in
+            let L = model.layouts[k]!
+            guard !L.ids.isEmpty else { return nil }
+            let b = L.bounds.map { String(format: "%.3f", $0) }.joined(separator: "|")
+            return "\(k) [\(b)] " + L.columns.map { $0.map { $0.map(String.init).joined(separator: "+") }.joined(separator: "/") }
+                .map { $0.isEmpty ? "–" : $0 }.joined(separator: " ¦ ")
+        }.joined(separator: "; ")
+    }
+
+    /// zuletzt bestätigter Rahmen je Fenster: Abweichungen davon sind Nutzeränderungen
+    var baseline: [Int: Rect] = [:]
+    /// beim letzten Abgleich sichtbare Fenster → Bildschirm
+    var lastSeen: [Int: Int] = [:]
+
+    func remember(_ snap: Snapshot) {
+        lastSeen = Dictionary(snap.windows.map { ($0.model.id, $0.model.display) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    var settling: Set<Int> {
+        let now = CFAbsoluteTimeGetCurrent()
+        return Set(movedByUs.filter { now - $0.value < 1.0 }.keys)
+    }
 
     // MARK: Aktionen
 
@@ -207,62 +250,46 @@ final class Daemon {
             + (w.model.closable ? "" : " (ohne Schließen-Knopf)")
     }
 
-    /// Hotkey-Aktion: frische Momentaufnahme, entscheiden, anwenden
+    func planner(_ snap: Snapshot, focus: Int? = nil) -> Planner {
+        Planner(snap.scene(minWidths: minWidths, ignored: config.ignore, focus: focus), model)
+    }
+
+    /// Hotkey-Aktion: frische Momentaufnahme, auf dem Modell entscheiden, anwenden
     func run(_ action: String, focus: Int? = nil) {
         let t0 = CFAbsoluteTimeGetCurrent()
         let snap = System.snapshot()
-        // jede andere Taste auf einem schwebenden Fenster holt es zurück in die Verwaltung
-        if let id = focus ?? snap.focusID, action != "float-center", action != "restack" { floating.remove(id) }
-        let ctx = snap.context(state: loadState(), minWidths: minWidths, ignored: config.ignore, focus: focus, floating: floating)
-        let d = Engine(ctx).decide(action)
-        let fid = focus ?? snap.focusID
-        if action != "restack" || !d.commands.isEmpty {
-            log("\(action) \(describe(fid.flatMap { snap.live($0) }))")
-        }
-        apply(d, snap)
-        if !d.commands.isEmpty || d.state != nil {
-            log("  ↳ \(d.commands.count) Befehle in \(Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)) ms")
-        }
-        if action == "float-center", let id = focus ?? snap.focusID, !d.commands.isEmpty { floating.insert(id) }
-        if action != "restack" && !d.commands.isEmpty { afterAction(d, snap) }
+        var p = planner(snap, focus: focus)
+        let o = p.decide(action)
+        log("\(action) \(describe((focus ?? snap.focusID).flatMap { snap.live($0) }))")
+        commit(o, snap)
+        if !o.moves.isEmpty { log("  ↳ \(o.moves.count) Befehle in \(Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)) ms") }
     }
 
-    /// nach eigenen Aktionen: Laptop-Spaltenbelegung neu merken (0,4 s, wenn die Rahmen stehen).
-    /// Verlässt ein Fenster per Taste den Laptop, stattdessen nachrücken – das prüft mit der alten Belegung.
-    func afterAction(_ d: Decision, _ snap: Snapshot) {
-        let laptops = Set(snap.displays.filter { $0.uuid == snap.builtinUUID }.map(\.index))
-        let leavesLaptop = d.commands.contains { c in
-            if case let .focus(id, disp?, _) = c, let w = snap.live(id) { return laptops.contains(w.model.display) && disp != w.model.display }
-            return false
+    /// Ergebnis übernehmen: Modell speichern (bei Änderung), Notizen loggen, Fenster setzen
+    func commit(_ o: Outcome, _ snap: Snapshot) {
+        for n in o.notes { log("  · \(n)") }
+        if o.model != model {
+            model = o.model
+            saveModel()
+            log("  modell: \(describeModel())")
         }
-        if leavesLaptop { scheduleRestack("Fenster verlässt den Laptop"); return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            let s = System.snapshot()
-            self.lastLapCols = Engine(s.context(state: self.loadState(), minWidths: self.minWidths, ignored: self.config.ignore, floating: self.floating)).laptopColumns()
-        }
+        apply(o.moves, snap)
     }
 
-    func apply(_ d: Decision, _ snap: Snapshot) {
-        if let st = d.state { saveState(st) }
+    func apply(_ moves: [Move], _ snap: Snapshot) {
         let now = CFAbsoluteTimeGetCurrent()
-        if !d.commands.isEmpty { lastApply = now }
+        if !moves.isEmpty { lastApply = now }
         var targets: [(LiveWindow, AXUIElement, Rect)] = []
         var gens: [Int: Int] = [:]
-        for c in d.commands {
-            movedByUs[c.id] = now
-            genCounter += 1; moveGen[c.id] = genCounter; gens[c.id] = genCounter
-            guard let w = snap.live(c.id), let el = w.element else { log("  ✗ \(c) (Fenster ohne AX)"); continue }
-            let target: Int
-            let grid: Grid
-            switch c {
-            case let .focus(_, display, g): target = display ?? w.model.display; grid = g
-            case let .move(_, g): target = w.model.display; grid = g
-            }
-            guard let area = snap.displays.first(where: { $0.index == target })?.frame else { continue }
-            let r = grid.rect(on: area)
-            let ok = System.setFrame(el, pid: w.pid, r)
-            log("  \(ok ? "→" : "✗") \(w.model.id) \(w.model.app) --grid \(grid)\(target != w.model.display ? " (Bildschirm \(target))" : "")")
-            targets.append((w, el, r))
+        for m in moves {
+            movedByUs[m.id] = now
+            genCounter += 1; moveGen[m.id] = genCounter; gens[m.id] = genCounter
+            baseline[m.id] = m.frame
+            lastSeen[m.id] = m.display
+            guard let w = snap.live(m.id), let el = w.element else { log("  ✗ \(m) (Fenster ohne AX)"); continue }
+            let ok = System.setFrame(el, pid: w.pid, m.frame)
+            log("  \(ok ? "→" : "✗") \(w.model.app) \(m)")
+            targets.append((w, el, m.frame))
         }
         // Ghostty & Co. übernehmen eine Größenänderung gelegentlich nicht (z. B. beim Zeichnen):
         // bei geänderter Größe nach 80 ms einfach noch einmal setzen, statt auf die Nachkontrolle zu warten
@@ -278,9 +305,9 @@ final class Daemon {
     }
 
     /// Nachkontrolle nach 0,3 s: Apps verschlucken gelegentlich einen Rahmen (Ghostty) →
-    /// einmal neu setzen; was danach noch abweicht (Mindestgröße, langsame App), nur loggen
+    /// einmal neu setzen; was danach noch abweicht (Mindestgröße, langsame App), loggen und
+    /// den tatsächlichen Rahmen als Basis übernehmen
     func verify(_ targets: [(LiveWindow, AXUIElement, Rect, Int)], retry: Bool) {
-        // nur Fenster, die seitdem nicht neu verschoben wurden
         let current = targets.filter { moveGen[$0.0.model.id] == $0.3 }
         guard !current.isEmpty else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -289,6 +316,7 @@ final class Daemon {
             for (w, el, r, gen) in current {
                 guard self.moveGen[w.model.id] == gen else { continue }          // inzwischen neu gesetzt
                 guard let f = now.live(w.model.id)?.model.frame else { continue }   // inzwischen zu/ausgeblendet
+                self.baseline[w.model.id] = f
                 let off = max(abs(f.x - r.x), abs(f.y - r.y), abs(f.w - r.w), abs(f.h - r.h))
                 guard off > 40 else { continue }
                 if retry {
@@ -298,14 +326,17 @@ final class Daemon {
                     again.append((w, el, r, gen))
                 } else {
                     self.log("  ≠ \(w.model.id) \(w.model.app) weicht \(Int(off)) px ab (x=\(Int(f.x)) y=\(Int(f.y)) w=\(Int(f.w)) h=\(Int(f.h)))")
-                    if f.w > r.w + 8 { self.learnMinWidth(w.model.app, f.w) }   // App lässt sich nicht schmaler machen
+                    if f.w > r.w + 8, self.learnMinWidth(w.model.app, f.w) {   // App lässt sich nicht schmaler machen
+                        // mit der gelernten Breite neu setzen (bündig am Rand)
+                        if let m = self.planner(now).target(of: w.model.id) { self.apply([m], now) }
+                    }
                 }
             }
             self.verify(again, retry: false)
         }
     }
 
-    // MARK: restack (gebündelt: sofort laufen, danach einmal nachfassen)
+    // MARK: Abgleich (gebündelt: sofort laufen, danach einmal nachfassen)
 
     func scheduleRestack(_ reason: String) {
         if restackPending { restackNeedsRerun = true; return }
@@ -327,43 +358,38 @@ final class Daemon {
         restackNeedsRerun = false
         let snap = System.snapshot()
         refreshWatches(snap)
-        let eng = Engine(snap.context(state: loadState(), minWidths: minWidths, ignored: config.ignore, floating: floating))
-        var d = eng.decide("restack")
-        // Laptop: wurde eine Spalte leer, weil ihre Fenster verschwunden sind (geschlossen, ausgeblendet,
-        // minimiert – nicht bloß verschoben), füllt die andere Spalte den Bildschirm
-        let now = eng.laptopColumns()
-        let displayOf = Dictionary(snap.windows.map { ($0.model.id, $0.model.display) }, uniquingKeysWith: { a, _ in a })
-        for (disp, cols) in now {
-            guard let prev = lastLapCols[disp] else { continue }
-            // weg vom Laptop: geschlossen/ausgeblendet/minimiert oder auf einen anderen Bildschirm gewechselt
-            for c in 0..<2 where !prev[c].isEmpty && cols[c].isEmpty && !cols[1 - c].isEmpty
-                && prev[c].allSatisfy({ displayOf[$0] == nil || displayOf[$0] != disp }) {
-                let fill = eng.laptopFill(display: disp, emptied: c)
-                log("laptop: Spalte \(c == 0 ? "links" : "rechts") leer → andere Spalte füllt den Bildschirm")
-                for cmd in fill { d.commands.removeAll { $0.id == cmd.id }; d.commands.append(cmd) }
-            }
-        }
-        lastLapCols = now
-        if !d.commands.isEmpty { log("restack (\(reason))"); apply(d, snap) }
+        var p = planner(snap)
+        let busy = settling
+        let o = p.reconcile(previous: lastSeen, settling: busy, baseline: baseline)
+        if !o.moves.isEmpty || o.model != model { log("abgleich (\(reason))") }
+        commit(o, snap)
+        // was nicht bewegt wurde und nicht unterwegs ist, gilt so, wie es jetzt liegt
+        let moved = Set(o.moves.map(\.id))
+        for w in snap.windows where !moved.contains(w.model.id) && !busy.contains(w.model.id) { baseline[w.model.id] = w.model.frame }
+        remember(snap)
+        for m in o.moves { lastSeen[m.id] = m.display }
         restackPending = false
         if restackNeedsRerun { scheduleRestack(reason + "+") }
     }
 
-    /// neues Fenster: kurz warten (Rahmen steht noch nicht), dann unten in den Mittelstapel
+    /// neues Fenster: kurz warten (Rahmen steht noch nicht), dann einsortieren
     func handleNewWindow(_ id: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             let snap = System.snapshot()
-            // je Fenster nur einmal (AX- und Fensterserver-Ereignis kommen beide; ein zweites „tr“ würde
-            // sonst die Spaltenbreite umschalten); nur echte App-Fenster, ignore/ignore-new haben Vorrang
-            guard !self.handledNew.contains(id), let w = snap.live(id), w.model.standard, w.model.closable,
+            // je Fenster nur einmal (AX- und Fensterserver-Ereignis kommen beide); nur echte App-Fenster,
+            // ignore/ignore-new haben Vorrang; Fenster im Modell (wieder eingeblendet) regelt der Abgleich
+            guard !self.handledNew.contains(id), !self.model.contains(id), let w = snap.live(id), w.model.standard, w.model.closable,
                   !self.config.ignoreNew.contains(w.model.app), !self.config.ignore.contains(w.model.app) else { return }
             self.handledNew.insert(id)
             // Standardplatz aus der Config (place <App> <Aktion>), sonst die allgemeine Regel
             let action = self.config.placements[w.model.app] ?? "new"
-            var cx = snap.context(state: self.loadState(), minWidths: self.minWidths, ignored: self.config.ignore, focus: id, floating: self.floating)
-            cx.placing = action != "new"
-            let d = Engine(cx).decide(action)
-            if !d.commands.isEmpty { self.log("neu \(self.describe(w))" + (action == "new" ? "" : " → place \(action)")); self.apply(d, snap); self.afterAction(d, snap) }
+            var p = self.planner(snap, focus: id)
+            p.placing = action != "new"
+            let o = p.decide(action)
+            if !o.moves.isEmpty || o.model != self.model {
+                self.log("neu \(self.describe(w))" + (action == "new" ? "" : " → place \(action)"))
+                self.commit(o, snap)
+            }
         }
     }
 

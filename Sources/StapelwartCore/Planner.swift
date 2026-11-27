@@ -133,6 +133,13 @@ public struct Planner {
         return out
     }
 
+    /// Soll-Rahmen eines Modellfensters (z. B. nach gelernter Mindestbreite neu setzen)
+    public func target(of id: Int) -> Move? {
+        guard let loc = model.locate(id), let D = displayOf(key: loc.key) else { return nil }
+        let snap = self
+        return targets(loc.key, { snap.seen($0, $1) })[id].map { Move(id, D.index, $0) }
+    }
+
     static func close(_ a: Rect, _ b: Rect, _ tol: Double = 2) -> Bool {
         abs(a.x - b.x) <= tol && abs(a.y - b.y) <= tol && abs(a.w - b.w) <= tol && abs(a.h - b.h) <= tol
     }

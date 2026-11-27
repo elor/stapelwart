@@ -2,8 +2,8 @@ import AppKit
 import StapelwartCore
 
 // stapelwart                       – Hintergrunddienst (LaunchAgent)
-// stapelwart --simulate DIR ACTION – Trockenlauf mit yabai-JSON aus DIR (displays/spaces/windows/state.json),
-//                                    Ausgabe wie yabai-columns (für den Paritätstest)
+// stapelwart --simulate DIR ACTION – Trockenlauf mit yabai-JSON aus DIR (displays/spaces/windows.json),
+//                                    Modell in DIR/layout.json (fehlt es: aus state.json erschlossen)
 // stapelwart --action ACTION       – Aktion einmal ausführen (Debug, wirkt auf das fokussierte Fenster)
 // stapelwart --send ACTION [ID]    – Aktion an den laufenden Dienst schicken (wie ein Hotkey; mit ID auf dieses Fenster)
 // stapelwart --default-config      – eingebaute Startbelegung ausgeben
@@ -34,9 +34,16 @@ if args.count >= 4 && args[1] == "--simulate" {
                                         windows: read("windows.json"),
                                         state: try? Data(contentsOf: dir.appendingPathComponent("state.json")),
                                         builtinUUID: ProcessInfo.processInfo.environment["YC_BI"] ?? "")
-        let d = Engine(ctx).decide(args[3])
-        for c in d.commands { print(c) }
-        if let st = d.state { try YabaiJSON.encodeState(st).write(to: dir.appendingPathComponent("state.json")) }
+        let scene = Scene(displays: ctx.displays, spaces: ctx.spaces, windows: ctx.windows, focusID: ctx.focusID,
+                          builtinUUID: ctx.builtinUUID, minWidths: ctx.minWidths)
+        let modelURL = dir.appendingPathComponent("layout.json")
+        var p = Planner(scene, LayoutModel())
+        if let m = LayoutModel.decode(try? Data(contentsOf: modelURL)) { p.model = m }
+        else { p.adoptExisting(legacy: try? Data(contentsOf: dir.appendingPathComponent("state.json"))) }
+        let o = p.decide(args[3])
+        for n in o.notes { print("· \(n)") }
+        for m in o.moves { print(m) }
+        try o.model.encoded().write(to: modelURL)
     } catch {
         FileHandle.standardError.write(Data("Fehler: \(error)\n".utf8)); exit(1)
     }

@@ -38,8 +38,15 @@ struct Snapshot {
     var windows: [LiveWindow]
     var focusID: Int?
     var builtinUUID: String
+    /// alle existierenden Fenster-IDs (auch ausgeblendete, minimierte, andere Spaces)
+    var existing: Set<Int>
 
     func live(_ id: Int) -> LiveWindow? { windows.first { $0.model.id == id } }
+
+    func scene(minWidths: [String: Double], ignored: Set<String>, focus: Int? = nil) -> Scene {
+        Scene(displays: displays, spaces: spaces, windows: windows.map(\.model), focusID: focus ?? focusID,
+              builtinUUID: builtinUUID, minWidths: minWidths, ignored: ignored, existing: existing)
+    }
 
     func context(state: LayoutState, minWidths: [String: Double], ignored: Set<String> = [], focus: Int? = nil,
                  floating: Set<Int> = []) -> Context {
@@ -132,7 +139,10 @@ enum System {
                                nativeFullscreen: full, closable: closable)
             windows.append(LiveWindow(model: model, pid: pid, element: el, title: title))
         }
-        return Snapshot(displays: displays, spaces: spaces, windows: windows, focusID: focusedWindowID(), builtinUUID: builtin)
+        let all = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
+        let existing = Set(all.compactMap { $0[kCGWindowNumber as String] as? Int })
+        return Snapshot(displays: displays, spaces: spaces, windows: windows, focusID: focusedWindowID(), builtinUUID: builtin,
+                        existing: existing)
     }
 
     /// Fokus frisch: vorderste App → ihr fokussiertes Fenster (nicht yabais „has-focus“)
