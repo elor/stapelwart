@@ -98,7 +98,8 @@ Automatic, no key needed:
 - moved windows (mouse, Raycast) → the old column closes the gap
 - new windows on the external monitor → bottom of the center stack, unless they already sit in a column
 - new windows on the MacBook → a free column; the other window moves to the other side
-- MacBook column emptied by closing, hiding or minimizing → the other column fills the screen
+- MacBook column emptied by closing, hiding, minimizing or moving its window to the other screen → the other column fills the screen
+- apps that refuse to get narrower → their minimum width is learned (`~/.cache/stapelwart-minw.json`) and treated like `minw`
 
 ## Diagnostics
 
