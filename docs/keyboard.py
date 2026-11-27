@@ -9,7 +9,7 @@ C_SCREEN = "#e76f51"                     # Bildschirm wechseln
 WHITE, INK, EDGE = "#ffffff", "#333333", "#c8cad0"
 
 HL = {  # Taste → (Farbe, Aktion)
-    "⌃": (C_MOD, ""), "⌥L": (C_MOD, ""), "shiftL": (C_MOD, ""),
+    "⌃": (C_MOD, ""), "⌥L": (C_MOD, ""),
     "P": (C_STACK, "tl"), "[": (C_STACK, "tc"), "]": (C_STACK, "tr"),
     ";": (C_STACK, "bl"), "'": (C_STACK, "bc"), "\\": (C_STACK, "br"),
     "U": (C_QUAD, "q1↖"), "I": (C_QUAD, "q2↗"), "J": (C_QUAD, "q3↙"), "K": (C_QUAD, "q4↘"),
@@ -26,7 +26,7 @@ ROWS = [
      ("←", 1), ("UPDOWN", 1), ("→", 1)],
 ]
 LEGEND = [  # je Zeile zwei Einträge; Segmente: (Text, Code?) – Codes in Festbreitenschrift
-    [(C_MOD, [("hold ", 0), ("⌃⌥", 1), (" (+", 0), ("⇧", 1), (")", 0)]),
+    [(C_MOD, [("hold ", 0), ("⌃⌥", 1)]),
      (C_STACK, [("t", 1), ("/", 0), ("b", 1), (" top/bottom of the ", 0), ("l", 1), ("/", 0), ("c", 1), ("/", 0), ("r", 1),
                 (" left/center/right stack, ", 0), ("center", 1)])],
     [(C_QUAD, [("quarters", 0)]),
