@@ -364,6 +364,16 @@ struct EngineTests {
                                                          .move(id: 3, grid: Grid(2, 1, 0, 1, 1, 1))])
     }
 
+    func testPlacingNeverCycles() {
+        // Spotify kommt (ausgeblendet → wieder da) an seinem alten Platz oben rechts zurück:
+        // place tr darf die Spaltenbreite nicht umschalten, der Hotkey tr schon
+        let ws = [Window(id: 4, app: "M", display: 2, frame: Rect(x: 1710 + 640, y: 0, w: 1280, h: 1440)),
+                  Window(id: 5, app: "Spotify", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 1440))]
+        var cx = ctx(ws, focus: 5); cx.placing = true
+        expect(Engine(cx).decide("tr") == Decision())
+        expect(Engine(ctx(ws, focus: 5)).decide("tr").state?["11"] == .pair(3, 4))
+    }
+
     func testHiddenWindowsDoNotBlockRestack() {
         // ein ausgeblendetes Fenster (Signal ⌘W) fehlt in der Liste → Nachbar füllt die Spalte
         let ws = [Window(id: 5, app: "A", display: 2, frame: Rect(x: 1710 + 1920, y: 0, w: 640, h: 720))]
@@ -400,6 +410,7 @@ engineTests.testMoveBetweenScreens()
 engineTests.testSideArrowsGrowShrink()
 engineTests.testLaptopQuarterMovesToEmptySideFullHeight()
 engineTests.testLaptopFillAfterColumnEmptied()
+engineTests.testPlacingNeverCycles()
 engineTests.testHiddenWindowsDoNotBlockRestack()
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }

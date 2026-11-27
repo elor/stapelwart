@@ -355,7 +355,9 @@ final class Daemon {
             self.handledNew.insert(id)
             // Standardplatz aus der Config (place <App> <Aktion>), sonst die allgemeine Regel
             let action = self.config.placements[w.model.app] ?? "new"
-            let d = Engine(snap.context(state: self.loadState(), minWidths: self.minWidths, ignored: self.config.ignore, focus: id)).decide(action)
+            var cx = snap.context(state: self.loadState(), minWidths: self.minWidths, ignored: self.config.ignore, focus: id)
+            cx.placing = action != "new"
+            let d = Engine(cx).decide(action)
             if !d.commands.isEmpty { self.log("neu \(self.describe(w))" + (action == "new" ? "" : " → place \(action)")); self.apply(d, snap); self.afterAction(d, snap) }
         }
     }

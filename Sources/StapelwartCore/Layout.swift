@@ -142,6 +142,7 @@ public struct Engine {
         let col = column(c, cs)
         let end = r0 == 0 ? col.first?.id : col.last?.id
         if inc && end == f.id && stacked(col) {
+            if ctx.placing { return Decision() }   // liegt schon an seinem Platz
             let (l, r) = lr
             // außen ¼ ↔ ⅓ (aus ⅙ → ¼); Mitte ½ → ⅓ → ⅔ → ½, Seiten symmetrisch ¼ / ⅓ / ⅙
             func side(_ v: Int) -> Int { v == 3 ? 4 : 3 }
@@ -251,6 +252,9 @@ public struct Engine {
                 }
             }
             return Decision(commands: cmds)
+        }
+        if ctx.placing {   // automatisches Platzieren: nicht durchwechseln
+            return fcol == c ? Decision() : Decision(commands: [.focus(id: f.id, display: nil, grid: lgrid(f, G, cs[c], false))])
         }
         let w = cs[fcol].width
         let other = lv.contains { $0.id != f.id && inG($0, G, cs[1 - fcol]) }
@@ -583,6 +587,7 @@ public struct Engine {
                 return stackpos(1, 1)
             }
             let (of, oG) = land ? (f.frame, F) : (swap(f.frame), swap(F))
+            if ctx.placing && f.display == ext.index && fit(of, oG, "c") != nil { return Decision() }
             let n = nextw(f.display == ext.index ? fit(of, oG, "c") : nil)
             let s = start(n, "c")
             let g = land ? Grid(1, 12, s, 0, n, 1) : Grid(12, 1, 0, s, 1, n)
@@ -596,6 +601,7 @@ public struct Engine {
                 //   eigene Seite: verkleinern (⅓ → ¼), klein → groß
                 //   Gegenseite:   vergrößern (bis ⅓), schon groß → unten in die andere Seitenspalte
                 if let fc = colof(f, cs), fc != 1 {
+                    if ctx.placing && fc == c { return Decision() }
                     let (l, r) = lr
                     let v = fc == 0 ? l : r
                     let nv: Int
@@ -609,6 +615,7 @@ public struct Engine {
             if let d = display(f.display), isBuiltin(d) { return laptop(pos == "left" ? 0 : 1) }
             guard let G = display(f.display)?.frame else { return Decision() }
             let a: Character = pos == "left" ? "l" : "r"
+            if ctx.placing && fit(f.frame, G, a) != nil { return Decision() }
             let n = nextw(fit(f.frame, G, a))
             return Decision(commands: [.focus(id: f.id, display: nil, grid: Grid(1, 12, start(n, a), 0, n, 1))]
                             + vacate(cols(lr), nil))

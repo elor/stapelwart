@@ -116,6 +116,8 @@ public struct Context: Sendable {
     public var builtinUUID: String
     /// Mindestbreiten je App (px), z. B. Calendar 680
     public var minWidths: [String: Double]
+    /// automatisches Platzieren (place <App> <Aktion>): nur einsortieren, nie Breiten durchwechseln
+    public var placing = false
     /// Apps, die nie automatisch verwaltet werden (ignore)
     public var ignored: Set<String> = []
 
