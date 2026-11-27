@@ -9,29 +9,30 @@ C_SCREEN = "#e76f51"                     # Bildschirm wechseln
 WHITE, INK, EDGE = "#ffffff", "#333333", "#c8cad0"
 
 HL = {  # Taste → (Farbe, Aktion)
-    "⌃": (C_MOD, ""), "⌥L": (C_MOD, ""),
+    "⌃": (C_MOD, ""), "⌥L": (C_MOD, ""), "shiftL": (C_MOD, ""),
     "P": (C_STACK, "tl"), "[": (C_STACK, "tc"), "]": (C_STACK, "tr"),
     ";": (C_STACK, "bl"), "'": (C_STACK, "bc"), "\\": (C_STACK, "br"),
     "U": (C_QUAD, "q1↖"), "I": (C_QUAD, "q2↗"), "J": (C_QUAD, "q3↙"), "K": (C_QUAD, "q4↘"),
     "space": (C_STACK, "center"), "←": (C_MOVE, "left"), "→": (C_MOVE, "right"),
-    "A": (C_MOVE, "1/4"), "S": (C_MOVE, "1/4"), "C": (C_MOVE, "float"),
+    "A": (C_MOVE, "1/4", "⇧"), "S": (C_MOVE, "1/4", "⇧"), "C": (C_MOVE, "float"),
     "1": (C_SCREEN, "mac"), "9": (C_SCREEN, "mac"), "2": (C_SCREEN, "ext"), "0": (C_SCREEN, "ext"),
 }
 ROWS = [
     [("§", 1)] + [(k, 1) for k in "1234567890-="] + [("delete", 1.5)],
     [("tab", 1.5)] + [(k, 1) for k in "QWERTYUIOP[]"] + [("RET", 1)],
     [("caps", 1.75)] + [(k, 1) for k in "ASDFGHJKL;'\\"] + [("", 0.75)],
-    [("shift", 1.25), ("`", 1)] + [(k, 1) for k in "ZXCVBNM,./"] + [("shift", 2.25)],
+    [("shiftL", 1.25), ("`", 1)] + [(k, 1) for k in "ZXCVBNM,./"] + [("shift", 2.25)],
     [("fn", 1), ("⌃", 1), ("⌥L", 1), ("⌘", 1.25), ("space", 5), ("⌘", 1.25), ("⌥", 1),
      ("←", 1), ("UPDOWN", 1), ("→", 1)],
 ]
 LEGEND = [  # je Zeile zwei Einträge; Segmente: (Text, Code?) – Codes in Festbreitenschrift
-    [(C_MOD, [("hold ", 0), ("⌃⌥", 1)]),
+    [(C_MOD, [("hold ", 0), ("⌃⌥", 1), (" (+", 0), ("⇧", 1), (")", 0)]),
      (C_STACK, [("t", 1), ("/", 0), ("b", 1), (" top/bottom of the ", 0), ("l", 1), ("/", 0), ("c", 1), ("/", 0), ("r", 1),
                 (" left/center/right stack, ", 0), ("center", 1)])],
     [(C_QUAD, [("quarters", 0)]),
      (C_MOVE, [("left", 1), (" ", 0), ("right", 1), (" ", 0), ("max", 1), ("imize", 0), (" ", 0), ("1/4", 1), (" first/last fourth (external: ", 0), ("1/6", 1), ("), ", 0), ("float", 1)])],
     [(C_SCREEN, [("mac", 1), ("/", 0), ("ext", 1), (" move to MacBook / External Screen", 0)])],
+    [(C_MOVE, [("⇧A", 1), ("/", 0), ("⇧S", 1), (" one window across the two left/right columns", 0)])],
 ]
 LEGEND_COL2 = 190   # x-Versatz der zweiten Spalte
 
@@ -96,21 +97,23 @@ def monitors(W):
 def build():
     W = 14.5 * U + 2 * P
     mon, kb_top = monitors(W)
-    H = kb_top + 5 * U + P + 62
+    H = kb_top + 5 * U + P + 8 + 18 * len(LEGEND)
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W:.0f}" height="{H:.0f}" viewBox="0 0 {W:.0f} {H:.0f}" '
            'font-family="-apple-system, Helvetica, Arial, sans-serif">',
            '<defs><linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">'
            '<stop offset="0" stop-color="#5b8def"/><stop offset="1" stop-color="#7c4dce"/></linearGradient></defs>',
            f'<rect width="{W:.0f}" height="{H:.0f}" rx="14" fill="#e9eaee"/>'] + mon
 
-    def key(x, y, w, h, label, fill=WHITE, sub=""):
+    def key(x, y, w, h, label, fill=WHITE, sub="", corner=""):
         fg = WHITE if fill != WHITE else INK
         svg.append(f'<rect x="{x + G / 2:.1f}" y="{y + G / 2:.1f}" width="{w - G:.1f}" height="{h - G:.1f}" rx="5" '
                    f'fill="{fill}" stroke="{EDGE}" stroke-width="0.8"/>')
-        text = label.rstrip("L") if label == "⌥L" else label
+        text = {"⌥L": "⌥", "shiftL": "shift"}.get(label, label)
         fs = 10 if len(text) > 1 else 15
         ty = y + h / 2 + fs * 0.35 - (5 if sub else 0)
         svg.append(f'<text x="{x + w / 2:.1f}" y="{ty:.1f}" font-size="{fs}" text-anchor="middle" fill="{fg}">{esc(text)}</text>')
+        if corner:   # Zweitbelegung mit ⇧ (oben rechts)
+            svg.append(f'<text x="{x + w - G / 2 - 3:.1f}" y="{y + G / 2 + 10:.1f}" font-size="8" text-anchor="end" fill="{fg}">{esc(corner)}</text>')
         if sub:
             # Pfeile (↖↗↙↘) in der Grundschrift, größer – in Menlo sind sie winzig
             spans = "".join(f'<tspan font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="11">{ch}</tspan>'
@@ -134,8 +137,8 @@ def build():
                 key(x, y, ww, U / 2, "↑")
                 key(x, y + U / 2, ww, U / 2, "↓")
             elif label:
-                fill, sub = HL.get(label, (WHITE, ""))
-                key(x, y, ww, U, label, fill, sub)
+                fill, sub, *corner = HL.get(label, (WHITE, ""))
+                key(x, y, ww, U, label, fill, sub, corner[0] if corner else "")
             x += ww
         y += U
 
