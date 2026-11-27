@@ -131,6 +131,104 @@ struct ModelTests {
     }
 }
 
+struct ReconcileTests {
+    let laptop = Display(index: 1, uuid: "BUILTIN", frame: Rect(x: 0, y: 0, w: 1710, h: 1112))
+    let ext = Display(index: 2, uuid: "EXT", frame: Rect(x: 1710, y: 0, w: 2560, h: 1440))
+    var spaces: [Space] { [Space(id: 11, display: 2, visible: true), Space(id: 10, display: 1, visible: true)] }
+
+    func scene(_ ws: [Window], existing: Set<Int>? = nil, focus: Int? = nil) -> Scene {
+        Scene(displays: [laptop, ext], spaces: spaces, windows: ws, focusID: focus, builtinUUID: "BUILTIN",
+              existing: existing ?? Set(ws.map(\.id)))
+    }
+    func w(_ id: Int, _ d: Int, _ x: Double, _ y: Double, _ wd: Double, _ h: Double, app: String = "A") -> Window {
+        Window(id: id, app: app, display: d, frame: Rect(x: x, y: y, w: wd, h: h))
+    }
+    func prev(_ ids: [Int: Int]) -> [Int: Int] { ids }
+
+    func testClosedWindowColumnMovesUp() {
+        // rechts 5 oben, 6 unten; 6 geschlossen → 5 volle Höhe; Mitte unangetastet
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[], [[4]], [[5], [6]]])])
+        let ws = [w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 720)]
+        var p = Planner(scene(ws), m)
+        let o = p.reconcile(previous: [4: 2, 5: 2, 6: 2])
+        expect(o.moves == [Move(5, 2, Rect(x: 3630, y: 0, w: 640, h: 1440))])
+        expect(o.model.layouts["11"]?.columns[2] == [[5]])
+    }
+
+    func testHiddenWindowReturnsToItsSlot() {
+        // Spotify (6) oben rechts ausgeblendet: bleibt im Modell, Signal (5) füllt; eingeblendet → wieder oben
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[], [[4]], [[6], [5]]])])
+        let hidden = [w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 720, 640, 720)]
+        var p = Planner(scene(hidden, existing: [4, 5, 6]), m)
+        let o = p.reconcile(previous: [4: 2, 5: 2, 6: 2])
+        expect(o.moves == [Move(5, 2, Rect(x: 3630, y: 0, w: 640, h: 1440))])
+        expect(o.model == m)
+        // zurück: Spotify erscheint irgendwo (alte Stelle, volle Höhe überlappend) → oben, Signal unten
+        let back = [w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 1440), w(6, 2, 3630, 0, 640, 1440, app: "Spotify")]
+        var q = Planner(scene(back), o.model)
+        let o2 = q.reconcile(previous: [4: 2, 5: 2])
+        expect(o2.moves.contains(Move(6, 2, Rect(x: 3630, y: 0, w: 640, h: 720))))
+        expect(o2.moves.contains(Move(5, 2, Rect(x: 3630, y: 720, w: 640, h: 720))))
+        expect(o2.moves.count == 2)
+    }
+
+    func testMovedWindowBecomesFree() {
+        // 5 per Maus/Raycast mitten auf den Bildschirm gezogen → frei, 6 rückt nach
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[], [], [[5], [6]]])])
+        let ws = [w(5, 2, 2400, 200, 640, 720), w(6, 2, 3630, 720, 640, 720)]
+        var p = Planner(scene(ws), m)
+        let o = p.reconcile(previous: [5: 2, 6: 2])
+        expect(!o.model.contains(5))
+        expect(o.moves == [Move(6, 2, Rect(x: 3630, y: 0, w: 640, h: 1440))])
+        // nur senkrecht verändert (Mindesthöhe, Stapel gezogen): bleibt im Modell, nichts erzwingen
+        let ws2 = [w(5, 2, 3630, 0, 640, 900), w(6, 2, 3630, 720, 640, 720)]
+        var q = Planner(scene(ws2), m)
+        let o2 = q.reconcile(previous: [5: 2, 6: 2])
+        expect(o2.moves == [] && o2.model == m)
+    }
+
+    func testOtherDisplayLeavesColumn() {
+        // Teams (2) vom Laptop rechts auf den externen Monitor geschoben → Laptop links füllt den Bildschirm
+        let m = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1]], [[2]]])])
+        let ws = [w(1, 1, 0, 0, 855, 1112), w(2, 2, 2000, 100, 855, 1112)]
+        var p = Planner(scene(ws), m)
+        let o = p.reconcile(previous: [1: 1, 2: 1])
+        expect(o.moves == [Move(1, 1, Rect(x: 0, y: 0, w: 1710, h: 1112))])
+        expect(o.model.layouts["L10"]?.ids == [])
+    }
+
+    func testLaptopStackHalfAndFill() {
+        // links Stapel 1/2, rechts 3: 2 geschlossen → 1 volle Höhe, keine Füllung
+        let m = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1], [2]], [[3]]])])
+        let ws = [w(1, 1, 0, 0, 855, 556), w(3, 1, 855, 0, 855, 1112)]
+        var p = Planner(scene(ws), m)
+        let o = p.reconcile(previous: [1: 1, 2: 1, 3: 1])
+        expect(o.moves == [Move(1, 1, Rect(x: 0, y: 0, w: 855, h: 1112))])
+        // rechts Zweierstapel 2/3, links 1 geschlossen → 2 und 3 in voller Breite übereinander, danach frei
+        let m2 = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1]], [[2], [3]]])])
+        let ws2 = [w(2, 1, 855, 0, 855, 556), w(3, 1, 855, 556, 855, 556)]
+        var q = Planner(scene(ws2), m2)
+        let o2 = q.reconcile(previous: [1: 1, 2: 1, 3: 1])
+        expect(o2.moves == [Move(2, 1, Rect(x: 0, y: 0, w: 1710, h: 556)), Move(3, 1, Rect(x: 0, y: 556, w: 1710, h: 556))])
+        expect(o2.model.layouts["L10"]?.ids == [])
+        // Space gewechselt: beide Spalten unsichtbar → nichts füllen
+        var r = Planner(scene([], existing: [1, 2, 3]), m2)
+        let o3 = r.reconcile(previous: [1: 1, 2: 1, 3: 1])
+        expect(o3.moves == [] && o3.model == m2)
+    }
+
+    func testSettlingAndDriftAreLeftAlone() {
+        // Ghostty 8 px schmaler als verlangt (Zeichenraster): bleibt, wie es ist
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[], [[4]], []])])
+        var p = Planner(scene([w(4, 2, 2350, 0, 1272, 1440)]), m)
+        expect(p.reconcile(previous: [4: 2]).moves == [])
+        // gerade von uns gesetzt und noch unterwegs: nicht als Verschiebung werten
+        var q = Planner(scene([w(4, 2, 2000, 100, 900, 700)]), m)
+        let o = q.reconcile(previous: [4: 2], settling: [4])
+        expect(o.model == m && o.moves == [])
+    }
+}
+
 struct EngineTests {
     // erfundene Anordnung: Laptop 1710×1112, externer Monitor 2560×1440 rechts daneben
     let laptop = Display(index: 1, uuid: "BUILTIN", frame: Rect(x: 0, y: 0, w: 1710, h: 1112))
@@ -492,6 +590,13 @@ modelTests.testRemoveCollapsesSlots()
 modelTests.testJSONRoundTrip()
 modelTests.testMigrationFromTwelfths()
 modelTests.testAdoptExistingFromGeometry()
+let reconcileTests = ReconcileTests()
+reconcileTests.testClosedWindowColumnMovesUp()
+reconcileTests.testHiddenWindowReturnsToItsSlot()
+reconcileTests.testMovedWindowBecomesFree()
+reconcileTests.testOtherDisplayLeavesColumn()
+reconcileTests.testLaptopStackHalfAndFill()
+reconcileTests.testSettlingAndDriftAreLeftAlone()
 let engineTests = EngineTests()
 engineTests.testGridRect()
 engineTests.testNewWindowGoesBottomOfCenterStack()

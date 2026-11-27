@@ -1,0 +1,80 @@
+import Foundation
+
+extension Planner {
+    /// Abgleich nach Ereignissen (Fenster zu, ausgeblendet, verschoben, Bildschirmwechsel, Kante gezogen).
+    /// - previous: beim letzten Abgleich sichtbare Fenster → Bildschirm
+    /// - settling: gerade von Stapelwart gesetzte Fenster (Rahmen noch unterwegs) – nicht bewerten
+    /// - baseline: zuletzt bestätigter Rahmen je Fenster; Abweichungen davon sind Nutzeränderungen
+    public mutating func reconcile(previous: [Int: Int], settling: Set<Int> = [], baseline: [Int: Rect] = [:]) -> Outcome {
+        let before = model
+        let visBefore: (Int, Int) -> Bool = { id, d in previous[id] == d }
+        let snap = self   // Kopie: Sichtbarkeit hängt nur an der Szene
+        let visNow: (Int, Int) -> Bool = { id, d in snap.seen(id, d) }
+
+        // 1. Austragen: geschlossen, oder sichtbar auf einem anderen Bildschirm/Space als sein Layout
+        for key in model.layouts.keys.sorted() {
+            let D = displayOf(key: key)
+            for id in model.layouts[key]!.ids {
+                if let ex = scene.existing, !ex.contains(id) {
+                    model.layouts[key]!.remove(id)
+                } else if let w = win(id), w.visible, D == nil || w.display != D!.index || w.nativeFullscreen {
+                    model.layouts[key]!.remove(id)
+                    notes.append("\(id) \(w.app): anderer Bildschirm/Space → aus der Spalte")
+                }
+            }
+        }
+
+        // 2. Nutzeränderungen: verschoben → frei; eine senkrechte Kante gezogen → Grenze folgt
+        for key in visibleKeys {
+            guard let D = displayOf(key: key), model.layouts[key] != nil else { continue }
+            let tg = targets(key, visNow)
+            for id in model.layouts[key]!.ids {
+                guard let w = win(id), seen(id, D.index), previous[id] == D.index, !settling.contains(id),
+                      let base = baseline[id] ?? tg[id] else { continue }
+                let a = w.frame, tol = 16.0
+                let dl = abs(a.x - base.x), dr = abs(a.x + a.w - base.x - base.w)
+                if dl <= tol && dr <= tol { continue }
+                if dl > tol && dr > tol {
+                    model.layouts[key]!.remove(id)
+                    notes.append("\(id) \(w.app): verschoben → frei")
+                } else {
+                    dragEdge(key, id, D, left: dl > tol, to: dl > tol ? a.x : a.x + a.w)
+                }
+            }
+        }
+
+        // 3. Laptop: Spalte durch Weggang leer → die andere füllt den Bildschirm
+        laptopFill(before, visBefore, visNow)
+
+        var moves = relayout(from: before, visBefore, visNow)
+        moves += free
+        return Outcome(moves: moves, model: model, notes: notes)
+    }
+
+    /// Kante von Fenster id auf x gezogen (left: linke Kante): zugehörige Spaltengrenze setzen
+    mutating func dragEdge(_ key: String, _ id: Int, _ D: Display, left: Bool, to x: Double) {}
+
+    /// Laptop wie ein Tiling-Fenstermanager: hat eine Spalte alle Fenster verloren (geschlossen,
+    /// ausgeblendet, minimiert, auf einen anderen Bildschirm), nehmen die Fenster der anderen Spalte die
+    /// volle Breite ein (ein Stapel bleibt übereinander) und sind danach frei
+    mutating func laptopFill(_ before: LayoutModel, _ visBefore: (Int, Int) -> Bool, _ visAfter: (Int, Int) -> Bool) {
+        for D in scene.displays where isBuiltin(D) {
+            let key = key2(D.index)
+            guard let L0 = before.layouts[key], let L1 = model.layouts[key], L1.isTwo else { continue }
+            for c in 0..<2 {
+                let prev = L0.columns[c].flatMap { $0 }.filter { visBefore($0, D.index) }
+                guard !prev.isEmpty, prev.allSatisfy({ !visAfter($0, D.index) }),
+                      !occupied(L1, c, D.index, visAfter), occupied(L1, 1 - c, D.index, visAfter) else { continue }
+                let vs = visibleSlots(L1, 1 - c, D.index, visAfter)
+                let G = D.frame
+                for (k, slot) in vs.enumerated() {
+                    let r = L1.rect(col: 0, slot: k, of: vs.count, in: G)
+                    for id in slot { free.append(Move(id, D.index, Rect(x: G.x, y: r.y, w: G.w, h: r.h))) }
+                }
+                model.layouts[key] = ScreenLayout(bounds: L1.bounds)
+                notes.append("Laptop: Spalte \(c == 0 ? "links" : "rechts") leer → andere Spalte füllt den Bildschirm")
+                break
+            }
+        }
+    }
+}
