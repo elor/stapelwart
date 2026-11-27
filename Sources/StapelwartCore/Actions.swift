@@ -58,7 +58,7 @@ extension Planner {
                                w: (G.w / 2).rounded(), h: (G.h / 2).rounded()))
         default:
             guard let idx = Planner.positions.firstIndex(of: action) else { return }
-            if land { stackpos(f, idx % 3, top: idx / 3 == 0) } else { eights(f, action) }
+            if land { stackpos(f, idx % 3, top: idx / 3 == 0, half: idx % 3 != 1) } else { eights(f, action) }
         }
     }
 
@@ -86,15 +86,17 @@ extension Planner {
 
     /// Spalte c als Stapel: oben auflegen oder unten einreihen; alle teilen die Höhe.
     /// Liegt das Fenster schon an diesem Ende der gestapelten Spalte: Breite umschalten.
-    /// fresh: ohne andere Spaltenfenster mit Standardbreiten beginnen
-    mutating func stackpos(_ f: Window, _ c: Int, top: Bool, fresh: Bool = true) {
+    /// fresh: ohne andere Spaltenfenster mit Standardbreiten beginnen.
+    /// half: Fenster in einer sonst leeren Spalte nimmt nur seine Hälfte ein, die andere bleibt frei
+    /// (Seitentasten tl/tr/bl/br); ein freier Platz am Einfügeende wird gefüllt statt ein neuer angelegt
+    mutating func stackpos(_ f: Window, _ c: Int, top: Bool, fresh: Bool = true, half: Bool = false) {
         let key = key3, E = ext
         var L = model.layouts[key] ?? .three()
         if let loc = L.locate(f.id), loc.col == c, seen(f.id, E.index) {
             if placing { return }   // liegt schon in seiner Spalte
             let vs = visibleSlots(L, c, E.index, seen)
             let i = vs.firstIndex { $0.contains(f.id) }
-            if vs.allSatisfy({ $0.count == 1 }) && i == (top ? 0 : vs.count - 1) {
+            if vs.allSatisfy({ $0.count <= 1 }) && i == (top ? 0 : vs.count - 1) {
                 L.bounds = toggled(L.bounds, c)
                 model.layouts[key] = L
                 return
@@ -105,7 +107,15 @@ extension Planner {
         model.remove(f.id)
         L = model.layouts[key]!
         L.columns[c] = L.columns[c].flatMap { $0.count > 1 ? $0.map { [$0] } : [$0] }   // aufgelöste Mitte neu stapeln
-        if top { L.columns[c].insert([f.id], at: 0) } else { L.columns[c].append([f.id]) }
+        let alone = !occupied(L, c, E.index, seen)
+        if half && alone {
+            let ghosts = L.columns[c].filter { !$0.isEmpty }   // ausgeblendete Fenster behalten ihren Eintrag
+            L.columns[c] = (top ? [[f.id], []] : [[], [f.id]]) + ghosts
+        } else if top {
+            if L.columns[c].first?.isEmpty == true { L.columns[c][0] = [f.id] } else { L.columns[c].insert([f.id], at: 0) }
+        } else {
+            if L.columns[c].last?.isEmpty == true { L.columns[c][L.columns[c].count - 1] = [f.id] } else { L.columns[c].append([f.id]) }
+        }
         model.layouts[key] = L
         if f.display != E.index { override[f.id] = E.index }
     }
@@ -136,6 +146,11 @@ extension Planner {
                 var b = L.bounds
                 let v = fc == 0 ? b[0] : 1 - b[1]
                 let nv: Double
+                if fc == c, L.columns[fc].contains(where: \.isEmpty) {
+                    // Fenster hält nur eine Hälfte frei: erst die ganze Spalte einnehmen
+                    model.layouts[key3]!.columns[fc] = L.columns[fc].filter { !$0.isEmpty }
+                    return
+                }
                 if fc == c { nv = v > 0.25 + eps ? 0.25 : 1.0 / 3 }
                 else if v < 1.0 / 3 - eps { nv = [0.25, 1.0 / 3].first { $0 > v + eps }! }
                 else { stackpos(f, c, top: false); return }
@@ -303,6 +318,11 @@ extension Planner {
             guard fcol != c else { return }
             L.remove(f.id)
             L.columns[c] = joinFront(f.id, L.columns[c])
+            model.layouts[key] = L
+            return
+        }
+        if c == fcol, L.columns[fcol].contains(where: \.isEmpty) {   // freie Hälfte: erst die ganze Spalte
+            L.columns[fcol] = L.columns[fcol].filter { !$0.isEmpty }
             model.layouts[key] = L
             return
         }

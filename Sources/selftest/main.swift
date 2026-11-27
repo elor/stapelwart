@@ -448,7 +448,38 @@ struct PlannerTests {
         expect(approx(run([w(2, 2, 1710, 0, 427, 1440)], ext3([1.0 / 6, 5.0 / 6], [[[2]], [], []]), focus: 2, "tl").model.layouts["11"]?.bounds, [0.25, 5.0 / 6]))
         // ohne andere Spaltenfenster: Standardbreiten
         let f = run([w(9, 2, 2000, 300, 900, 700)], ext3([1.0 / 3, 5.0 / 6], [[], [], []]), focus: 9, "tl")
-        expect(approx(f.model.layouts["11"]?.bounds, [0.25, 0.75]) && f.moves == [Move(9, 2, left)])
+        expect(approx(f.model.layouts["11"]?.bounds, [0.25, 0.75]) && f.moves == [Move(9, 2, top(left))])
+    }
+
+    func testSideKeysKeepHalfFree() {
+        // tr in leere rechte Spalte: obere Hälfte, unten bleibt frei
+        let ws = [w(4, 2, 2350, 0, 1280, 1440), w(9, 2, 2000, 300, 900, 700)]
+        let o = run(ws, ext3([[], [[4]], []]), focus: 9, "tr")
+        expect(o.moves == [Move(9, 2, top(right))] && o.model.layouts["11"]?.columns[2] == [[9], []])
+        // erneuter Druck auf tr: Breite wechselt, Hälfte bleibt frei
+        let o2 = run([ws[0], w(9, 2, 3630, 0, 640, 720)], o.model, focus: 9, "tr")
+        expect(approx(o2.model.layouts["11"]?.bounds, [0.25, 2.0 / 3]) && o2.model.layouts["11"]?.columns[2] == [[9], []])
+        // br auf ein anderes Fenster: füllt die freie untere Hälfte
+        let o3 = run([ws[0], w(9, 2, 3630, 0, 640, 720), w(8, 2, 2000, 300, 900, 700)], o.model, focus: 8, "br")
+        expect(o3.moves == [Move(8, 2, bottom(right))] && o3.model.layouts["11"]?.columns[2] == [[9], [8]])
+        // br auf das obere Fenster selbst: wechselt in die untere Hälfte
+        let o4 = run([ws[0], w(9, 2, 3630, 0, 640, 720)], o.model, focus: 9, "br")
+        expect(o4.moves == [Move(9, 2, bottom(right))] && o4.model.layouts["11"]?.columns[2] == [[], [9]])
+        // → auf das halbe Fenster: ganze Spalte, erst danach wechselt die Breite
+        let o5 = run([ws[0], w(9, 2, 3630, 0, 640, 720)], o.model, focus: 9, "right")
+        expect(o5.moves == [Move(9, 2, right)] && o5.model.layouts["11"]?.columns[2] == [[9]])
+        expect(approx(run([ws[0], w(9, 2, 3630, 0, 640, 1440)], o5.model, focus: 9, "right").model.layouts["11"]?.bounds, [0.25, 2.0 / 3]))
+        // → auf ein freies Fenster: ganze Spalte (keine freie Hälfte)
+        expect(run(ws, ext3([[], [[4]], []]), focus: 9, "right").moves == [Move(9, 2, right)])
+        // Mitte (tc) bleibt voll hoch
+        expect(run([w(9, 2, 2000, 300, 900, 700)], LayoutModel(), focus: 9, "tc").moves == [Move(9, 2, mid)])
+        // bl auf dem Laptop-Fenster holt es nach extern: untere Hälfte
+        let lap = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1]], []])])
+        expect(run([w(1, 1, 0, 0, 855, 1112)], lap, focus: 1, "bl").moves.first == Move(1, 2, bottom(left)))
+        // Laptop: q2 (rechts oben, unten frei), → auf das Fenster → ganze Spalte
+        let q = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1]], [[2], []]])])
+        let o6 = run([w(1, 1, 0, 0, 855, 1112), w(2, 1, 855, 0, 855, 556)], q, focus: 2, "right")
+        expect(o6.moves == [Move(2, 1, rhalf)] && o6.model.layouts["L10"]?.columns[1] == [[2]])
     }
 
     func testSideArrows() {
@@ -516,7 +547,7 @@ struct PlannerTests {
         let m4 = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1]], [[2]]])])
         let o4 = run([w(1, 1, 0, 0, 855, 1112), w(2, 1, 855, 0, 855, 1112)], m4, focus: 1, "tl")
         expect(o4.moves.contains(Move(2, 1, laptop.frame)) && o4.moves.first?.id == 1)
-        expect(o4.model.layouts["L10"]?.ids == [] && o4.model.layouts["11"]?.columns[0] == [[1]])
+        expect(o4.model.layouts["L10"]?.ids == [] && o4.model.layouts["11"]?.columns[0] == [[1], []])
     }
 
     func testMaximize() {
@@ -622,6 +653,7 @@ reconcileTests.testMassFreeIsIgnored()
 let plannerTests = PlannerTests()
 plannerTests.testNewWindows()
 plannerTests.testStackKeysAndCycling()
+plannerTests.testSideKeysKeepHalfFree()
 plannerTests.testSideArrows()
 plannerTests.testLaptopPinAndDistribute()
 plannerTests.testLaptopStacks()

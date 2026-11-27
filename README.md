@@ -88,10 +88,10 @@ ignore System Settings
 
 | Action                       | External monitor                                                                                                                                                                             | Laptop screen                                                                           |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `tl` `tc` `tr`               | on top of the left / center / right stack<br>again: column width ¼ ↔ ⅓ (center ½ → ⅓ → ⅔)                                                                                                    | same, if there is no external monitor                                                   |
-| `bl` `bc` `br`               | below the left / center / right stack<br>again: as above                                                                                                                                     | same, if there is no external monitor                                                   |
+| `tl` `tc` `tr`               | on top of the left / center / right stack; alone in a side column: top half only, the bottom stays free for the next window<br>again: column width ¼ ↔ ⅓ (center ½ → ⅓ → ⅔)               | same, if there is no external monitor                                                   |
+| `bl` `bc` `br`               | below the left / center / right stack; alone in a side column: bottom half only<br>again: as above                                                                                            | same, if there is no external monitor                                                   |
 | `center`                     | bottom of the center stack<br>again: center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙                                                                                                                 | same, if there is no external monitor                                                   |
-| `left` `right`               | not in a side column: bottom of that column<br>in a side column: toward its own edge shrinks (¼ ↔ ⅓, small → large), toward the other side grows, already large → into the other side column | same rule with ⅓ / ½ / ⅔; the other side follows; other side empty → moves over         |
+| `left` `right`               | not in a side column: bottom of that column<br>in a side column: toward its own edge first takes the whole column height (if half of it is free), then shrinks (¼ ↔ ⅓, small → large), toward the other side grows, already large → into the other side column | same rule with ⅓ / ½ / ⅔ (half-height window: whole column first); the other side follows; other side empty → moves over |
 | `maximize`                   | in the center stack: unstack, all full height, focused window in front; side column or floating: into the center at full height<br>again (full-height center window): full screen            | full screen; from the two-column split: the other column's windows too                  |
 | `first-fourth` `last-fourth` | into the left / right column, which becomes ⅙ wide; neighbours follow                                                                                                                        | left / right column at ¼, the other side gets ¾                                         |
 | `float-center`               | center on the window's screen, size kept; the window floats (no column) until another key places it                                                                                          | same                                                                                    |
@@ -100,14 +100,16 @@ ignore System Settings
 
 Automatic, no key needed:
 
-- column edge dragged with the mouse → the column boundary follows (any width; each column stays ≥ 8%); stacked siblings and the neighbouring column follow live while you drag.
-- top/bottom edge of a stacked window dragged → the window above/below follows (each keeps ≥ 8% of the height); heights survive hiding and showing, and reset to equal when a key adds, removes or reorders windows of that column Keys cycle on from there to the nearest preset in the pressed direction
+- column edge dragged with the mouse → the column boundary follows (any width; each column stays ≥ 8%); stacked siblings and the neighbouring column follow live while you drag. Keys cycle on from there to the nearest preset in the pressed direction
+- top/bottom edge of a stacked window dragged → the window above/below follows (each keeps ≥ 8% of the height); heights survive hiding and showing, and reset to equal when a key adds, removes or reorders windows of that column
 - closed or hidden windows → the rest of the column moves up; hidden windows return to their place when shown again
 - moved windows (mouse, Raycast) → leave their column and float freely, the old column closes the gap; the next key press places them again
 - new windows on the external monitor → bottom of the center stack, unless they already sit in a column
 - new windows on the MacBook → a free column; the other window moves to the other side
 - MacBook column emptied by closing, hiding, minimizing or moving its window to the other screen → the other column fills the screen
 - the layout (column boundaries, which window sits where) lives in `~/.cache/stapelwart-layout.json`, so a restart keeps it
+- several windows "moved" at once (space switch, screen lock, display change) → not the user: nothing is released
+- a screen without any window in the layout, but windows sitting exactly in column positions (lost layout, Mac restarted) → the layout is rebuilt from where the windows are: boundaries, slots and heights
 - apps that refuse to get narrower → their minimum width is learned (`~/.cache/stapelwart-minw.json`) and treated like `minw`
 
 ## Diagnostics
