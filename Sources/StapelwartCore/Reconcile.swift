@@ -52,7 +52,21 @@ extension Planner {
     }
 
     /// Kante von Fenster id auf x gezogen (left: linke Kante): zugehörige Spaltengrenze setzen
-    mutating func dragEdge(_ key: String, _ id: Int, _ D: Display, left: Bool, to x: Double) {}
+    /// Grenzen bleiben mindestens `minColumn` voneinander und vom Rand entfernt; Kanten am Bildschirmrand
+    /// (ganz links, ganz rechts) gehören zu keiner Grenze und werden nicht übernommen
+    mutating func dragEdge(_ key: String, _ id: Int, _ D: Display, left: Bool, to x: Double) {
+        guard var L = model.layouts[key], let c = L.locate(id)?.col else { return }
+        let bi = left ? c - 1 : c
+        guard bi >= 0, bi < L.bounds.count else { return }
+        let m = Planner.minColumn, F = D.frame
+        let lo = bi == 0 ? m : L.bounds[bi - 1] + m
+        let hi = bi == L.bounds.count - 1 ? 1 - m : L.bounds[bi + 1] - m
+        let v = min(max((x - F.x) / F.w, lo), hi)
+        guard abs(v - L.bounds[bi]) * F.w >= 1 else { return }
+        notes.append("\(id) \(win(id)?.app ?? ""): Kante gezogen → Grenze \(bi + 1) \(String(format: "%.3f", L.bounds[bi])) → \(String(format: "%.3f", v))")
+        L.bounds[bi] = v
+        model.layouts[key] = L
+    }
 
     /// Laptop wie ein Tiling-Fenstermanager: hat eine Spalte alle Fenster verloren (geschlossen,
     /// ausgeblendet, minimiert, auf einen anderen Bildschirm), nehmen die Fenster der anderen Spalte die

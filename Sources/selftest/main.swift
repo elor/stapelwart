@@ -233,6 +233,50 @@ struct ReconcileTests {
         let o = q.reconcile(previous: [4: 2], settling: [4])
         expect(o.model == m && o.moves == [])
     }
+    func testEdgeDrag() {
+        // ¼|½|¼: links 2, Mitte 4, rechts 5/6
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[[2]], [[4]], [[5], [6]]])])
+        let base = [w(2, 2, 1710, 0, 640, 1440), w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 720), w(6, 2, 3630, 720, 640, 720)]
+        let all = [2: 2, 4: 2, 5: 2, 6: 2]
+        func drag(_ i: Int, _ nw: Window) -> Outcome {
+            var ws = base; ws[i] = nw
+            var p = Planner(scene(ws), m)
+            return p.reconcile(previous: all)
+        }
+        // rechte Kante von 2 auf 0,3 → Mitte zieht nach, 2 selbst bleibt
+        let o = drag(0, w(2, 2, 1710, 0, 768, 1440))
+        expect(approx(o.model.layouts["11"]?.bounds, [0.3, 0.75]))
+        expect(o.moves == [Move(4, 2, Rect(x: 2478, y: 0, w: 1152, h: 1440))])
+        // linke Kante der Mitte → linke Spalte folgt
+        let o2 = drag(1, w(4, 2, 2200, 0, 1430, 1440))
+        expect(approx(o2.model.layouts["11"]?.bounds, [490.0 / 2560, 0.75]))
+        expect(o2.moves == [Move(2, 2, Rect(x: 1710, y: 0, w: 490, h: 1440))])
+        // linke Kante von 5 (rechte Spalte) → Geschwister 6 und die Mitte folgen, Stapel bleibt
+        let o3 = drag(2, w(5, 2, 3500, 0, 770, 720))
+        expect(approx(o3.model.layouts["11"]?.bounds, [0.25, 1790.0 / 2560]))
+        expect(o3.moves.contains(Move(6, 2, Rect(x: 3500, y: 720, w: 770, h: 720))))
+        expect(o3.moves.contains(Move(4, 2, Rect(x: 2350, y: 0, w: 1150, h: 1440))))
+        expect(!o3.moves.contains { $0.id == 5 })
+        // zu weit gezogen → Mitte behält mindestens 8%
+        let o4 = drag(0, w(2, 2, 1710, 0, 2400, 1440))
+        expect(approx(o4.model.layouts["11"]?.bounds, [0.67, 0.75]))
+        // Kante am Bildschirmrand: keine Grenze, nichts erzwingen
+        let o5 = drag(0, w(2, 2, 1800, 0, 550, 1440))
+        expect(o5.moves == [] && o5.model == m)
+        // Ecke gezogen (Kante + Höhe): Grenze übernommen, Höhe kommt zurück
+        let o6 = drag(2, w(5, 2, 3500, 0, 770, 600))
+        expect(o6.moves.contains(Move(5, 2, Rect(x: 3500, y: 0, w: 770, h: 720))))
+        // Laptop ½|½: rechte Kante von 1 auf 1000
+        let lm = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1]], [[3]]])])
+        var p = Planner(scene([w(1, 1, 0, 0, 1000, 1112), w(3, 1, 855, 0, 855, 1112)]), lm)
+        let o7 = p.reconcile(previous: [1: 1, 3: 1])
+        expect(approx(o7.model.layouts["L10"]?.bounds, [1000.0 / 1710]))
+        expect(o7.moves == [Move(3, 1, Rect(x: 1000, y: 0, w: 710, h: 1112))])
+        // Basisrahmen statt Soll: eine App mit Mindestbreite liegt breiter, das ist keine Nutzeränderung
+        var q = Planner(scene([w(1, 1, 0, 0, 1000, 1112), w(3, 1, 855, 0, 855, 1112)]), lm)
+        let o8 = q.reconcile(previous: [1: 1, 3: 1], baseline: [1: Rect(x: 0, y: 0, w: 1000, h: 1112)])
+        expect(o8.moves == [] && o8.model == lm)
+    }
 }
 
 struct PlannerTests {
@@ -816,6 +860,7 @@ reconcileTests.testMovedWindowBecomesFree()
 reconcileTests.testOtherDisplayLeavesColumn()
 reconcileTests.testLaptopStackHalfAndFill()
 reconcileTests.testSettlingAndDriftAreLeftAlone()
+reconcileTests.testEdgeDrag()
 let plannerTests = PlannerTests()
 plannerTests.testNewWindows()
 plannerTests.testStackKeysAndCycling()

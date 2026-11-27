@@ -201,6 +201,6 @@ public struct Planner {
             if !L.ids.isEmpty || model.layouts[key] != nil { model.layouts[key] = L }
         }
         for D in scene.displays where isBuiltin(D) { infer(key2(D.index), D, .two()) }
-        if land { infer(key3, ext, .three()) }
+        if land && isExt { infer(key3, ext, .three()) }
     }
 }
