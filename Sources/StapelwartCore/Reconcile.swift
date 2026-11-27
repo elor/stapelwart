@@ -5,7 +5,11 @@ extension Planner {
     /// - previous: beim letzten Abgleich sichtbare Fenster → Bildschirm
     /// - settling: gerade von Stapelwart gesetzte Fenster (Rahmen noch unterwegs) – nicht bewerten
     /// - baseline: zuletzt bestätigter Rahmen je Fenster; Abweichungen davon sind Nutzeränderungen
-    public mutating func reconcile(previous: [Int: Int], settling: Set<Int> = [], baseline: [Int: Rect] = [:]) -> Outcome {
+    /// - touched: Fenster, für die macOS seit dem letzten Abgleich „verschoben/Größe geändert“ gemeldet hat;
+    ///   nur sie können vom Nutzer verändert sein (nil = alle prüfen). Fenster, die beim Space-Wechsel
+    ///   hereingleiten, melden nichts und werden so nicht fälschlich frei.
+    public mutating func reconcile(previous: [Int: Int], settling: Set<Int> = [], baseline: [Int: Rect] = [:],
+                                   touched: Set<Int>? = nil) -> Outcome {
         let before = model
         let visBefore: (Int, Int) -> Bool = { id, d in previous[id] == d }
         let snap = self   // Kopie: Sichtbarkeit hängt nur an der Szene
@@ -32,7 +36,8 @@ extension Planner {
         for key in visibleKeys {
             guard let D = displayOf(key: key), model.layouts[key] != nil else { continue }
             for id in model.layouts[key]!.ids {
-                guard let w = win(id), seen(id, D.index), previous[id] == D.index, !settling.contains(id),
+                guard touched?.contains(id) ?? true,
+                      let w = win(id), seen(id, D.index), previous[id] == D.index, !settling.contains(id),
                       let base = baseline[id] ?? priorTargets[id] else { continue }
                 if !userEdges(key, id, D, w.frame, base) {
                     model.layouts[key]!.remove(id)

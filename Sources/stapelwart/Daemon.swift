@@ -243,6 +243,8 @@ final class Daemon {
 
     /// zuletzt bestätigter Rahmen je Fenster: Abweichungen davon sind Nutzeränderungen
     var baseline: [Int: Rect] = [:]
+    /// Fenster mit gemeldeter Rahmenänderung (nicht von uns) seit dem letzten Abgleich
+    var touched: Set<Int> = []
     /// beim letzten Abgleich sichtbare Fenster → Bildschirm
     var lastSeen: [Int: Int] = [:]
 
@@ -390,7 +392,8 @@ final class Daemon {
         unlearnNarrower(snap)
         var p = planner(snap)
         let busy = settling
-        let o = p.reconcile(previous: lastSeen, settling: busy, baseline: baseline)
+        let o = p.reconcile(previous: lastSeen, settling: busy, baseline: baseline, touched: touched)
+        touched = []
         if !o.moves.isEmpty || o.model != model { log("abgleich (\(reason))") }
         commit(o, snap)
         // was nicht bewegt wurde und nicht unterwegs ist, gilt so, wie es jetzt liegt
@@ -507,6 +510,7 @@ final class Daemon {
         case kAXWindowMovedNotification, kAXWindowResizedNotification:
             guard let id = System.windowID(el) else { scheduleReconcile("Rahmen"); return }
             if let t = movedByUs[id], CFAbsoluteTimeGetCurrent() - t < 1.0 { return }
+            touched.insert(id)
             if note == kAXWindowResizedNotification && System.mouseDown && model.contains(id) { scheduleLiveDrag(id) }
             scheduleReconcile(note.replacingOccurrences(of: "AX", with: ""))
         default:
@@ -529,7 +533,14 @@ final class Daemon {
         }
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didHideApplicationNotification,
                      NSWorkspace.didUnhideApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
-            nc.addObserver(forName: name, object: nil, queue: .main) { _ in self.scheduleReconcile(name.rawValue) }
+            nc.addObserver(forName: name, object: nil, queue: .main) { _ in
+                // Space-Wechsel (auch Sperren/Entsperren): Fenster gleiten noch herein – erst danach abgleichen,
+                // sonst werden Zwischenlagen zu Basisrahmen
+                if name == NSWorkspace.activeSpaceDidChangeNotification {
+                    self.lastApply = max(self.lastApply, CFAbsoluteTimeGetCurrent() + 0.3)
+                }
+                self.scheduleReconcile(name.rawValue)
+            }
         }
     }
 

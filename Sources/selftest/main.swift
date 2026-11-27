@@ -340,6 +340,17 @@ struct ReconcileTests {
         var v = Planner(scene(ws), m)
         expect(v.dragPreview(5, baseline: Rect(x: 3630, y: 0, w: 640, h: 480))?.moves == [Move(6, 2, Rect(x: 3630, y: 600, w: 640, h: 360))])
     }
+    func testSpaceSwitchDoesNotFreeWindows() {
+        // Space-Wechsel: alle Fenster mitten in der Gleitanimation (x versetzt), keins hat „verschoben“ gemeldet
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[[1], [2]], [[4]], []])])
+        let ws = [w(1, 2, 1910, 0, 640, 720), w(2, 2, 1910, 720, 640, 720), w(4, 2, 2550, 0, 1280, 1440)]
+        var p = Planner(scene(ws), m)
+        let o = p.reconcile(previous: [1: 2, 2: 2, 4: 2], touched: [])
+        expect(o.model == m && o.moves == [])
+        // gemeldetes Fenster wird weiterhin bewertet
+        var q = Planner(scene(ws), m)
+        expect(!q.reconcile(previous: [1: 2, 2: 2, 4: 2], touched: [4]).model.contains(4))
+    }
 }
 
 struct PlannerTests {
@@ -578,6 +589,7 @@ reconcileTests.testSettlingAndDriftAreLeftAlone()
 reconcileTests.testEdgeDrag()
 reconcileTests.testDragPreview()
 reconcileTests.testRowDrag()
+reconcileTests.testSpaceSwitchDoesNotFreeWindows()
 let plannerTests = PlannerTests()
 plannerTests.testNewWindows()
 plannerTests.testStackKeysAndCycling()
