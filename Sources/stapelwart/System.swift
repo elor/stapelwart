@@ -143,6 +143,14 @@ enum System {
         return windowID(el)
     }
 
+    /// aktueller Rahmen eines Fensters über sein AX-Element (billig, ohne Momentaufnahme)
+    static func frame(_ el: AXUIElement) -> Rect? {
+        guard let pv: AXValue = axAttr(el, kAXPositionAttribute), let sv: AXValue = axAttr(el, kAXSizeAttribute) else { return nil }
+        var p = CGPoint.zero, sz = CGSize.zero
+        guard AXValueGetValue(pv, .cgPoint, &p), AXValueGetValue(sv, .cgSize, &sz) else { return nil }
+        return Rect(x: p.x, y: p.y, w: sz.width, h: sz.height)
+    }
+
     static var mouseDown: Bool { CGEventSource.buttonState(.combinedSessionState, button: .left) }
 
     /// Position + Größe so setzen, dass auch Ghostty beides übernimmt (wie yabai):

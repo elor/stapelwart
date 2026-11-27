@@ -359,6 +359,7 @@ final class Daemon {
             return
         }
         reconcileNeedsRerun = false
+        endLiveDrag()
         let snap = System.snapshot()
         refreshWatches(snap)
         var p = planner(snap)
@@ -378,19 +379,37 @@ final class Daemon {
     // MARK: Kante ziehen, live
 
     var liveDragPending = false
+    /// Momentaufnahme vom Beginn des Ziehens; je Schritt wird nur der Rahmen des gezogenen Fensters neu gelesen
+    var dragSnap: Snapshot?
+    var dragID: Int?
+    var dragSteps = 0, dragMillis = 0.0
 
-    /// während die Maustaste gedrückt ist, höchstens alle 50 ms Geschwister und Nachbarn nachziehen
+    /// während die Maustaste gedrückt ist, höchstens alle 20 ms Geschwister und Nachbarn nachziehen
     func scheduleLiveDrag(_ id: Int) {
         guard !liveDragPending else { return }
         liveDragPending = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
             self.liveDragPending = false
-            guard System.mouseDown else { return }   // losgelassen: der Abgleich übernimmt
-            let snap = System.snapshot()
+            guard System.mouseDown else { self.endLiveDrag(); return }   // losgelassen: der Abgleich übernimmt
+            let t0 = CFAbsoluteTimeGetCurrent()
+            if self.dragID != id || self.dragSnap == nil { self.dragSnap = System.snapshot(); self.dragID = id }
+            guard var snap = self.dragSnap, let i = snap.windows.firstIndex(where: { $0.model.id == id }),
+                  let el = snap.windows[i].element, let f = System.frame(el) else { return }
+            snap.windows[i].model.frame = f
             var p = self.planner(snap)
-            guard let o = p.dragPreview(id, baseline: self.baseline[id]), !o.moves.isEmpty else { return }
-            self.apply(o.moves, snap, live: true)
+            if let o = p.dragPreview(id, baseline: self.baseline[id]), !o.moves.isEmpty {
+                self.apply(o.moves, snap, live: true)
+                for m in o.moves { if let j = snap.windows.firstIndex(where: { $0.model.id == m.id }) { snap.windows[j].model.frame = m.frame } }
+            }
+            self.dragSnap = snap
+            self.dragSteps += 1
+            self.dragMillis += (CFAbsoluteTimeGetCurrent() - t0) * 1000
         }
+    }
+
+    func endLiveDrag() {
+        if dragSteps > 0 { log("kante live: \(dragSteps) Schritte, Ø \(Int(dragMillis / Double(dragSteps))) ms") }
+        dragSnap = nil; dragID = nil; dragSteps = 0; dragMillis = 0
     }
 
     /// neues Fenster: kurz warten (Rahmen steht noch nicht), dann einsortieren
