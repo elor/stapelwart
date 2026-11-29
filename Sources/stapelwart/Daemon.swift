@@ -391,6 +391,14 @@ final class Daemon {
     }
 
     func runReconcile(_ reason: String) {
+        // an der Titelleiste gezogen: nach dem Loslassen sofort ablegen (nicht erst die Vorschau abwarten), dann abgleichen
+        if moveDrag != nil {
+            if System.mouseDown {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { self.runReconcile(reason) }
+                return
+            }
+            _ = finishMoveDrag()
+        }
         // frühestens 0,5 s nach der letzten eigenen Verschiebung (Apps setzen Rahmen verzögert)
         let wait = lastApply + 0.5 - CFAbsoluteTimeGetCurrent()
         if wait > 0 {
@@ -403,6 +411,7 @@ final class Daemon {
         }
         reconcileNeedsRerun = false
         endLiveDrag()
+        moveDragRejected = nil
         let snap = System.snapshot()
         refreshWatches(snap)
         unlearnNarrower(snap)
@@ -456,6 +465,77 @@ final class Daemon {
     func endLiveDrag() {
         if dragSteps > 0 { log("kante live: \(dragSteps) Schritte, Ø \(Int(dragMillis / Double(dragSteps))) ms") }
         dragSnap = nil; dragID = nil; dragSteps = 0; dragMillis = 0
+    }
+
+    // MARK: Fenster an der Titelleiste ziehen, live
+
+    struct MoveDrag {
+        var id: Int
+        /// Momentaufnahme vom Beginn des Ziehens; Rahmen der nachgezogenen Fenster werden darin fortgeschrieben
+        var snap: Snapshot
+        /// Modell der zuletzt gezeigten Vorschau
+        var shown: LayoutModel?
+        var steps = 0
+    }
+    var moveDrag: MoveDrag?
+    /// Fenster, dessen Ziehen sich als Größenänderung herausgestellt hat (Kante links/oben): bis zum Loslassen kein Verschieben
+    var moveDragRejected: Int?
+
+    /// Spaltenfenster wird bei gedrückter Maustaste verschoben: alle 30 ms nachsehen, über welcher Spalte der
+    /// Zeiger steht, und dort schon Platz machen. Abgelegt wird beim Abgleich nach dem Loslassen.
+    func scheduleMoveDrag(_ id: Int) {
+        guard moveDrag == nil, moveDragRejected != id, dragID == nil, model.contains(id) else { return }
+        let snap = System.snapshot()
+        guard let w = snap.live(id), let base = baseline[id] else { return }
+        // nur echtes Verschieben: Größe unverändert (eine links/oben gezogene Kante verschiebt das Fenster auch)
+        guard abs(w.model.frame.w - base.w) <= 2, abs(w.model.frame.h - base.h) <= 2 else { moveDragRejected = id; return }
+        moveDrag = MoveDrag(id: id, snap: snap)
+        moveDragTick()
+    }
+
+    func moveDragTick() {
+        guard var d = moveDrag, System.mouseDown else { return }   // losgelassen: der Abgleich legt ab
+        if let i = d.snap.windows.firstIndex(where: { $0.model.id == d.id }), let el = d.snap.windows[i].element,
+           let f = System.frame(el) {
+            let o = d.snap.windows[i].model.frame
+            if abs(f.w - o.w) > 2 || abs(f.h - o.h) > 2 {   // doch eine Größenänderung: Vorschau zurücknehmen
+                moveDrag = nil; moveDragRejected = d.id
+                if let shown = d.shown {
+                    let p = planner(d.snap)
+                    let vis: (Int, Int) -> Bool = { id, disp in d.snap.live(id)?.model.display == disp }
+                    apply(p.restore(from: shown, vis).filter { $0.id != d.id }, d.snap, live: true)
+                }
+                return
+            }
+            d.snap.windows[i].model.frame = f
+        }
+        let pt = System.pointer
+        var p = planner(d.snap)
+        if let (o, _) = p.dragMove(d.id, x: pt.x, y: pt.y, shown: d.shown, drop: false), o.model != (d.shown ?? model) {
+            apply(o.moves, d.snap, live: true)
+            for m in o.moves {
+                if let j = d.snap.windows.firstIndex(where: { $0.model.id == m.id }) { d.snap.windows[j].model.frame = m.frame }
+            }
+            d.shown = o.model
+            d.steps += 1
+        }
+        moveDrag = d
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { self.moveDragTick() }
+    }
+
+    /// nach dem Loslassen: das gezogene Fenster dort einsortieren, wo der Zeiger steht. true = es wurde gezogen
+    func finishMoveDrag() -> Bool {
+        guard let d = moveDrag else { return false }
+        moveDrag = nil
+        let snap = System.snapshot()
+        let pt = System.pointer
+        var p = planner(snap)
+        guard let (o, placed) = p.dragMove(d.id, x: pt.x, y: pt.y, shown: d.shown, drop: true) else { return false }
+        log("gezogen \(describe(snap.live(d.id))) → " + (placed ? "abgelegt" : "kein Spaltenlayout, frei")
+            + (d.steps > 0 ? " (\(d.steps) Vorschauen)" : ""))
+        commit(o, snap)
+        if placed { touched.remove(d.id) }
+        return true
     }
 
     /// neues Fenster: kurz warten (Rahmen steht noch nicht), dann einsortieren
@@ -529,6 +609,7 @@ final class Daemon {
             if let t = movedByUs[id], CFAbsoluteTimeGetCurrent() - t < 1.0 { return }
             touched.insert(id)
             if note == kAXWindowResizedNotification && System.mouseDown && model.contains(id) { scheduleLiveDrag(id) }
+            if note == kAXWindowMovedNotification && System.mouseDown { scheduleMoveDrag(id) }
             scheduleReconcile(note.replacingOccurrences(of: "AX", with: ""))
         default:
             scheduleReconcile(note.replacingOccurrences(of: "AX", with: ""))

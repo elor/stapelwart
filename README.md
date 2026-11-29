@@ -113,7 +113,9 @@ Automatic, no key needed:
 - column edge dragged with the mouse → the column boundary follows (any width; each column stays ≥ 8%); stacked siblings and the neighbouring column follow live while you drag. Keys cycle on from there to the nearest preset in the pressed direction
 - top/bottom edge of a stacked window dragged → the window above/below follows (each keeps ≥ 8% of the height); heights survive hiding and showing, and reset to equal when a key adds, removes or reorders windows of that column
 - closed or hidden windows → the rest of the column moves up; hidden windows return to their place when shown again
-- moved windows (mouse, Raycast) → leave their column and float freely, the old column closes the gap; the next key press places them again
+- column window dragged by its title bar → it lands in the column where you drop it: on the upper half of a window above it, on the lower half below it, on a free half into that half; windows sharing one area (unstacked center, MacBook column) take it in front. While you drag, the target column already opens the slot. MacBook: a window alone in its column swaps sides with the other column, widths travel along. Floating windows stay floating when dragged; to float a column window use `float-center`
+  - tip: `defaults write -g NSWindowShouldDragOnGesture -bool true` makes macOS itself move a window when you hold ⌃⌘ and drag anywhere inside it – no need to aim for the title bar. Takes effect after restarting the app (or logging out and in); most apps support it, not all
+- windows moved by something else (Raycast, the app itself) or dropped on a screen without columns → leave their column and float freely, the old column closes the gap; the next key press places them again
 - new windows on the external monitor → bottom of the center stack, unless they already sit in a column
 - new windows on the MacBook → a free column; the other window moves to the other side
 - MacBook column emptied by closing, hiding, minimizing or moving its window to the other screen → the other column fills the screen

@@ -170,6 +170,9 @@ enum System {
         return ok ? !on : nil
     }
 
+    /// Mauszeiger in globalen Koordinaten (Ursprung oben links, wie die Fensterrahmen)
+    static var pointer: CGPoint { CGEvent(source: nil)?.location ?? .zero }
+
     static var mouseDown: Bool { CGEventSource.buttonState(.combinedSessionState, button: .left) }
 
     /// Position + Größe so setzen, dass auch Ghostty beides übernimmt (wie yabai):
