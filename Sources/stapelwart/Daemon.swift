@@ -284,6 +284,12 @@ final class Daemon {
     func run(_ action: String, focus: Int? = nil) {
         let t0 = CFAbsoluteTimeGetCurrent()
         let snap = System.snapshot()
+        if action == "fullscreen" {   // natives Vollbild: kein Platz im Modell, macOS macht den Rest
+            let w = (focus ?? snap.focusID).flatMap { snap.live($0) }
+            let on = w?.element.flatMap { System.toggleFullscreen($0) }
+            log("fullscreen \(describe(w)) → " + (on.map { $0 ? "an" : "aus" } ?? "nicht möglich"))
+            return
+        }
         var p = planner(snap, focus: focus)
         let o = p.decide(action)
         log("\(action) \(describe((focus ?? snap.focusID).flatMap { snap.live($0) }))")

@@ -4,9 +4,10 @@ extension Planner {
     public static let positions = ["tl", "tc", "tr", "bl", "bc", "br"]
     public static let actions = positions + ["center", "left", "right", "q1", "q2", "q3", "q4", "maximize",
                                              "first-fourth", "last-fourth", "float-center",
-                                             "to-macbook", "to-external", "wide-left", "wide-right", "restack", "new"]
+                                             "to-macbook", "to-external", "wide-left", "wide-right", "fullscreen", "restack", "new"]
 
     /// Aktion auf das Fokusfenster (für "new": das neue Fenster). "restack" setzt alle Spalten neu.
+    /// "fullscreen" (natives Vollbild, grüner Knopf) erledigt der Dienst selbst – hier ändert sie nichts.
     public mutating func decide(_ action: String) -> Outcome {
         let before = model
         let snap = self

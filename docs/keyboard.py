@@ -14,7 +14,7 @@ HL = {  # Taste → (Farbe, Aktion)
     ";": (C_STACK, "bl"), "'": (C_STACK, "bc"), "\\": (C_STACK, "br"),
     "U": (C_QUAD, "q1↖"), "I": (C_QUAD, "q2↗"), "J": (C_QUAD, "q3↙"), "K": (C_QUAD, "q4↘"),
     "space": (C_STACK, "center"), "←": (C_MOVE, "left"), "→": (C_MOVE, "right"),
-    "A": (C_MOVE, "1/4", "⇧span"), "S": (C_MOVE, "1/4", "⇧span"), "C": (C_MOVE, "float"),
+    "A": (C_MOVE, "1/4", "⇧span"), "S": (C_MOVE, "1/4", "⇧span"), "C": (C_MOVE, "float"), "F": (C_MOVE, "full"),
     "1": (C_SCREEN, "mac"), "9": (C_SCREEN, "mac"), "2": (C_SCREEN, "ext"), "0": (C_SCREEN, "ext"),
 }
 ROWS = [
@@ -32,7 +32,7 @@ LEGEND = [  # je Zeile zwei Einträge; Segmente: (Text, Code?) – Codes in Fest
     [(C_QUAD, [("quarters", 0)]),
      (C_MOVE, [("left", 1), (" ", 0), ("right", 1), (" ", 0), ("max", 1), ("imize", 0), (" ", 0), ("1/4", 1), (" first/last fourth (external: ", 0), ("1/6", 1), ("), ", 0), ("float", 1)])],
     [(C_SCREEN, [("mac", 1), ("/", 0), ("ext", 1), (" move to screen", 0)]),
-     (C_MOVE, [("⇧A", 1), ("/", 0), ("⇧S", 1), (" span across two columns", 0)])],
+     (C_MOVE, [("⇧A", 1), ("/", 0), ("⇧S", 1), (" span across two columns, ", 0), ("full", 1), (" screen (native)", 0)])],
 ]
 LEGEND_COL2 = 190   # x-Versatz der zweiten Spalte
 

@@ -146,6 +146,7 @@ public struct Config: Equatable, Sendable {
     ctrl + alt - a     : first-fourth  # ⌃⌥ A (left column: ⅙ external, ¼ MacBook)
     ctrl + alt - s     : last-fourth   # ⌃⌥ S (right column: ⅙ external, ¼ MacBook)
     ctrl + alt - c     : float-center  # ⌃⌥ C (center on this screen, window floats)
+    ctrl + alt - f     : fullscreen    # ⌃⌥ F (native full screen, like the green button; again: back)
 
     # wide: one window across two columns, its inner edge resizes against the remaining column
     ctrl + alt + shift - a : wide-left   # ⌃⌥⇧ A (left + center column)

@@ -163,6 +163,13 @@ enum System {
         return Rect(x: p.x, y: p.y, w: sz.width, h: sz.height)
     }
 
+    /// natives Vollbild umschalten (wie der grüne Knopf); liefert den neuen Zustand, nil = Fenster kann es nicht
+    static func toggleFullscreen(_ el: AXUIElement) -> Bool? {
+        guard let on: Bool = axAttr(el, "AXFullScreen") else { return nil }
+        let ok = AXUIElementSetAttributeValue(el, "AXFullScreen" as CFString, (!on) as CFBoolean) == .success
+        return ok ? !on : nil
+    }
+
     static var mouseDown: Bool { CGEventSource.buttonState(.combinedSessionState, button: .left) }
 
     /// Position + Größe so setzen, dass auch Ghostty beides übernimmt (wie yabai):
