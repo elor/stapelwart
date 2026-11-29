@@ -19,6 +19,24 @@ extension Planner {
         var priorTargets: [Int: Rect] = [:]
         for key in visibleKeys { priorTargets.merge(targets(key, visBefore)) { a, _ in a } }
 
+        // 0. Tab-Wechsel: native Tabs sind je ein eigenes Fenster, sichtbar ist nur das gewählte. Verschwindet ein
+        //    Modellfenster und taucht an genau seiner Stelle ein neues derselben App auf, übernimmt es dessen Platz –
+        //    sonst gälte die Spalte als leer (Laptop: die andere füllte den Bildschirm)
+        for key in visibleKeys {
+            guard let D = displayOf(key: key), model.layouts[key] != nil else { continue }
+            for id in model.layouts[key]!.ids where previous[id] == D.index && !seen(id, D.index) {
+                guard let ref = baseline[id] ?? priorTargets[id], let app = win(id)?.app ?? scene.windows.first(where: {
+                    previous[$0.id] == nil && eligible($0) && !model.contains($0.id) && $0.display == D.index && sameFrame($0.frame, ref)
+                })?.app else { continue }
+                guard let tab = scene.windows.first(where: {
+                    $0.app == app && previous[$0.id] == nil && eligible($0) && !$0.nativeFullscreen && !model.contains($0.id)
+                        && $0.display == D.index && sameFrame($0.frame, ref)
+                }) else { continue }
+                model.layouts[key]!.replace(id, with: tab.id)
+                notes.append("\(id) \(app): Tab gewechselt → \(tab.id) übernimmt den Platz")
+            }
+        }
+
         // 1. Austragen: geschlossen, oder sichtbar auf einem anderen Bildschirm/Space als sein Layout
         for key in model.layouts.keys.sorted() {
             let D = displayOf(key: key)
@@ -73,6 +91,11 @@ extension Planner {
         let before = model
         guard userEdges(loc.key, id, D, w.frame, base), model != before else { return nil }
         return Outcome(moves: relayout(from: before, vis, vis).filter { $0.id != id }, model: model)
+    }
+
+    /// gleiche Lage und Größe (Toleranz wie beim Kantenziehen)
+    func sameFrame(_ a: Rect, _ b: Rect) -> Bool {
+        max(abs(a.x - b.x), abs(a.y - b.y), abs(a.w - b.w), abs(a.h - b.h)) <= 16
     }
 
     /// Rahmen a gegenüber Basis base: je eine gezogene senkrechte Kante verschiebt die Spaltengrenze, je eine

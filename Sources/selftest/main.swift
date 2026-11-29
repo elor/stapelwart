@@ -208,6 +208,27 @@ struct ReconcileTests {
         expect(o.model.layouts["L10"]?.ids == [])
     }
 
+    func testTabSwitchKeepsSlot() {
+        // Laptop: Terminal (1) links, Browser (2) rechts. Neuer Tab im Terminal: Fenster 1 wird unsichtbar,
+        // Fenster 7 derselben App erscheint an derselben Stelle → 7 übernimmt den Platz, der Browser bleibt
+        let m = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1]], [[2]]])])
+        let base = [1: Rect(x: 0, y: 0, w: 855, h: 1112), 2: Rect(x: 855, y: 0, w: 855, h: 1112)]
+        var hidden = w(1, 1, 0, 0, 855, 1112, app: "T"); hidden.visible = false
+        var p = Planner(scene([w(7, 1, 0, 0, 855, 1112, app: "T"), hidden, w(2, 1, 855, 0, 855, 1112, app: "B")]), m)
+        let o = p.reconcile(previous: [1: 1, 2: 1], baseline: base)
+        expect(o.moves == [])
+        expect(o.model.layouts["L10"]?.columns == [[[7]], [[2]]])
+        // Tab geschlossen: 7 existiert nicht mehr, 1 ist wieder da
+        var q = Planner(scene([w(1, 1, 0, 0, 855, 1112, app: "T"), w(2, 1, 855, 0, 855, 1112, app: "B")], existing: [1, 2]), o.model)
+        let o2 = q.reconcile(previous: [7: 1, 2: 1], baseline: [7: base[1]!, 2: base[2]!])
+        expect(o2.moves == [])
+        expect(o2.model.layouts["L10"]?.columns == [[[1]], [[2]]])
+        // Fenster einer anderen App an derselben Stelle ist kein Tab: Spalte leer → Browser füllt
+        var r = Planner(scene([w(8, 1, 0, 0, 855, 1112, app: "X"), hidden, w(2, 1, 855, 0, 855, 1112, app: "B")]), m)
+        let o3 = r.reconcile(previous: [1: 1, 2: 1], baseline: base)
+        expect(o3.moves == [Move(2, 1, Rect(x: 0, y: 0, w: 1710, h: 1112))])
+    }
+
     func testLaptopStackHalfAndFill() {
         // links Stapel 1/2, rechts 3: 2 geschlossen → 1 volle Höhe, keine Füllung
         let m = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1], [2]], [[3]]])])
@@ -679,6 +700,7 @@ reconcileTests.testClosedWindowColumnMovesUp()
 reconcileTests.testHiddenWindowReturnsToItsSlot()
 reconcileTests.testMovedWindowBecomesFree()
 reconcileTests.testOtherDisplayLeavesColumn()
+reconcileTests.testTabSwitchKeepsSlot()
 reconcileTests.testLaptopStackHalfAndFill()
 reconcileTests.testSettlingAndDriftAreLeftAlone()
 reconcileTests.testEdgeDrag()

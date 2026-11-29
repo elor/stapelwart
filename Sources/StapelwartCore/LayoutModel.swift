@@ -50,6 +50,13 @@ public struct ScreenLayout: Codable, Equatable, Sendable {
         return (e[c], e[c + 1])
     }
 
+    /// Fenster old durch new ersetzen: gleicher Platz, gleiches Höhengewicht, gleiche Überbreite (Tab-Wechsel)
+    public mutating func replace(_ old: Int, with new: Int) {
+        for c in columns.indices { for k in columns[c].indices { columns[c][k] = columns[c][k].map { $0 == old ? new : $0 } } }
+        if wide != nil { for i in wide!.indices where wide![i].id == old { wide![i].id = new } }
+        if let g = weights?.removeValue(forKey: String(old)) { weights![String(new)] = g }
+    }
+
     /// Fenster austragen; ein dadurch leer gewordener Platz fällt weg (bewusst leere Plätze bleiben),
     /// eine Spalte nur aus leeren Plätzen ebenso
     @discardableResult
