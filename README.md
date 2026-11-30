@@ -131,7 +131,7 @@ Automatic, no key needed:
 - `make restart`, `make stop`, `make help`
 - `stapelwart --send ACTION`: run an action in the running service
 - `stapelwart --simulate DIR ACTION`: dry run on yabai-style JSON in `DIR`, layout in `DIR/layout.json`
-- `make test`: selftest
+- `make test`: selftest, including random sequences of keys and events checked against invariants (unique window IDs, column widths, targets on screen, idempotent and stable reconciliation); deeper search: `SELFTEST_SEEDS=3000 SELFTEST_STEPS=80 make test`, coverage: `SELFTEST_STATS=1`
 
 ## Limitations
 

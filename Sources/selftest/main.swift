@@ -44,5 +44,9 @@ plannerTests.testFourths()
 plannerTests.testMoveBetweenScreens()
 plannerTests.testFloatCenterAndQuarters()
 plannerTests.testRestackForcesTargets()
+// Umfang: SELFTEST_SEEDS / SELFTEST_STEPS (Standard 200 × 40, wenige Sekunden)
+let env = ProcessInfo.processInfo.environment
+PropertyTests().testRandomSequences(seeds: env["SELFTEST_SEEDS"].flatMap { Int($0) } ?? 200,
+                                    length: env["SELFTEST_STEPS"].flatMap { Int($0) } ?? 40)
 print("selftest: \(checks - failures)/\(checks) ok")
 if failures > 0 { exit(1) }
