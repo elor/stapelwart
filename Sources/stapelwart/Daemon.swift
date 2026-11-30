@@ -609,8 +609,9 @@ final class Daemon {
                 return
             }
             self.handledNew.insert(id)
-            // Standardplatz aus der Config (place <App> <Aktion>), sonst die allgemeine Regel
-            let action = self.config.placements[w.model.app] ?? "new"
+            // Standardplatz aus der Config (place <App> <Aktion>) nur fürs erste Fenster der App, sonst die allgemeine Regel
+            let others = snap.windows.contains { $0.model.app == w.model.app && $0.model.id != id && $0.model.standard && $0.model.closable }
+            let action = self.config.placement(for: w.model.app, otherWindowsOpen: others)
             var p = self.planner(snap, focus: id)
             p.placing = action != "new"
             let o = p.decide(action)

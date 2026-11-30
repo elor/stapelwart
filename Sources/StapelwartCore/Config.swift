@@ -24,8 +24,14 @@ public struct Config: Equatable, Sendable {
     public var hotkeys: [Hotkey] = []
     public var minWidths: [String: Double] = [:]
     public var ignoreNew: Set<String> = []
-    /// Standardplatz je App für neue Fenster: App → Aktion (z. B. Signal → tr)
+    /// Standardplatz je App für ihr erstes Fenster: App → Aktion (z. B. Signal → tr)
     public var placements: [String: String] = [:]
+
+    /// Aktion für ein neues Fenster: der place-Platz nur fürs erste Fenster der App (Outlook-Hauptfenster);
+    /// weitere Fenster (Termin, Mail) folgen der allgemeinen Regel „new“
+    public func placement(for app: String, otherWindowsOpen: Bool) -> String {
+        (otherWindowsOpen ? nil : placements[app]) ?? "new"
+    }
     /// Apps, die Stapelwart nie automatisch anfasst (nicht einsortieren, nicht mitzählen, nicht mitziehen)
     public var ignore: Set<String> = []
     /// Apps, deren schwebende Fenster (Ebene 1–3, z. B. Zooms geteilter Bildschirm) wie normale verwaltet werden
@@ -179,7 +185,7 @@ public struct Config: Equatable, Sendable {
     # don't put new windows of these apps into the center stack automatically
     # ignore-new Finder
 
-    # default place for new windows of an app (any action)
+    # default place for an app's first window (any action); further windows follow the general rule
     # place Signal tr
     # place Microsoft Outlook tl
 

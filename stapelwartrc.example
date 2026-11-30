@@ -41,7 +41,7 @@ minw Calendar 680
 # don't put new windows of these apps into the center stack automatically
 # ignore-new Finder
 
-# default place for new windows of an app (any action)
+# default place for an app's first window (any action); further windows follow the general rule
 # place Signal tr
 # place Microsoft Outlook tl
 

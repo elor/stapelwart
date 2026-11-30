@@ -33,6 +33,10 @@ struct ConfigTests {
         let c = Config.parse("place Signal tr\nplace Microsoft Outlook tl\nplace Foo fliegen\nplace Bar\n")
         expect(c.placements == ["Signal": "tr", "Microsoft Outlook": "tl"])
         expect(c.errors.count == 2)
+        // nur das erste Fenster der App (Outlook-Hauptfenster); Termin- und Mailfenster: allgemeine Regel
+        expect(c.placement(for: "Microsoft Outlook", otherWindowsOpen: false) == "tl")
+        expect(c.placement(for: "Microsoft Outlook", otherWindowsOpen: true) == "new")
+        expect(c.placement(for: "Ghostty", otherWindowsOpen: false) == "new")
     }
 
     func testManageFloating() {
