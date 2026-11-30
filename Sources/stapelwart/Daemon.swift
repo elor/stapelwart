@@ -19,14 +19,10 @@ final class Daemon {
     var reconcilePending = false
     /// neue Fenster, die schon einsortiert wurden (ein Durchgang je Fenster)
     var handledNew: Set<Int> = []
-    /// eigene Verschiebungen: Fenster-ID → Zeitpunkt; deren AX-Ereignisse (verschoben/Größe)
-    /// eine Sekunde ignorieren, sonst rennt der Abgleich gegen langsame Apps (Spotify, Finder)
-    var movedByUs: [Int: CFAbsoluteTime] = [:]
-    var lastApply: CFAbsoluteTime = 0
-    /// laufende Nummer der letzten Verschiebung je Fenster: die Nachkontrolle einer älteren
-    /// Verschiebung darf ein inzwischen neu gesetztes Fenster nicht auf ihr altes Ziel zurücksetzen
-    var moveGen: [Int: Int] = [:]
-    var genCounter = 0
+    /// Buchführung zwischen den Abgleichen (Basisrahmen, gemeldete Fenster, eigene Verschiebungen,
+    /// Nachkontrolle, Mindestbreiten) – im Kern, damit der Simulator im Selbsttest dieselbe Logik prüft
+    var session = Session()
+    var now: Double { CFAbsoluteTimeGetCurrent() }
     var reconcileNeedsRerun = false
     var configSource: DispatchSourceFileSystemObject?
 
@@ -65,6 +61,7 @@ final class Daemon {
         }
         let trusted = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
         log("start pid=\(ProcessInfo.processInfo.processIdentifier) bedienungshilfen=\(trusted ? "ja" : "NEIN – Freigabe nötig")")
+        loadLearned()
         loadConfig()
         watchConfig()
         installHotkeyHandler()
@@ -75,8 +72,7 @@ final class Daemon {
         let snap = System.snapshot()
         refreshWatches(snap)
         loadModel(snap)
-        for w in snap.windows { baseline[w.model.id] = w.model.frame }
-        remember(snap)
+        session.start(snap.windows.map(\.model))
         if !trusted {
             // Freigabe kommt später: einmal pro Sekunde prüfen, dann Beobachter neu aufsetzen (kein Fenster-Polling)
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { t in
@@ -102,6 +98,7 @@ final class Daemon {
         if config.minWidths.isEmpty { config.minWidths = ["Calendar": 680] }
         for e in config.errors { log("config FEHLER \(e)") }
         System.floatingApps = config.manageFloating
+        session.configMinWidths = config.minWidths
         log("config geladen: \(config.hotkeys.count) Hotkeys, minw \(config.minWidths), ignore \(config.ignore.sorted()), ignore-new \(config.ignoreNew.sorted()), manage-floating \(config.manageFloating.sorted())")
     }
 
@@ -177,37 +174,25 @@ final class Daemon {
     // MARK: Mindestbreiten (Config + gelernt)
 
     lazy var learnedURL = home.appendingPathComponent(".cache/stapelwart-minw.json")
-    lazy var learned: [String: Double] = {
+
+    func loadLearned() {
         guard let d = try? Data(contentsOf: learnedURL),
-              let o = try? JSONSerialization.jsonObject(with: d) as? [String: Double] else { return [:] }
-        return o
-    }()
-
-    /// gelernte Mindestbreiten, Config-Einträge haben Vorrang
-    var minWidths: [String: Double] { learned.merging(config.minWidths) { _, cfg in cfg } }
-
-    /// Fenster blieb trotz zweitem Setzen breiter als verlangt → Mindestbreite der App merken
-    @discardableResult
-    func learnMinWidth(_ app: String, _ w: Double) -> Bool {
-        guard config.minWidths[app] == nil, w > (learned[app] ?? 0) + 1 else { return false }
-        learned[app] = w.rounded()
-        if let d = try? JSONSerialization.data(withJSONObject: learned, options: [.sortedKeys]) { try? d.write(to: learnedURL) }
-        log("minw gelernt: \(app) \(Int(w)) px")
-        return true
+              let o = try? JSONSerialization.jsonObject(with: d) as? [String: Double] else { return }
+        session.learned = o
     }
 
-    /// Nutzer zieht ein Fenster schmaler als seine gelernte Mindestbreite (Finder blendet dann die Sidebar aus):
-    /// der gelernte Wert war zu hoch → auf die beobachtete Breite senken
+    func saveLearned() {
+        if let d = try? JSONSerialization.data(withJSONObject: session.learned, options: [.sortedKeys]) { try? d.write(to: learnedURL) }
+    }
+
+    /// gelernte Mindestbreiten, Config-Einträge haben Vorrang
+    var minWidths: [String: Double] { session.minWidths }
+
+    /// schmaler gezogen als gelernt (Finder ohne Sidebar): gelernten Wert senken
     func unlearnNarrower(_ snap: Snapshot) {
-        var changed = false
-        for w in snap.windows {
-            let app = w.model.app
-            guard config.minWidths[app] == nil, let l = learned[app], w.model.frame.w < l - 1 else { continue }
-            learned[app] = w.model.frame.w.rounded()
-            changed = true
-            log("minw gesenkt: \(app) \(Int(l)) → \(Int(w.model.frame.w)) px (schmaler gezogen)")
-        }
-        if changed, let d = try? JSONSerialization.data(withJSONObject: learned, options: [.sortedKeys]) { try? d.write(to: learnedURL) }
+        let lowered = session.unlearnNarrower(snap.windows.map(\.model))
+        for (app, from, to) in lowered { log("minw gesenkt: \(app) \(Int(from)) → \(Int(to)) px (schmaler gezogen)") }
+        if !lowered.isEmpty { saveLearned() }
     }
 
     // MARK: Layoutmodell
@@ -249,22 +234,6 @@ final class Daemon {
             return "\(k) [\(b)] " + L.columns.map { $0.map { $0.map(String.init).joined(separator: "+") }.joined(separator: "/") }
                 .map { $0.isEmpty ? "–" : $0 }.joined(separator: " ¦ ")
         }.joined(separator: "; ")
-    }
-
-    /// zuletzt bestätigter Rahmen je Fenster: Abweichungen davon sind Nutzeränderungen
-    var baseline: [Int: Rect] = [:]
-    /// Fenster mit gemeldeter Rahmenänderung (nicht von uns) seit dem letzten Abgleich
-    var touched: Set<Int> = []
-    /// beim letzten Abgleich sichtbare Fenster → Bildschirm
-    var lastSeen: [Int: Int] = [:]
-
-    func remember(_ snap: Snapshot) {
-        lastSeen = Dictionary(snap.windows.map { ($0.model.id, $0.model.display) }, uniquingKeysWith: { a, _ in a })
-    }
-
-    var settling: Set<Int> {
-        let now = CFAbsoluteTimeGetCurrent()
-        return Set(movedByUs.filter { now - $0.value < 1.0 }.keys)
     }
 
     // MARK: Aktionen
@@ -310,16 +279,10 @@ final class Daemon {
 
     /// live: Vorschau beim Ziehen – nicht nachsetzen, nicht nachkontrollieren, nicht loggen
     func apply(_ moves: [Move], _ snap: Snapshot, live: Bool = false) {
-        let now = CFAbsoluteTimeGetCurrent()
-        if !moves.isEmpty { lastApply = now }
         var targets: [(LiveWindow, AXUIElement, Rect)] = []
         var liveJobs: [(LiveWindow, AXUIElement, Rect)] = []
-        var gens: [Int: Int] = [:]
+        let gens = session.sent(moves, now: now)
         for m in moves {
-            movedByUs[m.id] = now
-            genCounter += 1; moveGen[m.id] = genCounter; gens[m.id] = genCounter
-            baseline[m.id] = m.frame
-            lastSeen[m.id] = m.display
             guard let w = snap.live(m.id), let el = w.element else { if !live { log("  ✗ \(m) (Fenster ohne AX)") }; continue }
             if live { liveJobs.append((w, el, m.frame)); continue }
             let ok = System.setFrame(el, pid: w.pid, m.frame)
@@ -342,7 +305,7 @@ final class Daemon {
         let resized = targets.filter { abs($0.0.model.frame.w - $0.2.w) > 1 || abs($0.0.model.frame.h - $0.2.h) > 1 }
         if !resized.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                for (w, el, r) in resized where self.moveGen[w.model.id] == gens[w.model.id] {
+                for (w, el, r) in resized where self.session.isCurrent(w.model.id, gen: gens[w.model.id] ?? -1) {
                     _ = System.setFrame(el, pid: w.pid, r)
                 }
             }
@@ -354,27 +317,26 @@ final class Daemon {
     /// einmal neu setzen; was danach noch abweicht (Mindestgröße, langsame App), loggen und
     /// den tatsächlichen Rahmen als Basis übernehmen
     func verify(_ targets: [(LiveWindow, AXUIElement, Rect, Int)], retry: Bool) {
-        let current = targets.filter { moveGen[$0.0.model.id] == $0.3 }
+        let current = targets.filter { session.isCurrent($0.0.model.id, gen: $0.3) }
         guard !current.isEmpty else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            let now = System.snapshot()
+        DispatchQueue.main.asyncAfter(deadline: .now() + Session.verifyDelay) {
+            let snap = System.snapshot()
             var again: [(LiveWindow, AXUIElement, Rect, Int)] = []
             for (w, el, r, gen) in current {
-                guard self.moveGen[w.model.id] == gen else { continue }          // inzwischen neu gesetzt
-                guard let f = now.live(w.model.id)?.model.frame else { continue }   // inzwischen zu/ausgeblendet
-                self.baseline[w.model.id] = f
-                let off = max(abs(f.x - r.x), abs(f.y - r.y), abs(f.w - r.w), abs(f.h - r.h))
-                guard off > 40 else { continue }
-                if retry {
+                let f = snap.live(w.model.id)?.model.frame
+                switch self.session.check(id: w.model.id, app: w.model.app, target: r, gen: gen, observed: f, retry: retry, now: self.now) {
+                case .stale, .gone, .ok:
+                    continue
+                case let .retry(off):
                     self.log("  ↻ \(w.model.id) \(w.model.app) nicht übernommen (\(Int(off)) px) – setze erneut")
-                    self.movedByUs[w.model.id] = CFAbsoluteTimeGetCurrent()
                     _ = System.setFrame(el, pid: w.pid, r)
                     again.append((w, el, r, gen))
-                } else {
-                    self.log("  ≠ \(w.model.id) \(w.model.app) weicht \(Int(off)) px ab (x=\(Int(f.x)) y=\(Int(f.y)) w=\(Int(f.w)) h=\(Int(f.h)))")
-                    if f.w > r.w + 8, self.learnMinWidth(w.model.app, f.w) {   // App lässt sich nicht schmaler machen
-                        // mit der gelernten Breite neu setzen (bündig am Rand)
-                        if let m = self.planner(now).target(of: w.model.id) { self.apply([m], now) }
+                case let .deviates(off, learned):
+                    if let f { self.log("  ≠ \(w.model.id) \(w.model.app) weicht \(Int(off)) px ab (x=\(Int(f.x)) y=\(Int(f.y)) w=\(Int(f.w)) h=\(Int(f.h)))") }
+                    if let l = learned {   // App lässt sich nicht schmaler machen: mit der gelernten Breite neu setzen
+                        self.log("minw gelernt: \(w.model.app) \(Int(l)) px")
+                        self.saveLearned()
+                        if let m = self.planner(snap).target(of: w.model.id) { self.apply([m], snap) }
                     }
                 }
             }
@@ -400,7 +362,7 @@ final class Daemon {
             _ = finishMoveDrag()
         }
         // frühestens 0,5 s nach der letzten eigenen Verschiebung (Apps setzen Rahmen verzögert)
-        let wait = lastApply + 0.5 - CFAbsoluteTimeGetCurrent()
+        let wait = session.reconcileWait(now: now)
         if wait > 0 {
             DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self.runReconcile(reason) }
             return
@@ -416,17 +378,12 @@ final class Daemon {
         refreshWatches(snap)
         unlearnNarrower(snap)
         var p = planner(snap)
-        let busy = settling
-        let o = p.reconcile(previous: lastSeen, settling: busy, baseline: baseline, touched: touched)
-        touched = []
+        let input = session.reconcileInput(now: now)
+        let o = p.reconcile(previous: input.previous, settling: input.settling, baseline: input.baseline, touched: input.touched)
         if !o.moves.isEmpty || o.model != model { log("abgleich (\(reason))") }
         commit(o, snap)
         recoverLost(snap)
-        // was nicht bewegt wurde und nicht unterwegs ist, gilt so, wie es jetzt liegt
-        let moved = Set(o.moves.map(\.id))
-        for w in snap.windows where !moved.contains(w.model.id) && !busy.contains(w.model.id) { baseline[w.model.id] = w.model.frame }
-        remember(snap)
-        for m in o.moves { lastSeen[m.id] = m.display }
+        session.reconciled(snap.windows.map(\.model), moves: o.moves, settling: input.settling)
         reconcilePending = false
         if reconcileNeedsRerun { scheduleReconcile(reason + "+") }
     }
@@ -452,7 +409,7 @@ final class Daemon {
                   let el = snap.windows[i].element, let f = System.frame(el) else { return }
             snap.windows[i].model.frame = f
             var p = self.planner(snap)
-            if let o = p.dragPreview(id, baseline: self.baseline[id]), !o.moves.isEmpty {
+            if let o = p.dragPreview(id, baseline: self.session.baseline[id]), !o.moves.isEmpty {
                 self.apply(o.moves, snap, live: true)
                 for m in o.moves { if let j = snap.windows.firstIndex(where: { $0.model.id == m.id }) { snap.windows[j].model.frame = m.frame } }
             }
@@ -486,7 +443,7 @@ final class Daemon {
     func scheduleMoveDrag(_ id: Int) {
         guard moveDrag == nil, moveDragRejected != id, dragID == nil, model.contains(id) else { return }
         let snap = System.snapshot()
-        guard let w = snap.live(id), let base = baseline[id] else { return }
+        guard let w = snap.live(id), let base = session.baseline[id] else { return }
         // nur echtes Verschieben: Größe unverändert (eine links/oben gezogene Kante verschiebt das Fenster auch)
         guard abs(w.model.frame.w - base.w) <= 2, abs(w.model.frame.h - base.h) <= 2 else { moveDragRejected = id; return }
         moveDrag = MoveDrag(id: id, snap: snap)
@@ -534,7 +491,7 @@ final class Daemon {
         log("gezogen \(describe(snap.live(d.id))) → " + (placed ? "abgelegt" : "kein Spaltenlayout, frei")
             + (d.steps > 0 ? " (\(d.steps) Vorschauen)" : ""))
         commit(o, snap)
-        if placed { touched.remove(d.id) }
+        if placed { session.touched.remove(d.id) }
         return true
     }
 
@@ -606,8 +563,7 @@ final class Daemon {
             scheduleReconcile("zu")
         case kAXWindowMovedNotification, kAXWindowResizedNotification:
             guard let id = System.windowID(el) else { scheduleReconcile("Rahmen"); return }
-            if let t = movedByUs[id], CFAbsoluteTimeGetCurrent() - t < 1.0 { return }
-            touched.insert(id)
+            guard session.reported(id, now: now) else { return }   // eigene Verschiebung
             if note == kAXWindowResizedNotification && System.mouseDown && model.contains(id) { scheduleLiveDrag(id) }
             if note == kAXWindowMovedNotification && System.mouseDown { scheduleMoveDrag(id) }
             scheduleReconcile(note.replacingOccurrences(of: "AX", with: ""))
@@ -635,7 +591,7 @@ final class Daemon {
                 // Space-Wechsel (auch Sperren/Entsperren): Fenster gleiten noch herein – erst danach abgleichen,
                 // sonst werden Zwischenlagen zu Basisrahmen
                 if name == NSWorkspace.activeSpaceDidChangeNotification {
-                    self.lastApply = max(self.lastApply, CFAbsoluteTimeGetCurrent() + 0.3)
+                    self.session.spaceChanged(now: self.now)
                 }
                 self.scheduleReconcile(name.rawValue)
             }

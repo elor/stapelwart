@@ -1,0 +1,48 @@
+import Foundation
+import StapelwartCore
+
+struct SessionTests {
+    let r = Rect(x: 0, y: 0, w: 640, h: 720)
+
+    func testOwnMovesAreNotUserChanges() {
+        var s = Session()
+        let g = s.sent([Move(5, 2, r)], now: 10)
+        expect(s.baseline[5] == r && s.previous[5] == 2 && s.lastApply == 10)
+        expect(s.settling(now: 10.5) == [5] && s.settling(now: 11.1) == [])
+        expect(!s.reported(5, now: 10.4) && s.touched.isEmpty)       // eigene Verschiebung
+        expect(s.reported(5, now: 11.2) && s.touched == [5])          // danach: Nutzer/App
+        expect(s.isCurrent(5, gen: g[5]!))
+        s.sent([Move(5, 2, r)], now: 12)
+        expect(!s.isCurrent(5, gen: g[5]!))                            // überholt
+        expect(s.reconcileWait(now: 12.2) > 0 && s.reconcileWait(now: 12.6) <= 0)
+    }
+
+    func testCheckRetriesThenLearns() {
+        var s = Session()
+        let g = s.sent([Move(5, 2, r)], now: 0)[5]!
+        let wide = Rect(x: 0, y: 0, w: 770, h: 720)
+        expect(s.check(id: 5, app: "Outlook", target: r, gen: g, observed: r, retry: true, now: 0.3) == .ok)
+        expect(s.check(id: 5, app: "Outlook", target: r, gen: g, observed: wide, retry: true, now: 0.3) == .retry(off: 130))
+        expect(s.settling(now: 1.2) == [5])                            // Retry zählt als eigene Verschiebung
+        expect(s.check(id: 5, app: "Outlook", target: r, gen: g, observed: wide, retry: false, now: 0.6) == .deviates(off: 130, learned: 770))
+        expect(s.minWidths["Outlook"] == 770 && s.baseline[5] == wide)
+        // Config hat Vorrang, nichts lernen
+        var c = Session(configMinWidths: ["Outlook": 700])
+        let g2 = c.sent([Move(5, 2, r)], now: 0)[5]!
+        expect(c.check(id: 5, app: "Outlook", target: r, gen: g2, observed: wide, retry: false, now: 0.6) == .deviates(off: 130, learned: nil))
+        // überholt / verschwunden
+        expect(s.check(id: 5, app: "Outlook", target: r, gen: g - 1, observed: wide, retry: false, now: 1) == .stale)
+        expect(s.check(id: 5, app: "Outlook", target: r, gen: g, observed: nil, retry: false, now: 1) == .gone)
+    }
+
+    func testUnlearnAndReconcileBookkeeping() {
+        var s = Session(learned: ["Finder": 489])
+        let narrow = Window(id: 7, app: "Finder", display: 1, frame: Rect(x: 0, y: 0, w: 316, h: 1000))
+        expect(s.unlearnNarrower([narrow]).map(\.to) == [316] && s.minWidths["Finder"] == 316)
+        s.touched = [7]
+        let input = s.reconcileInput(now: 5)
+        expect(input.touched == [7] && s.touched.isEmpty)
+        s.reconciled([narrow], moves: [], settling: [])
+        expect(s.baseline[7] == narrow.frame && s.previous == [7: 1])
+    }
+}
