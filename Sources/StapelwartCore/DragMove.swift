@@ -14,7 +14,10 @@ extension Planner {
         guard model.contains(id), win(id) != nil else { return nil }
         let base = model
         let snap = self
-        let visBefore: (Int, Int) -> Bool = { snap.seen($0, $1) }
+        // vorher stand das gezogene Fenster dort, wo das Modell es führt – auch wenn es jetzt schon über einem
+        // anderen Bildschirm hängt; sonst schließt die alte Spalte ihre Lücke nicht
+        let home = base.locate(id).flatMap { displayOf(key: $0.key)?.index }
+        let visBefore: (Int, Int) -> Bool = { i, d in i == id && home != nil ? d == home : snap.seen(i, d) }
         let placed = dropInto(id, x, y)
         if placed { resetChangedHeights(from: base) }
         let after = self

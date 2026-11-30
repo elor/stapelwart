@@ -52,6 +52,17 @@ extension ReconcileTests {
         expect(drag(9, 3000, 300, nil, ws + [w(9, 2, 2000, 100, 500, 500)]) == nil)
     }
 
+    func testDragMoveToOtherScreenClosesGap() {
+        // extern Mitte: 1 oben, 2 unten; 2 an der Titelleiste auf den Laptop gezogen (hängt schon dort) →
+        // 1 bekommt die volle Höhe zurück
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[], [[1], [2]], []])])
+        let ws = [w(1, 2, 2350, 0, 1280, 720), w(2, 1, 600, 300, 1280, 720)]
+        var p = Planner(scene(ws), m)
+        guard let (o, placed) = p.dragMove(2, x: 1200, y: 400, drop: true) else { expect(false); return }
+        expect(placed && o.model.layouts["11"]?.columns[1] == [[1]])
+        expect(o.moves.contains(Move(1, 2, Rect(x: 2350, y: 0, w: 1280, h: 1440))))
+    }
+
     func testDragMoveLaptop() {
         // Laptop ⅔|⅓: 1 links, 3 rechts. 1 nach rechts gezogen → Spalten tauschen, Breiten wandern mit
         let m = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [2.0 / 3], columns: [[[1]], [[3]]])])
