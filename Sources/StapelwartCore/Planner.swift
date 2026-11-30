@@ -220,6 +220,15 @@ public struct Planner {
         for key in recoverableKeys { recover(key, stackCenter: !unstacked.contains(key)) }
     }
 
+    /// Layouts mit mindestens einem sichtbaren Fenster – nach der Szene oder, mit `previous`, nach der
+    /// Sichtbarkeit beim letzten Abgleich
+    public func occupiedLayouts(previous: [Int: Int]? = nil) -> Set<String> {
+        Set(recoverableKeys.filter { key in
+            guard let D = displayOf(key: key), let L = model.layouts[key] else { return false }
+            return L.ids.contains { id in previous.map { $0[id] == D.index } ?? seen(id, D.index) }
+        })
+    }
+
     /// Layouts, die Stapelwart auf den sichtbaren Bildschirmen führt: Laptop zweispaltig, extern dreispaltig
     var recoverableKeys: [String] {
         scene.displays.filter(isBuiltin).map { key2($0.index) } + (land && isExt ? [key3] : [])
@@ -228,9 +237,12 @@ public struct Planner {
     /// Sicherheitsnetz: steht auf einem sichtbaren Bildschirm kein Fenster mehr im Modell, liegen dort aber Fenster
     /// genau an Spaltenplätzen (Modell verloren, Neustart mit neuen Fenster-IDs, fälschlich freigegeben), wird das
     /// Modell nach bestem Wissen aus diesen Fenstern wiederhergestellt
-    public mutating func recoverLost() -> Outcome {
+    /// - only: nur diese Layouts (nach einem Abgleich: die gerade alle sichtbaren Fenster verloren haben);
+    ///   nil = alle (Start des Dienstes). Sonst würde jedes freie Fenster, das zufällig bündig am Rand liegt
+    ///   (macOS-Kacheln), in eine Spalte geholt.
+    public mutating func recoverLost(only: Set<String>? = nil) -> Outcome {
         let before = model
-        for key in recoverableKeys {
+        for key in recoverableKeys where only?.contains(key) ?? true {
             guard let D = displayOf(key: key) else { continue }
             if let L = model.layouts[key], L.ids.contains(where: { seen($0, D.index) }) { continue }
             if recover(key, stackCenter: true) {

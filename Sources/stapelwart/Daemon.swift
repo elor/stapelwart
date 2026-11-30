@@ -218,9 +218,9 @@ final class Daemon {
     }
 
     /// Sicherheitsnetz: Bildschirm ohne Modellfenster, aber Fenster an Spaltenplätzen → Modell daraus wiederherstellen
-    func recoverLost(_ snap: Snapshot) {
+    func recoverLost(_ snap: Snapshot, only: Set<String>? = nil) {
         var p = planner(snap)
-        let o = p.recoverLost()
+        let o = p.recoverLost(only: only)
         if o.model != model { commit(o, snap) }
     }
 
@@ -379,10 +379,12 @@ final class Daemon {
         unlearnNarrower(snap)
         var p = planner(snap)
         let input = session.reconcileInput(now: now)
+        let wasOccupied = p.occupiedLayouts(previous: input.previous)
         let o = p.reconcile(previous: input.previous, settling: input.settling, baseline: input.baseline, touched: input.touched)
         if !o.moves.isEmpty || o.model != model { log("abgleich (\(reason))") }
         commit(o, snap)
-        recoverLost(snap)
+        // Sicherheitsnetz nur für Layouts, die gerade alle sichtbaren Fenster verloren haben
+        recoverLost(snap, only: wasOccupied.subtracting(planner(snap).occupiedLayouts()))
         session.reconciled(snap.windows.map(\.model), moves: o.moves, settling: input.settling)
         reconcilePending = false
         if reconcileNeedsRerun { scheduleReconcile(reason + "+") }

@@ -148,6 +148,20 @@ struct ReconcileTests {
         expect(r.recoverLost().model.layouts["11"] == nil)
     }
 
+    func testRecoveryOnlyForLayoutsThatLostTheirWindows() {
+        // freies Fenster bündig rechts am Laptop (macOS-Kacheln), Layout war schon leer: nicht einfangen
+        let ws = [w(4, 1, 855, 0, 855, 1112)]
+        let m = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5])])
+        var p = Planner(scene(ws), m)
+        expect(p.occupiedLayouts(previous: [4: 1]).isEmpty)
+        expect(p.recoverLost(only: []).model == m)
+        // Layout hatte eben noch ein sichtbares Fenster und hat jetzt keins → wiederherstellen
+        let m2 = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[], [[77]]])])
+        var q = Planner(scene(ws), m2)
+        let lost = q.occupiedLayouts(previous: [77: 1]).subtracting(q.occupiedLayouts())
+        expect(lost == ["L10"] && q.recoverLost(only: lost).model.layouts["L10"]?.columns[1] == [[4]])
+    }
+
     func testMassFreeIsIgnored() {
         // zwei Fenster melden gleichzeitig eine Verschiebung (Bildschirm umgesteckt): nicht freigeben
         let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[[1]], [[4]], []])])
