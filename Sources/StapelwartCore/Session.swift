@@ -125,10 +125,11 @@ public struct Session: Sendable {
     }
 
     /// Nutzer zieht ein Fenster schmaler als seine gelernte Mindestbreite (Finder blendet dann die Sidebar aus):
-    /// der gelernte Wert war zu hoch → auf die beobachtete Breite senken
+    /// der gelernte Wert war zu hoch → auf die beobachtete Breite senken. Nur gemeldete Fenster zählen – ein anderes,
+    /// früher schmal gezogenes Fenster derselben App würde das Gelernte sonst bei jedem Abgleich wieder senken.
     public mutating func unlearnNarrower(_ windows: [Window]) -> [(app: String, from: Double, to: Double)] {
         var out: [(app: String, from: Double, to: Double)] = []
-        for w in windows {
+        for w in windows where touched.contains(w.id) {
             guard configMinWidths[w.app] == nil, let l = learned[w.app], w.frame.w < l - 1 else { continue }
             learned[w.app] = w.frame.w.rounded()
             out.append((w.app, l, w.frame.w))

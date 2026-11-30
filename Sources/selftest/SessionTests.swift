@@ -38,8 +38,10 @@ struct SessionTests {
     func testUnlearnAndReconcileBookkeeping() {
         var s = Session(learned: ["Finder": 489])
         let narrow = Window(id: 7, app: "Finder", display: 1, frame: Rect(x: 0, y: 0, w: 316, h: 1000))
-        expect(s.unlearnNarrower([narrow]).map(\.to) == [316] && s.minWidths["Finder"] == 316)
+        // ein schmales Finder-Fenster, das gerade niemand gezogen hat, senkt nichts (sonst Pendeln beim Lernen)
+        expect(s.unlearnNarrower([narrow]).isEmpty && s.minWidths["Finder"] == 489)
         s.touched = [7]
+        expect(s.unlearnNarrower([narrow]).map(\.to) == [316] && s.minWidths["Finder"] == 316)
         let input = s.reconcileInput(now: 5)
         expect(input.touched == [7] && s.touched.isEmpty)
         s.reconciled([narrow], moves: [], settling: [])
