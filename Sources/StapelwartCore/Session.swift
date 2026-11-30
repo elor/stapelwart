@@ -126,7 +126,11 @@ public struct Session: Sendable {
     mutating func adapt(_ id: Int, _ app: String, _ f: Rect, _ r: Rect) -> Double? {
         guard f.w > r.w + Session.learnMargin else { return nil }
         let dropped = windowMin.removeValue(forKey: id) != nil
-        return learn(app, f.w) || dropped ? learned[app] ?? configMinWidths[app] ?? f.w : nil
+        let learnedNow = learn(app, f.w)
+        // Mindestbreite ist (inzwischen) bekannt, das Ziel war mit einem älteren Stand gerechnet – z. B. hat ein
+        // anderes Fenster derselben App im selben Durchgang gelernt: ebenfalls neu setzen
+        let stale = (minWidths[app] ?? 0) >= f.w - 1
+        return learnedNow || dropped || stale ? minWidths[app] ?? f.w : nil
     }
 
     // MARK: Mindestbreiten

@@ -31,6 +31,9 @@ struct SessionTests {
         let gk = k.sent([Move(5, 2, Rect(x: 0, y: 0, w: 749, h: 720))], now: 0)[5]!
         expect(k.check(id: 5, app: "Outlook", target: Rect(x: 0, y: 0, w: 749, h: 720), gen: gk,
                        observed: Rect(x: 0, y: 0, w: 770, h: 720), retry: true, now: 0.3) == .deviates(off: 21, learned: 770))
+        // zweites Fenster derselben App im selben Durchgang: nichts Neues zu lernen, trotzdem neu setzen
+        let g3 = s.sent([Move(6, 2, r)], now: 1)[6]!
+        expect(s.check(id: 6, app: "Outlook", target: r, gen: g3, observed: wide, retry: false, now: 1.6) == .deviates(off: 130, learned: 770))
         // Config hat Vorrang, nichts lernen
         var c = Session(configMinWidths: ["Outlook": 700])
         let g2 = c.sent([Move(5, 2, r)], now: 0)[5]!
