@@ -35,6 +35,17 @@ extension Planner {
         return (Outcome(moves: moves, model: model, notes: notes), placed)
     }
 
+    /// Wo das gezogene Fenster landen würde, wenn es jetzt am Punkt abgelegt wird (für Platzhalter und Zielgröße
+    /// beim Ziehen); nil = dort ist kein Spaltenlayout
+    public func dropTarget(_ id: Int, x: Double, y: Double) -> Move? {
+        var p = self
+        let base = p.model
+        guard base.contains(id), p.dropInto(id, x, y), let loc = p.model.locate(id), let D = p.displayOf(key: loc.key) else { return nil }
+        p.resetChangedHeights(from: base)
+        let q = p
+        return q.targets(loc.key, { q.after($0, $1) })[id].map { Move(id, D.index, $0) }
+    }
+
     /// Vorschau `shown` zurücknehmen: alle Fenster wieder dorthin, wo das Modell sie führt
     public func restore(from shown: LayoutModel, _ vis: (Int, Int) -> Bool) -> [Move] {
         relayout(from: shown, vis, vis)

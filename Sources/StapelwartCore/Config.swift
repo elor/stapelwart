@@ -30,6 +30,8 @@ public struct Config: Equatable, Sendable {
     public var ignore: Set<String> = []
     /// Apps, deren schwebende Fenster (Ebene 1–3, z. B. Zooms geteilter Bildschirm) wie normale verwaltet werden
     public var manageFloating: Set<String> = []
+    /// beim Ziehen an der Titelleiste schon die Zielgröße annehmen (drag-resize off schaltet ab)
+    public var dragResize = true
     public var errors: [String] = []
 
     public init() {}
@@ -84,6 +86,13 @@ public struct Config: Equatable, Sendable {
             if words[0] == "manage-floating" {
                 guard words.count >= 2 else { cfg.errors.append("Zeile \(lineNo): manage-floating <App> erwartet"); continue }
                 cfg.manageFloating.insert(words[1...].joined(separator: " "))
+                continue
+            }
+            if words[0] == "drag-resize" {
+                guard words.count == 2, ["on", "off"].contains(words[1]) else {
+                    cfg.errors.append("Zeile \(lineNo): drag-resize on|off erwartet"); continue
+                }
+                cfg.dragResize = words[1] == "on"
                 continue
             }
             if words[0] == "ignore-new" {
@@ -179,5 +188,8 @@ public struct Config: Equatable, Sendable {
 
     # also manage these apps' floating windows (always on top, e.g. Zoom's shared screen)
     # manage-floating Zoom
+
+    # dragging a window by its title bar: it already takes the size of its target slot (on/off)
+    # drag-resize off
     """
 }

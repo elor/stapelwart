@@ -52,6 +52,16 @@ extension ReconcileTests {
         expect(drag(9, 3000, 300, nil, ws + [w(9, 2, 2000, 100, 500, 500)]) == nil)
     }
 
+    func testDropTargetForPlaceholder() {
+        // leere rechte Spalte: Ziel ist die ganze Spalte; über dem oberen Fenster der Mitte: obere Hälfte der Mitte
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[[1]], [[2]], []])])
+        let ws = [w(1, 2, 1710, 0, 640, 1440), w(2, 2, 2350, 0, 1280, 1440)]
+        let p = Planner(scene(ws), m)
+        expect(p.dropTarget(1, x: 4000, y: 700) == Move(1, 2, Rect(x: 3630, y: 0, w: 640, h: 1440)))
+        expect(p.dropTarget(1, x: 3000, y: 200) == Move(1, 2, Rect(x: 2350, y: 0, w: 1280, h: 720)))
+        expect(p.model == m)   // nur gerechnet, nichts geändert
+    }
+
     func testDragMoveToOtherScreenClosesGap() {
         // extern Mitte: 1 oben, 2 unten; 2 an der Titelleiste auf den Laptop gezogen (hängt schon dort) →
         // 1 bekommt die volle Höhe zurück

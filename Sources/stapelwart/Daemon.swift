@@ -503,8 +503,14 @@ final class Daemon {
 
     // MARK: Fenster an der Titelleiste ziehen, live
 
+    let overlay = Overlay()
+
     struct MoveDrag {
         var id: Int
+        /// Größe beim Start des Ziehens (zurück, wenn unter dem Zeiger kein Spaltenlayout ist)
+        var startSize: (w: Double, h: Double) = (0, 0)
+        /// zuletzt selbst gesetzte Größe des gezogenen Fensters (eigene Größenänderung ≠ Kante gezogen)
+        var setSize: (w: Double, h: Double)?
         /// Momentaufnahme vom Beginn des Ziehens; Rahmen der nachgezogenen Fenster werden darin fortgeschrieben
         var snap: Snapshot
         /// Modell der zuletzt gezeigten Vorschau
@@ -523,7 +529,7 @@ final class Daemon {
         guard let w = snap.live(id), let base = session.baseline[id] else { return }
         // nur echtes Verschieben: Größe unverändert (eine links/oben gezogene Kante verschiebt das Fenster auch)
         guard abs(w.model.frame.w - base.w) <= 2, abs(w.model.frame.h - base.h) <= 2 else { moveDragRejected = id; return }
-        moveDrag = MoveDrag(id: id, snap: snap)
+        moveDrag = MoveDrag(id: id, startSize: (w.model.frame.w, w.model.frame.h), snap: snap)
         moveDragTick()
     }
 
@@ -532,8 +538,10 @@ final class Daemon {
         if let i = d.snap.windows.firstIndex(where: { $0.model.id == d.id }), let el = d.snap.windows[i].element,
            let f = System.frame(el) {
             let o = d.snap.windows[i].model.frame
-            if abs(f.w - o.w) > 2 || abs(f.h - o.h) > 2 {   // doch eine Größenänderung: Vorschau zurücknehmen
+            let ours = d.setSize.map { abs(f.w - $0.w) <= 2 && abs(f.h - $0.h) <= 2 } ?? false
+            if !ours && (abs(f.w - o.w) > 2 || abs(f.h - o.h) > 2) {   // doch eine Größenänderung: Vorschau zurücknehmen
                 moveDrag = nil; moveDragRejected = d.id
+                overlay.hide()
                 if let shown = d.shown {
                     let p = planner(d.snap)
                     let vis: (Int, Int) -> Bool = { id, disp in d.snap.live(id)?.model.display == disp }
@@ -544,6 +552,20 @@ final class Daemon {
             d.snap.windows[i].model.frame = f
         }
         let pt = System.pointer
+        // Platzhalter und Zielgröße: wo das Fenster landen würde
+        let target = planner(d.snap).dropTarget(d.id, x: pt.x, y: pt.y)
+        if let t = target { overlay.show(t.frame) } else { overlay.hide() }
+        if config.dragResize, let i = d.snap.windows.firstIndex(where: { $0.model.id == d.id }), let el = d.snap.windows[i].element {
+            let want = target.map { ($0.frame.w, $0.frame.h) } ?? d.startSize
+            let cur = d.snap.windows[i].model.frame
+            if abs(cur.w - want.0) > 2 || abs(cur.h - want.1) > 2 {
+                // nur die Größe – die Lage bestimmt weiter die Maus
+                System.setFrameLight(el, Rect(x: cur.x, y: cur.y, w: want.0, h: want.1), moveToo: false)
+                d.setSize = (want.0, want.1)
+                d.snap.windows[i].model.frame.w = want.0
+                d.snap.windows[i].model.frame.h = want.1
+            }
+        }
         var p = planner(d.snap)
         if let (o, _) = p.dragMove(d.id, x: pt.x, y: pt.y, shown: d.shown, drop: false), o.model != (d.shown ?? model) {
             apply(o.moves, d.snap, live: true)
@@ -561,6 +583,7 @@ final class Daemon {
     func finishMoveDrag() -> Bool {
         guard let d = moveDrag else { return false }
         moveDrag = nil
+        overlay.hide()
         let snap = System.snapshot()
         let pt = System.pointer
         var p = planner(snap)
@@ -646,7 +669,8 @@ final class Daemon {
         case kAXWindowMovedNotification, kAXWindowResizedNotification:
             guard let id = System.windowID(el) else { scheduleReconcile("Rahmen"); return }
             guard session.reported(id, now: now) else { return }   // eigene Verschiebung
-            if note == kAXWindowResizedNotification && System.mouseDown && model.contains(id) { scheduleLiveDrag(id) }
+            // eigene Zielgröße beim Ziehen an der Titelleiste ist kein Kantenziehen
+            if note == kAXWindowResizedNotification && System.mouseDown && model.contains(id) && moveDrag?.id != id { scheduleLiveDrag(id) }
             if note == kAXWindowMovedNotification && System.mouseDown { scheduleMoveDrag(id) }
             scheduleReconcile(note.replacingOccurrences(of: "AX", with: ""))
         default:
