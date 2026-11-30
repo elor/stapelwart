@@ -191,8 +191,7 @@ final class Daemon {
     /// schmaler gezogen als gelernt (Finder ohne Sidebar): gelernten Wert senken
     func unlearnNarrower(_ snap: Snapshot) {
         let lowered = session.unlearnNarrower(snap.windows.map(\.model))
-        for (app, from, to) in lowered { log("minw gesenkt: \(app) \(Int(from)) → \(Int(to)) px (schmaler gezogen)") }
-        if !lowered.isEmpty { saveLearned() }
+        for (id, app, from, to) in lowered { log("minw für \(id) \(app): \(Int(from)) → \(Int(to)) px (von Hand schmaler gezogen)") }
     }
 
     // MARK: Layoutmodell
@@ -246,7 +245,7 @@ final class Daemon {
     }
 
     func planner(_ snap: Snapshot, focus: Int? = nil) -> Planner {
-        Planner(snap.scene(minWidths: minWidths, ignored: config.ignore, focus: focus), model)
+        Planner(snap.scene(minWidths: minWidths, ignored: config.ignore, focus: focus, windowMinWidths: session.windowMin), model)
     }
 
     /// Hotkey-Aktion: frische Momentaufnahme, auf dem Modell entscheiden, anwenden

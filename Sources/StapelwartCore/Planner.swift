@@ -88,7 +88,7 @@ public struct Planner {
     /// Schlüssel aller sichtbaren Layouts (je Bildschirm drei- und zweispaltig)
     var visibleKeys: [String] { scene.displays.flatMap { [spaceKey($0.index), key2($0.index)] } }
 
-    func minw(_ id: Int) -> Double { win(id).flatMap { scene.minWidths[$0.app] } ?? 0 }
+    func minw(_ id: Int) -> Double { scene.windowMinWidths[id] ?? win(id).flatMap { scene.minWidths[$0.app] } ?? 0 }
 
     func eligible(_ w: Window) -> Bool { w.visible && w.standard && w.closable && !scene.ignored.contains(w.app) }
 

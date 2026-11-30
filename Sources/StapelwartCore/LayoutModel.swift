@@ -192,9 +192,13 @@ public struct Scene: Sendable {
     /// alle existierenden Fenster-IDs (auch ausgeblendete, minimierte, auf anderen Spaces);
     /// nil = unbekannt, dann wird nichts als geschlossen ausgetragen
     public var existing: Set<Int>?
+    /// Mindestbreite einzelner Fenster, überstimmt die der App (von Hand schmaler gezogen, z. B. Finder ohne Sidebar)
+    public var windowMinWidths: [Int: Double] = [:]
 
     public init(displays: [Display], spaces: [Space], windows: [Window], focusID: Int?, builtinUUID: String,
-                minWidths: [String: Double] = [:], ignored: Set<String> = [], existing: Set<Int>? = nil) {
+                minWidths: [String: Double] = [:], ignored: Set<String> = [], existing: Set<Int>? = nil,
+                windowMinWidths: [Int: Double] = [:]) {
+        self.windowMinWidths = windowMinWidths
         self.displays = displays; self.spaces = spaces; self.windows = windows; self.focusID = focusID
         self.builtinUUID = builtinUUID; self.minWidths = minWidths; self.ignored = ignored; self.existing = existing
     }

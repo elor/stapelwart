@@ -122,7 +122,7 @@ Automatic, no key needed:
 - the layout (column boundaries, which window sits where) lives in `~/.cache/stapelwart-layout.json`, so a restart keeps it
 - several windows "moved" at once (space switch, screen lock, display change) → not the user: nothing is released
 - a screen without any window in the layout, but windows sitting exactly in column positions (lost layout, Mac restarted) → the layout is rebuilt from where the windows are: boundaries, slots and heights
-- apps that refuse to get narrower → their minimum width is learned (`~/.cache/stapelwart-minw.json`) and treated like `minw`
+- apps that refuse to get narrower → their minimum width is learned (`~/.cache/stapelwart-minw.json`) and treated like `minw`; drag a single window narrower by hand (Finder without its sidebar) and only that window may stay that narrow
 
 ## Diagnostics
 

@@ -46,7 +46,13 @@ struct SessionTests {
         // ein schmales Finder-Fenster, das gerade niemand gezogen hat, senkt nichts (sonst Pendeln beim Lernen)
         expect(s.unlearnNarrower([narrow]).isEmpty && s.minWidths["Finder"] == 489)
         s.touched = [7]
-        expect(s.unlearnNarrower([narrow]).map(\.to) == [316] && s.minWidths["Finder"] == 316)
+        expect(s.unlearnNarrower([narrow]).map(\.to) == [316] && s.windowMin[7] == 316)
+        expect(s.minWidths["Finder"] == 489)   // die App behält ihren Wert, andere Finder-Fenster bleiben bei 489
+        // später per Programm wieder schmal gesetzt und verweigert: die Ausnahme fällt, neu setzen mit 489
+        let g = s.sent([Move(7, 1, Rect(x: 0, y: 0, w: 427, h: 1000))], now: 20)[7]!
+        expect(s.check(id: 7, app: "Finder", target: Rect(x: 0, y: 0, w: 427, h: 1000), gen: g,
+                       observed: Rect(x: 0, y: 0, w: 489, h: 1000), retry: false, now: 20.6) == .deviates(off: 62, learned: 489))
+        expect(s.windowMin[7] == nil)
         let input = s.reconcileInput(now: 5)
         expect(input.touched == [7] && s.touched.isEmpty)
         s.reconciled([narrow], moves: [], settling: [])

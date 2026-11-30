@@ -20,6 +20,8 @@ public struct Session: Sendable {
     /// gelernte Mindestbreiten (px) und die aus der Config (haben Vorrang)
     public var learned: [String: Double] = [:]
     public var configMinWidths: [String: Double] = [:]
+    /// von Hand schmaler gezogene Fenster: ihre eigene Mindestbreite (die App bleibt beim Gelernten)
+    public var windowMin: [Int: Double] = [:]
 
     /// eigene Verschiebungen zählen so lange nicht als Nutzeränderung (s)
     public static let settleTime = 1.0
@@ -108,15 +110,23 @@ public struct Session: Sendable {
         guard off > Session.retryThreshold else {
             // knapp zu breit (App verweigert < 40 px): kein Retry nötig, aber Mindestbreite lernen – sonst
             // überlappt das Fenster dauerhaft seinen Nachbarn
-            if f.w > r.w + Session.learnMargin, learn(app, f.w) { return .deviates(off: off, learned: learned[app]) }
+            if let l = adapt(id, app, f, r) { return .deviates(off: off, learned: l) }
             return .ok
         }
         if retry {
             movedAt[id] = now
             return .retry(off: off)
         }
-        let l = f.w > r.w + Session.learnMargin && learn(app, f.w) ? learned[app] : nil
-        return .deviates(off: off, learned: l)
+        return .deviates(off: off, learned: adapt(id, app, f, r))
+    }
+
+    /// Fenster blieb breiter als verlangt: Mindestbreite der App lernen; eine von Hand gesetzte Ausnahme dieses
+    /// Fensters gilt dann nicht mehr (per Programm geht es eben nicht schmaler). Liefert die neue Breite, wenn
+    /// sich etwas geändert hat (dann neu setzen).
+    mutating func adapt(_ id: Int, _ app: String, _ f: Rect, _ r: Rect) -> Double? {
+        guard f.w > r.w + Session.learnMargin else { return nil }
+        let dropped = windowMin.removeValue(forKey: id) != nil
+        return learn(app, f.w) || dropped ? learned[app] ?? configMinWidths[app] ?? f.w : nil
     }
 
     // MARK: Mindestbreiten
@@ -129,15 +139,15 @@ public struct Session: Sendable {
         return true
     }
 
-    /// Nutzer zieht ein Fenster schmaler als seine gelernte Mindestbreite (Finder blendet dann die Sidebar aus):
-    /// der gelernte Wert war zu hoch → auf die beobachtete Breite senken. Nur gemeldete Fenster zählen – ein anderes,
-    /// früher schmal gezogenes Fenster derselben App würde das Gelernte sonst bei jedem Abgleich wieder senken.
-    public mutating func unlearnNarrower(_ windows: [Window]) -> [(app: String, from: Double, to: Double)] {
-        var out: [(app: String, from: Double, to: Double)] = []
+    /// Nutzer zieht ein Fenster schmaler als die gelernte Mindestbreite seiner App (Finder blendet dann die Sidebar
+    /// aus): für dieses Fenster gilt die beobachtete Breite. Die App behält ihren Wert – per Programm geht sie nicht
+    /// schmaler, andere Fenster würden sonst ihre Nachbarn überlappen. Nur gemeldete Fenster zählen.
+    public mutating func unlearnNarrower(_ windows: [Window]) -> [(id: Int, app: String, from: Double, to: Double)] {
+        var out: [(id: Int, app: String, from: Double, to: Double)] = []
         for w in windows where touched.contains(w.id) {
-            guard configMinWidths[w.app] == nil, let l = learned[w.app], w.frame.w < l - 1 else { continue }
-            learned[w.app] = w.frame.w.rounded()
-            out.append((w.app, l, w.frame.w))
+            guard configMinWidths[w.app] == nil, let l = windowMin[w.id] ?? learned[w.app], w.frame.w < l - 1 else { continue }
+            windowMin[w.id] = w.frame.w.rounded()
+            out.append((w.id, w.app, l, w.frame.w))
         }
         return out
     }

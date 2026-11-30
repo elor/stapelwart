@@ -43,9 +43,11 @@ struct Snapshot {
 
     func live(_ id: Int) -> LiveWindow? { windows.first { $0.model.id == id } }
 
-    func scene(minWidths: [String: Double], ignored: Set<String>, focus: Int? = nil) -> Scene {
-        Scene(displays: displays, spaces: spaces, windows: windows.map(\.model), focusID: focus ?? focusID,
-              builtinUUID: builtinUUID, minWidths: minWidths, ignored: ignored, existing: existing)
+    func scene(minWidths: [String: Double], ignored: Set<String>, focus: Int? = nil, windowMinWidths: [Int: Double] = [:]) -> Scene {
+        var s = Scene(displays: displays, spaces: spaces, windows: windows.map(\.model), focusID: focus ?? focusID,
+                      builtinUUID: builtinUUID, minWidths: minWidths, ignored: ignored, existing: existing)
+        s.windowMinWidths = windowMinWidths
+        return s
     }
 }
 
