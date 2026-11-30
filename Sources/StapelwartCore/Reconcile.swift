@@ -76,7 +76,7 @@ extension Planner {
 
         var moves = relayout(from: before, visBefore, visNow)
         moves += free
-        return Outcome(moves: moves, model: model, notes: notes)
+        return Outcome(moves: moves, model: model, notes: notes, cleared: cleared)
     }
 
     /// Vorschau während des Ziehens (Maustaste gedrückt): weicht von Fenster id genau eine senkrechte Kante
@@ -177,6 +177,7 @@ extension Planner {
                     for id in slot { free.append(Move(id, D.index, Rect(x: G.x, y: r.y, w: G.w, h: r.h))) }
                 }
                 model.layouts[key] = ScreenLayout(bounds: L1.bounds)
+                cleared.insert(key)
                 notes.append("Laptop: Spalte \(c == 0 ? "links" : "rechts") leer → andere Spalte füllt den Bildschirm")
                 break
             }

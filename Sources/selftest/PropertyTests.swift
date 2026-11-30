@@ -88,6 +88,9 @@ struct PropertyTests {
         var reconcileScheduled = false
         var sizeChanges: [Int: Int] = [:]
         var processed = 0
+        /// vom Nutzer selbst veränderte Fenster, seitdem nicht neu gesetzt – dürfen neben ihrem Soll stehen
+        /// (Stapelwart zwingt nie zurück, z. B. Außenkante am Bildschirmrand, senkrecht an der Titelleiste)
+        var userPlaced: Set<Int> = []
 
         var existing: Set<Int> { Set(windows.map(\.id) + hidden.map(\.id)) }
 
@@ -141,6 +144,7 @@ struct PropertyTests {
         /// wie Daemon.apply: Buchführung, setzen, bei Größenänderung nach 80 ms nochmal, Nachkontrolle nach 0,3 s
         mutating func send(_ moves: [Move]) {
             guard !moves.isEmpty else { return }
+            for m in moves { userPlaced.remove(m.id) }
             let gens = session.sent(moves, now: now)
             var checks: [(Int, Rect, Int, Int)] = []
             for m in moves {
@@ -190,7 +194,7 @@ struct PropertyTests {
                 let o = p.reconcile(previous: input.previous, settling: input.settling, baseline: input.baseline, touched: input.touched)
                 commit(o)
                 var r = planner()
-                let ro = r.recoverLost(only: wasOccupied.subtracting(r.occupiedLayouts()))
+                let ro = r.recoverLost(only: wasOccupied.subtracting(r.occupiedLayouts()).subtracting(o.cleared))
                 if ro.model != model { commit(ro) }
                 session.reconciled(windows, moves: o.moves, settling: input.settling)
             case let .newWindow(id):
@@ -268,6 +272,7 @@ struct PropertyTests {
             }
         case .new:
             let id = world.addWindow(&rng)
+            world.userPlaced.insert(id)   // liegt, wo die App es öffnet, bis Stapelwart es setzt
             log.append("neu \(world.win(id)!.app)#\(id)")
             world.schedule(0.15, .newWindow(id))
             world.scheduleReconcile()
@@ -302,6 +307,7 @@ struct PropertyTests {
             else { if rng.int(2) == 0 { f.y += d; f.h -= d } else { f.h += d } }
             guard f.w > 150, f.h > 150 else { return nil }
             log.append("\(step.kind == .edge ? "kante" : "zeile") \(w.id) \(Int(d))")
+            world.userPlaced.insert(w.id)
             world.frameChanged(w.id, realize(w.app, f, manual: true))
             if let e = world.drain() { return e }
         case .titleDrag:
@@ -309,6 +315,7 @@ struct PropertyTests {
             let D = world.laptopOnly || rng.int(2) == 0 ? laptop : ext
             let x = D.frame.x + rng.range(5, D.frame.w - 5), y = D.frame.y + rng.range(5, D.frame.h - 5)
             log.append("gezogen \(w.id) nach \(D.index) \(Int(x)),\(Int(y))")
+            world.userPlaced.insert(w.id)
             world.frameChanged(w.id, Rect(x: x - w.frame.w / 2, y: y, w: w.frame.w, h: w.frame.h), display: D.index)
             var p = world.planner()
             if let (o, placed) = p.dragMove(w.id, x: x, y: y, drop: true) {
@@ -322,6 +329,7 @@ struct PropertyTests {
             f.x += rng.range(80, 300).rounded()
             f.y += rng.range(-100, 100).rounded()
             log.append("raycast \(w.id)")
+            world.userPlaced.insert(w.id)
             world.frameChanged(w.id, f)
             if let e = world.drain() { return e }
         case .spaceShift:
@@ -395,6 +403,18 @@ struct PropertyTests {
                 return "10 \(w.app)#\(w.id) liegt an seiner Mindestbreite \(Int(w.frame.w)), Soll nur \(Int(r.w))"
             }
         }
+        // 12. nach Ruhe steht jedes von Stapelwart gesetzte Spaltenfenster an seinem Soll – bis auf Zeichenraster,
+        //     Mindestbreite/-höhe der App; vom Nutzer selbst veränderte Fenster sind ausgenommen
+        for w in world.windows where !world.userPlaced.contains(w.id) {
+            guard let m = p.target(of: w.id) else { continue }
+            let b = behaviour[w.app] ?? App(), t = m.frame, f = w.frame
+            let (qw, qh) = b.quantum ?? (0, 0)
+            let wOK = f.w >= t.w - qw - 2 && f.w <= max(t.w, b.minW, b.manualMinW ?? 0) + 2
+            let hOK = f.h >= t.h - qh - 2 && f.h <= max(t.h, b.minH) + 2
+            if abs(f.x - t.x) > 2 || abs(f.y - t.y) > 2 || !wOK || !hOK {
+                return "12 \(w.app)#\(w.id) steht neben seinem Soll: ist \(Int(f.x)),\(Int(f.y)) \(Int(f.w))×\(Int(f.h)), soll \(Int(t.x)),\(Int(t.y)) \(Int(t.w))×\(Int(t.h))"
+            }
+        }
         // 4. Abgleich ist idempotent (nach Ruhe, nichts unterwegs)
         var s = world.session
         let input = s.reconcileInput(now: world.now + 5)
@@ -415,7 +435,7 @@ struct PropertyTests {
         var world = World()
         var rng = Rng(s: seed)
         world.laptopOnly = seed % 4 == 0
-        for _ in 0..<5 { _ = world.addWindow(&rng) }   // Startfenster, noch ohne Spalten
+        for _ in 0..<5 { world.userPlaced.insert(world.addWindow(&rng)) }   // Startfenster, noch ohne Spalten
         world.session.start(world.windows)
         var log: [String] = []
         func dump(_ title: String) {

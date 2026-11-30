@@ -16,8 +16,10 @@ public struct Outcome: Equatable, Sendable {
     public var model: LayoutModel
     /// Begründungen fürs Log (Kante gezogen, Fenster frei, Laptop füllt …)
     public var notes: [String] = []
-    public init(moves: [Move] = [], model: LayoutModel, notes: [String] = []) {
-        self.moves = moves; self.model = model; self.notes = notes
+    /// Layouts, die absichtlich geleert wurden (Laptop füllt den Bildschirm) – kein Fall für die Wiederherstellung
+    public var cleared: Set<String> = []
+    public init(moves: [Move] = [], model: LayoutModel, notes: [String] = [], cleared: Set<String> = []) {
+        self.moves = moves; self.model = model; self.notes = notes; self.cleared = cleared
     }
 }
 
@@ -35,6 +37,8 @@ public struct Planner {
     /// Rahmen außerhalb des Modells (Vollbild, Viertel, schwebend, Laptop füllt)
     var free: [Move] = []
     var notes: [String] = []
+    /// absichtlich geleerte Layouts (Laptop füllt)
+    var cleared: Set<String> = []
 
     let eps = 0.01
     /// Spalten werden nie schmaler als dieser Anteil

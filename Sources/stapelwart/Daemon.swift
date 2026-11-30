@@ -383,7 +383,7 @@ final class Daemon {
         if !o.moves.isEmpty || o.model != model { log("abgleich (\(reason))") }
         commit(o, snap)
         // Sicherheitsnetz nur für Layouts, die gerade alle sichtbaren Fenster verloren haben
-        recoverLost(snap, only: wasOccupied.subtracting(planner(snap).occupiedLayouts()))
+        recoverLost(snap, only: wasOccupied.subtracting(planner(snap).occupiedLayouts()).subtracting(o.cleared))
         session.reconciled(snap.windows.map(\.model), moves: o.moves, settling: input.settling)
         reconcilePending = false
         if reconcileNeedsRerun { scheduleReconcile(reason + "+") }

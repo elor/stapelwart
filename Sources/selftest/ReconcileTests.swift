@@ -102,6 +102,7 @@ struct ReconcileTests {
         let o2 = q.reconcile(previous: [1: 1, 2: 1, 3: 1])
         expect(o2.moves == [Move(2, 1, Rect(x: 0, y: 0, w: 1710, h: 556)), Move(3, 1, Rect(x: 0, y: 556, w: 1710, h: 556))])
         expect(o2.model.layouts["L10"]?.ids == [])
+        expect(o2.cleared == ["L10"])   // absichtlich geleert: kein Fall für die Wiederherstellung
         // Space gewechselt: beide Spalten unsichtbar → nichts füllen
         var r = Planner(scene([], existing: [1, 2, 3]), m2)
         let o3 = r.reconcile(previous: [1: 1, 2: 1, 3: 1])
