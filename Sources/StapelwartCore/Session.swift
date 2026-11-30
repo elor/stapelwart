@@ -110,7 +110,8 @@ public struct Session: Sendable {
         guard off > Session.retryThreshold else {
             // knapp zu breit (App verweigert < 40 px): kein Retry nötig, aber Mindestbreite lernen – sonst
             // überlappt das Fenster dauerhaft seinen Nachbarn
-            if let l = adapt(id, app, f, r) { return .deviates(off: off, learned: l) }
+            // nur bei exakter Lage und Höhe – sonst ist es ein Zeichenraster (Ghostty), keine Mindestbreite
+            if abs(f.x - r.x) <= 2, abs(f.h - r.h) <= 2, let l = adapt(id, app, f, r) { return .deviates(off: off, learned: l) }
             return .ok
         }
         if retry {
@@ -124,7 +125,9 @@ public struct Session: Sendable {
     /// Fensters gilt dann nicht mehr (per Programm geht es eben nicht schmaler). Liefert die neue Breite, wenn
     /// sich etwas geändert hat (dann neu setzen).
     mutating func adapt(_ id: Int, _ app: String, _ f: Rect, _ r: Rect) -> Double? {
-        guard f.w > r.w + Session.learnMargin else { return nil }
+        // nur breiter geblieben, die Höhe hat die App übernommen – verweigert sie alles (per macOS eingerastet,
+        // Vollbild), ist das keine Mindestbreite
+        guard f.w > r.w + Session.learnMargin, abs(f.h - r.h) <= Session.retryThreshold else { return nil }
         let dropped = windowMin.removeValue(forKey: id) != nil
         let learnedNow = learn(app, f.w)
         // Mindestbreite ist (inzwischen) bekannt, das Ziel war mit einem älteren Stand gerechnet – z. B. hat ein

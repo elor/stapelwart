@@ -31,6 +31,17 @@ struct SessionTests {
         let gk = k.sent([Move(5, 2, Rect(x: 0, y: 0, w: 749, h: 720))], now: 0)[5]!
         expect(k.check(id: 5, app: "Outlook", target: Rect(x: 0, y: 0, w: 749, h: 720), gen: gk,
                        observed: Rect(x: 0, y: 0, w: 770, h: 720), retry: true, now: 0.3) == .deviates(off: 21, learned: 770))
+        // gesperrtes Fenster (per macOS eingerastet): Breite UND Höhe verweigert → nichts lernen
+        var t = Session()
+        let half = Rect(x: 0, y: 0, w: 960, h: 1065), tiled = Rect(x: 0, y: 0, w: 1920, h: 2130)
+        let gt = t.sent([Move(8, 2, half)], now: 0)[8]!
+        expect(t.check(id: 8, app: "Ghostty", target: half, gen: gt, observed: tiled, retry: false, now: 0.6) == .deviates(off: 1065, learned: nil))
+        expect(t.learned["Ghostty"] == nil)
+        // Zeichenraster: 18 px breiter, Lage und Höhe leicht anders → nichts lernen (sonst wächst die Breite schrittweise)
+        let gq = t.sent([Move(8, 2, Rect(x: 0, y: 0, w: 1920, h: 1065))], now: 2)[8]!
+        expect(t.check(id: 8, app: "Ghostty", target: Rect(x: 0, y: 0, w: 1920, h: 1065), gen: gq,
+                       observed: Rect(x: -9, y: -5, w: 1938, h: 1075), retry: true, now: 2.3) == .ok)
+        expect(t.learned["Ghostty"] == nil)
         // zweites Fenster derselben App im selben Durchgang: nichts Neues zu lernen, trotzdem neu setzen
         let g3 = s.sent([Move(6, 2, r)], now: 1)[6]!
         expect(s.check(id: 6, app: "Outlook", target: r, gen: g3, observed: wide, retry: false, now: 1.6) == .deviates(off: 130, learned: 770))
