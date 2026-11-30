@@ -26,6 +26,11 @@ struct SessionTests {
         expect(s.settling(now: 1.2) == [5])                            // Retry zählt als eigene Verschiebung
         expect(s.check(id: 5, app: "Outlook", target: r, gen: g, observed: wide, retry: false, now: 0.6) == .deviates(off: 130, learned: 770))
         expect(s.minWidths["Outlook"] == 770 && s.baseline[5] == wide)
+        // knapp zu breit (21 px, unter der Retry-Schwelle): gleich beim ersten Blick lernen
+        var k = Session()
+        let gk = k.sent([Move(5, 2, Rect(x: 0, y: 0, w: 749, h: 720))], now: 0)[5]!
+        expect(k.check(id: 5, app: "Outlook", target: Rect(x: 0, y: 0, w: 749, h: 720), gen: gk,
+                       observed: Rect(x: 0, y: 0, w: 770, h: 720), retry: true, now: 0.3) == .deviates(off: 21, learned: 770))
         // Config hat Vorrang, nichts lernen
         var c = Session(configMinWidths: ["Outlook": 700])
         let g2 = c.sent([Move(5, 2, r)], now: 0)[5]!

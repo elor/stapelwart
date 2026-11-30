@@ -105,7 +105,12 @@ public struct Session: Sendable {
         guard let f else { return .gone }
         baseline[id] = f
         let off = max(abs(f.x - r.x), abs(f.y - r.y), abs(f.w - r.w), abs(f.h - r.h))
-        guard off > Session.retryThreshold else { return .ok }
+        guard off > Session.retryThreshold else {
+            // knapp zu breit (App verweigert < 40 px): kein Retry nötig, aber Mindestbreite lernen – sonst
+            // überlappt das Fenster dauerhaft seinen Nachbarn
+            if f.w > r.w + Session.learnMargin, learn(app, f.w) { return .deviates(off: off, learned: learned[app]) }
+            return .ok
+        }
         if retry {
             movedAt[id] = now
             return .retry(off: off)
