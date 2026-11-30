@@ -178,6 +178,29 @@ public struct Planner {
         }
     }
 
+    /// Tasten setzen feste Anteile (¼, ⅓ …) ohne Blick auf eine gezogene Nachbargrenze: wird dadurch eine Spalte
+    /// schmaler als `minColumn`, gibt die nicht gesetzte Grenze nach (die gesetzte bleibt, soweit möglich)
+    mutating func keepColumnsWide(from before: LayoutModel) {
+        for key in model.layouts.keys {
+            guard let b0 = before.layouts[key]?.bounds, let b1 = model.layouts[key]?.bounds, b0.count == b1.count, b0 != b1,
+                  let k = b1.indices.first(where: { b1[$0] != b0[$0] }) else { continue }
+            model.layouts[key]!.bounds = Planner.spread(b1, keep: k)
+        }
+    }
+
+    /// Grenzen so verschieben, dass jede Spalte mindestens `minColumn` breit ist; Grenze k bleibt, wenn es geht
+    public static func spread(_ b: [Double], keep k: Int) -> [Double] {
+        var b = b
+        let m = minColumn, n = b.count
+        for i in stride(from: k - 1, through: 0, by: -1) { b[i] = min(b[i], b[i + 1] - m) }
+        for i in (k + 1)..<max(n, k + 1) { b[i] = max(b[i], b[i - 1] + m) }
+        b[0] = max(b[0], m)
+        for i in 1..<max(n, 1) { b[i] = max(b[i], b[i - 1] + m) }
+        b[n - 1] = min(b[n - 1], 1 - m)
+        for i in stride(from: n - 2, through: 0, by: -1) { b[i] = min(b[i], b[i + 1] - m) }
+        return b
+    }
+
     static func close(_ a: Rect, _ b: Rect, _ tol: Double = Tol.same) -> Bool {
         abs(a.x - b.x) <= tol && abs(a.y - b.y) <= tol && abs(a.w - b.w) <= tol && abs(a.h - b.h) <= tol
     }

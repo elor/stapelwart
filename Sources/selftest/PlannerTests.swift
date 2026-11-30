@@ -44,6 +44,15 @@ struct PlannerTests {
         expect(o3.moves == [] && !o3.model.contains(9))
     }
 
+    func testKeysKeepEveryColumnWide() {
+        // linke Grenze auf 0,616 gezogen, rechte Spalte ¼; → auf das rechte Fenster will ⅓ → die Mitte behält 8%,
+        // die linke Grenze gibt nach
+        let ws = [w(4, 2, 3288, 0, 342, 1440), w(5, 2, 3630, 0, 640, 1440)]
+        let o = run(ws, ext3([0.61640625, 0.75], [[], [[4]], [[5]]]), focus: 5, "left")
+        expect(approx(o.model.layouts["11"]?.bounds, [2.0 / 3 - 0.08, 2.0 / 3]))
+        expect(approx(Planner.spread([0.9, 0.95], keep: 0), [0.84, 0.92]))
+    }
+
     func testNonResizableWindowsStayFree() {
         // Laptop: Nextcloud frei, Finder-Kopierfenster (404×88, Größe nicht änderbar) erscheint → bleibt frei,
         // Nextcloud wird nicht verteilt

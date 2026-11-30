@@ -18,6 +18,7 @@ extension Planner {
         guard let f = fw else { return Outcome(model: model) }
         perform(action, f)
         resetChangedHeights(from: before)
+        keepColumnsWide(from: before)
         let after = self
         let visAfter: (Int, Int) -> Bool = { id, d in after.after(id, d) }
         laptopFill(before, visBefore, visAfter)
