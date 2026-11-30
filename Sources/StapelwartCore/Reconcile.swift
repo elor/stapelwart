@@ -95,14 +95,14 @@ extension Planner {
 
     /// gleiche Lage und Größe (Toleranz wie beim Kantenziehen)
     func sameFrame(_ a: Rect, _ b: Rect) -> Bool {
-        max(abs(a.x - b.x), abs(a.y - b.y), abs(a.w - b.w), abs(a.h - b.h)) <= 16
+        max(abs(a.x - b.x), abs(a.y - b.y), abs(a.w - b.w), abs(a.h - b.h)) <= Tol.edge
     }
 
     /// Rahmen a gegenüber Basis base: je eine gezogene senkrechte Kante verschiebt die Spaltengrenze, je eine
     /// gezogene waagrechte Kante die Grenze zum Nachbarplatz (Ecke: beides). false = verschoben (beide
     /// senkrechten Kanten anders) – der Aufrufer gibt das Fenster frei.
     mutating func userEdges(_ key: String, _ id: Int, _ D: Display, _ a: Rect, _ base: Rect) -> Bool {
-        let tol = 16.0
+        let tol = Tol.edge
         let dl = abs(a.x - base.x), dr = abs(a.x + a.w - base.x - base.w)
         let dt = abs(a.y - base.y), db = abs(a.y + a.h - base.y - base.h)
         if dl > tol && dr > tol { return false }

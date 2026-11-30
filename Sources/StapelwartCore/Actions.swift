@@ -17,13 +17,7 @@ extension Planner {
         }
         guard let f = fw else { return Outcome(model: model) }
         perform(action, f)
-        // Tasten, die eine Spalte umbauen (Fenster dazu, weg, umsortiert), teilen ihre Höhe wieder gleich
-        for key in model.layouts.keys {
-            guard let L0 = before.layouts[key], L0.columns.count == model.layouts[key]!.columns.count else { continue }
-            for c in L0.columns.indices where L0.columns[c] != model.layouts[key]!.columns[c] {
-                model.layouts[key]!.resetHeights(c)
-            }
-        }
+        resetChangedHeights(from: before)
         let after = self
         let visAfter: (Int, Int) -> Bool = { id, d in after.after(id, d) }
         laptopFill(before, visBefore, visAfter)
@@ -199,7 +193,7 @@ extension Planner {
     mutating func freeBand(_ f: Window, _ D: Display, _ a: Character, vertical: Bool) {
         func swap(_ r: Rect) -> Rect { Rect(x: r.y, y: r.x, w: r.h, h: r.w) }
         let G = vertical ? swap(D.frame) : D.frame, fr = vertical ? swap(f.frame) : f.frame
-        let tol = 30.0
+        let tol = Tol.column
         var cur: Double?
         if f.display == D.index && fr.h >= 0.75 * G.h {
             for n in [0.5, 1.0 / 3, 2.0 / 3] where abs(fr.w - n * G.w) < tol {
@@ -243,7 +237,7 @@ extension Planner {
             return
         }
         let G = D.frame
-        if abs(f.frame.x - G.x) < 30 && abs(f.frame.w - G.w) < 30 && f.frame.h > 0.9 * G.h { return }
+        if abs(f.frame.x - G.x) < Tol.column && abs(f.frame.w - G.w) < Tol.column && f.frame.h > 0.9 * G.h { return }
         if onExt && loc?.col != 1 {
             model.remove(f.id)
             var L = model.layouts[key3] ?? .three()
@@ -411,7 +405,7 @@ extension Planner {
     /// Platz nach seiner Höhe in der Spalte
     mutating func adoptInPlace(_ f: Window, _ key: String, _ D: Display) -> Bool {
         guard var L = model.layouts[key] else { return false }
-        let F = D.frame, tol = 30.0
+        let F = D.frame, tol = Tol.column
         for c in L.columns.indices {
             let e = L.rect(col: c, slot: 0, of: 1, in: F, minWidth: minw(f.id))
             guard abs(f.frame.x - e.x) < tol, f.frame.w - e.w > -tol, f.frame.w - e.w < F.w / 24 else { continue }

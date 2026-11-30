@@ -16,15 +16,7 @@ extension Planner {
         let snap = self
         let visBefore: (Int, Int) -> Bool = { snap.seen($0, $1) }
         let placed = dropInto(id, x, y)
-        if placed {
-            // umgebaute Spalten teilen ihre Höhe wieder gleich (wie bei den Tasten)
-            for key in model.layouts.keys {
-                guard let L0 = base.layouts[key], L0.columns.count == model.layouts[key]!.columns.count else { continue }
-                for c in L0.columns.indices where L0.columns[c] != model.layouts[key]!.columns[c] {
-                    model.layouts[key]!.resetHeights(c)
-                }
-            }
-        }
+        if placed { resetChangedHeights(from: base) }
         let after = self
         let visAfter: (Int, Int) -> Bool = { after.after($0, $1) }
         if placed { laptopFill(base, visBefore, visAfter) }

@@ -42,6 +42,16 @@ public struct Planner {
 
     public init(_ scene: Scene, _ model: LayoutModel) { self.scene = scene; self.model = model }
 
+    /// Toleranzen (px) an einer Stelle
+    enum Tol {
+        /// Rahmen gilt als „am Soll“ – darunter wird nichts nachgesetzt
+        static let same = 2.0
+        /// Kante gilt als vom Nutzer verschoben (Kantenziehen, Tab an gleicher Stelle)
+        static let edge = 16.0
+        /// Fenster gilt als in einer Spalte liegend (Erschließen aus der Geometrie, freie Bänder)
+        static let column = 30.0
+    }
+
     // MARK: Grundgrößen
 
     func isBuiltin(_ d: Display) -> Bool {
@@ -153,7 +163,18 @@ public struct Planner {
         return targets(loc.key, { snap.seen($0, $1) })[id].map { Move(id, D.index, $0) }
     }
 
-    static func close(_ a: Rect, _ b: Rect, _ tol: Double = 2) -> Bool {
+    /// Spalten, deren Belegung sich gegenüber `before` geändert hat (Fenster dazu, weg, umsortiert), teilen
+    /// ihre Höhe wieder gleich – nach Tasten und nach dem Ablegen eines gezogenen Fensters
+    mutating func resetChangedHeights(from before: LayoutModel) {
+        for key in model.layouts.keys {
+            guard let L0 = before.layouts[key], L0.columns.count == model.layouts[key]!.columns.count else { continue }
+            for c in L0.columns.indices where L0.columns[c] != model.layouts[key]!.columns[c] {
+                model.layouts[key]!.resetHeights(c)
+            }
+        }
+    }
+
+    static func close(_ a: Rect, _ b: Rect, _ tol: Double = Tol.same) -> Bool {
         abs(a.x - b.x) <= tol && abs(a.y - b.y) <= tol && abs(a.w - b.w) <= tol && abs(a.h - b.h) <= tol
     }
 
@@ -227,7 +248,7 @@ public struct Planner {
     @discardableResult
     mutating func recover(_ key: String, stackCenter: Bool) -> Bool {
         guard let D = displayOf(key: key) else { return false }
-        let F = D.frame, tol = 30.0, m = Planner.minColumn
+        let F = D.frame, tol = Tol.column, m = Planner.minColumn
         var L = model.layouts[key] ?? (key.hasPrefix("L") ? .two() : .three())
         let free = scene.windows.filter {
             eligible($0) && !$0.nativeFullscreen && $0.display == D.index && !model.contains($0.id) && $0.frame.h > 0.2 * F.h
