@@ -75,7 +75,8 @@ extension Planner {
 
     /// Fenster ohne Spalte auf Bildschirm d, von vorn nach hinten (für das Verteilen auf die freie Seite)
     func freeWindows(_ d: Int, except: Int) -> [Window] {
-        scene.windows.filter { $0.id != except && $0.display == d && eligible($0) && !$0.nativeFullscreen && !model.contains($0.id) }
+        scene.windows.filter { $0.id != except && $0.display == d && eligible($0) && $0.resizable && !$0.nativeFullscreen
+            && !model.contains($0.id) }
     }
 
     func othersVisible(_ L: ScreenLayout, _ d: Int, except: Int) -> Bool {
@@ -383,7 +384,8 @@ extension Planner {
     // MARK: neue Fenster
 
     mutating func placeNew(_ f: Window) {
-        guard eligible(f), !model.contains(f.id), let D = display(f.display) else { return }
+        // nicht größenveränderbare Fenster (Kopieren, Fortschritt) bleiben frei – nur per Taste
+        guard eligible(f), f.resizable, !model.contains(f.id), let D = display(f.display) else { return }
         if isBuiltin(D) {
             // Laptop: in eine freie Spalte (links bevorzugt), das andere Fenster auf die Gegenseite;
             // allein auf dem Bildschirm: lassen

@@ -51,7 +51,7 @@ final class Daemon {
                 let s = System.snapshot()
                 for w in s.windows {
                     let f = w.model.frame
-                    self.log("dump \(w.model.id) \(w.model.app) disp=\(w.model.display) \(Int(f.x)),\(Int(f.y)) \(Int(f.w))×\(Int(f.h)) std=\(w.model.standard) close=\(w.model.closable)")
+                    self.log("dump \(w.model.id) \(w.model.app) disp=\(w.model.display) \(Int(f.x)),\(Int(f.y)) \(Int(f.w))×\(Int(f.h)) std=\(w.model.standard) close=\(w.model.closable) resize=\(w.model.resizable)")
                 }
                 self.log("dump modell: \(self.describeModel())")
                 return
@@ -504,6 +504,11 @@ final class Daemon {
             // ignore/ignore-new haben Vorrang; Fenster im Modell (wieder eingeblendet) regelt der Abgleich
             guard !self.handledNew.contains(id), !self.model.contains(id), let w = snap.live(id), w.model.standard, w.model.closable,
                   !self.config.ignoreNew.contains(w.model.app), !self.config.ignore.contains(w.model.app) else { return }
+            guard w.model.resizable else {   // Kopier-/Fortschrittsfenster: bleibt frei, auch bei place
+                self.handledNew.insert(id)
+                self.log("neu \(self.describe(w)) – Größe nicht änderbar, bleibt frei")
+                return
+            }
             self.handledNew.insert(id)
             // Standardplatz aus der Config (place <App> <Aktion>), sonst die allgemeine Regel
             let action = self.config.placements[w.model.app] ?? "new"

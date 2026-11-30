@@ -118,6 +118,7 @@ Automatic, no key needed:
 - windows moved by something else (Raycast, the app itself) or dropped on a screen without columns → leave their column and float freely, the old column closes the gap; the next key press places them again
 - new windows on the external monitor → bottom of the center stack, unless they already sit in a column
 - new windows on the MacBook → a free column; the other window moves to the other side
+- windows that can't be resized (Finder's copy progress and similar) are never placed automatically and never pulled in as "the other window"; a key still places them
 - MacBook column emptied by closing, hiding, minimizing or moving its window to the other screen → the other column fills the screen
 - the layout (column boundaries, which window sits where) lives in `~/.cache/stapelwart-layout.json`, so a restart keeps it
 - several windows "moved" at once (space switch, screen lock, display change) → not the user: nothing is released

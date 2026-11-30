@@ -44,6 +44,20 @@ struct PlannerTests {
         expect(o3.moves == [] && !o3.model.contains(9))
     }
 
+    func testNonResizableWindowsStayFree() {
+        // Laptop: Nextcloud frei, Finder-Kopierfenster (404×88, Größe nicht änderbar) erscheint → bleibt frei,
+        // Nextcloud wird nicht verteilt
+        let copy = Window(id: 9, app: "Finder", display: 1, frame: Rect(x: 1220, y: 0, w: 404, h: 88), resizable: false)
+        let nc = w(5, 1, 200, 100, 900, 700)
+        let o = run([copy, nc], LayoutModel(), focus: 9, "new")
+        expect(o.moves == [] && o.model == LayoutModel())
+        // ← auf Nextcloud: das Kopierfenster wird nicht als „anderes Fenster“ auf die freie Seite geholt
+        let o2 = run([nc, copy], LayoutModel(), focus: 5, "left")
+        expect(o2.moves == [Move(5, 1, lhalf)] && !o2.model.contains(9))
+        // per Taste ausdrücklich: geht
+        expect(run([copy, nc], LayoutModel(), focus: 9, "left").model.contains(9))
+    }
+
     func testStackKeysAndCycling() {
         // tr auf freiem Fenster: oben in die rechte Spalte, der Rest rückt nach unten
         let ws = [w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 1440), w(9, 2, 2000, 300, 900, 700)]

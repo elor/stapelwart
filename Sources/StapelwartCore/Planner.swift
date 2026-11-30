@@ -263,7 +263,8 @@ public struct Planner {
         let F = D.frame, tol = Tol.column, m = Planner.minColumn
         var L = model.layouts[key] ?? (key.hasPrefix("L") ? .two() : .three())
         let free = scene.windows.filter {
-            eligible($0) && !$0.nativeFullscreen && $0.display == D.index && !model.contains($0.id) && $0.frame.h > 0.2 * F.h
+            eligible($0) && $0.resizable && !$0.nativeFullscreen && $0.display == D.index && !model.contains($0.id)
+                && $0.frame.h > 0.2 * F.h
         }
         // Grenzen aus Fensterkanten; Fenster mit Mindestbreite verraten ihre Spalte nicht
         func median(_ a: [Double]) -> Double? { a.isEmpty ? nil : a.sorted()[a.count / 2] }

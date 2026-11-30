@@ -23,7 +23,7 @@ if args.count >= 2 && args[1] == "--dump" {   // nur lesen: Momentaufnahme ausge
     for sp in s.spaces { print("space \(sp.id) display=\(sp.display)") }
     for w in s.windows {
         let f = w.model.frame
-        print("win \(w.model.id) \(w.model.app) disp=\(w.model.display) x=\(Int(f.x)) y=\(Int(f.y)) w=\(Int(f.w)) h=\(Int(f.h)) std=\(w.model.standard) close=\(w.model.closable) ax=\(w.element != nil)")
+        print("win \(w.model.id) \(w.model.app) disp=\(w.model.display) x=\(Int(f.x)) y=\(Int(f.y)) w=\(Int(f.w)) h=\(Int(f.h)) std=\(w.model.standard) close=\(w.model.closable) resize=\(w.model.resizable) ax=\(w.element != nil)")
     }
     exit(0)
 }

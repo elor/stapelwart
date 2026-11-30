@@ -35,10 +35,13 @@ public struct Window: Equatable, Sendable {
     public var nativeFullscreen: Bool
     /// hat einen Schließen-Knopf – Hover-/Popover-Fenster (z. B. Kalender-Termindetails) haben keinen
     public var closable: Bool
+    /// Größe lässt sich ändern – Kopier- und Fortschrittsfenster (Finder „Kopieren“) nicht; solche Fenster
+    /// sortiert Stapelwart nie automatisch ein, nur per Taste
+    public var resizable: Bool
     public init(id: Int, app: String, display: Int, frame: Rect, visible: Bool = true,
-                standard: Bool = true, nativeFullscreen: Bool = false, closable: Bool = true) {
+                standard: Bool = true, nativeFullscreen: Bool = false, closable: Bool = true, resizable: Bool = true) {
         self.id = id; self.app = app; self.display = display; self.frame = frame
         self.visible = visible; self.standard = standard; self.nativeFullscreen = nativeFullscreen
-        self.closable = closable
+        self.closable = closable; self.resizable = resizable
     }
 }

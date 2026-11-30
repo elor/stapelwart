@@ -130,10 +130,15 @@ enum System {
                 var v: CFTypeRef?
                 return AXUIElementCopyAttributeValue(e, kAXCloseButtonAttribute as CFString, &v) == .success && v != nil
             } ?? false
+            // Größe nicht änderbar (Kopierfenster u. ä.); unbekannt zählt als änderbar
+            let resizable = el.map { e -> Bool in
+                var settable = DarwinBoolean(true)
+                return AXUIElementIsAttributeSettable(e, kAXSizeAttribute as CFString, &settable) != .success || settable.boolValue
+            } ?? true
             let model = Window(id: id, app: w[kCGWindowOwnerName as String] as? String ?? "",
                                display: displayOf(b), frame: Rect(x: b.minX, y: b.minY, w: b.width, h: b.height),
                                visible: true, standard: subrole == (kAXStandardWindowSubrole as String),
-                               nativeFullscreen: full, closable: closable)
+                               nativeFullscreen: full, closable: closable, resizable: resizable)
             windows.append(LiveWindow(model: model, pid: pid, element: el, title: title))
         }
         let all = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
