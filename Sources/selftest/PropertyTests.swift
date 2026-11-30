@@ -55,8 +55,8 @@ struct PropertyTests {
         let b = behaviour[app] ?? App()
         var w = max(r.w, manual ? (b.manualMinW ?? b.minW) : b.minW), h = max(r.h, b.minH)
         if let q = b.quantum {
-            w = max(((w - 10) / q.0).rounded(.down) * q.0 + 10, 100)
-            h = max(((h - 10) / q.1).rounded(.down) * q.1 + 10, 100)
+            w = max(((w - 10) / q.0).rounded() * q.0 + 10, 100)   // zum nächsten Rasterschritt, auch nach oben
+            h = max(((h - 10) / q.1).rounded() * q.1 + 10, 100)
         }
         return Rect(x: r.x, y: r.y, w: w, h: h)
     }
@@ -91,6 +91,8 @@ struct PropertyTests {
         /// vom Nutzer selbst veränderte Fenster, seitdem nicht neu gesetzt – dürfen neben ihrem Soll stehen
         /// (Stapelwart zwingt nie zurück, z. B. Außenkante am Bildschirmrand, senkrecht an der Titelleiste)
         var userPlaced: Set<Int> = []
+        /// per macOS-Kacheln eingerastet: verweigert jede Größe und Lage von außen, bis der Nutzer es wegzieht
+        var tiled: Set<Int> = []
 
         var existing: Set<Int> { Set(windows.map(\.id) + hidden.map(\.id)) }
 
@@ -127,7 +129,7 @@ struct PropertyTests {
 
         /// wir setzen einen Rahmen; die App reagiert auf ihre Art
         mutating func setFrame(_ id: Int, _ r: Rect, display: Int) {
-            guard let w = win(id) else { return }
+            guard let w = win(id), !tiled.contains(id) else { return }
             let b = PropertyTests.behaviour[w.app] ?? App()
             var f = PropertyTests.realize(w.app, r, manual: false)
             if r.w != w.frame.w || r.h != w.frame.h, b.swallowEvery > 0 {
@@ -173,7 +175,8 @@ struct PropertyTests {
                 var again: [(Int, Rect, Int, Int)] = []
                 for (id, r, g, d) in list {
                     let w = win(id)
-                    switch session.check(id: id, app: w?.app ?? "", target: r, gen: g, observed: w?.frame, retry: retry, now: now) {
+                    switch session.check(id: id, app: w?.app ?? "", target: r, gen: g, observed: w?.frame, retry: retry, now: now,
+                                         screen: w.map { display($0.display).frame }) {
                     case .stale, .gone, .ok: continue
                     case .retry:
                         setFrame(id, r, display: d)
@@ -233,12 +236,12 @@ struct PropertyTests {
 
     // MARK: Schritte
 
-    enum Kind: CaseIterable { case key, new, close, hide, show, edge, rowEdge, titleDrag, raycast, spaceShift, tab, rest }
+    enum Kind: CaseIterable { case key, new, close, hide, show, edge, rowEdge, titleDrag, raycast, spaceShift, tab, rest, macTile }
 
     /// Gewichtung: viele Tasten und neue Fenster, damit das Modell gefüllt bleibt
     static let weighted: [Kind] = Array(repeating: .key, count: 8) + Array(repeating: .new, count: 3)
         + [.close, .hide, .show, .show, .edge, .edge, .rowEdge, .rowEdge, .titleDrag, .titleDrag, .raycast,
-           .spaceShift, .tab, .tab, .rest]
+           .spaceShift, .tab, .tab, .rest, .macTile]
 
     /// Ein Schritt = Art + eigener Startwert für seine Parameter (bleibt beim Kürzen der Folge stabil)
     struct Step {
@@ -263,7 +266,8 @@ struct PropertyTests {
             world.scheduleReconcile()   // Fokuswechsel o. ä. löst ohnehin einen Abgleich aus
             if let e = world.drain() { return e }
             // Regel 9: was die Apps danach treiben (Raster, Verzögerung, Retries, Mindestbreiten), ändert das Modell nicht
-            if world.model != decided {
+            // Taste auf einem eingerasteten (gesperrten) Fenster: es bleibt, wo es ist – der Abgleich trägt es korrekt aus
+            if world.model != decided && !world.tiled.contains(f.id) {
                 if ProcessInfo.processInfo.environment["SELFTEST_TRACE"] != nil {
                     print("  nach Taste: \(String(data: decided.encoded(), encoding: .utf8)!)")
                     print("  nach Ruhe:  \(String(data: world.model.encoded(), encoding: .utf8)!)")
@@ -308,6 +312,7 @@ struct PropertyTests {
             guard f.w > 150, f.h > 150 else { return nil }
             log.append("\(step.kind == .edge ? "kante" : "zeile") \(w.id) \(Int(d))")
             world.userPlaced.insert(w.id)
+            world.tiled.remove(w.id)
             world.frameChanged(w.id, realize(w.app, f, manual: true))
             if let e = world.drain() { return e }
         case .titleDrag:
@@ -316,6 +321,7 @@ struct PropertyTests {
             let x = D.frame.x + rng.range(5, D.frame.w - 5), y = D.frame.y + rng.range(5, D.frame.h - 5)
             log.append("gezogen \(w.id) nach \(D.index) \(Int(x)),\(Int(y))")
             world.userPlaced.insert(w.id)
+            world.tiled.remove(w.id)
             world.frameChanged(w.id, Rect(x: x - w.frame.w / 2, y: y, w: w.frame.w, h: w.frame.h), display: D.index)
             var p = world.planner()
             if let (o, placed) = p.dragMove(w.id, x: x, y: y, drop: true) {
@@ -330,6 +336,7 @@ struct PropertyTests {
             f.y += rng.range(-100, 100).rounded()
             log.append("raycast \(w.id)")
             world.userPlaced.insert(w.id)
+            world.tiled.remove(w.id)
             world.frameChanged(w.id, f)
             if let e = world.drain() { return e }
         case .spaceShift:
@@ -365,6 +372,16 @@ struct PropertyTests {
                   !world.model.contains(w.id) else {
                 return "11 Tab \(id) hat den Platz von \(w.id) nicht übernommen"
             }
+        case .macTile:
+            // Nutzer rastet ein Fenster per macOS-Kacheln an eine Bildschirmhälfte
+            guard let w = rng.pick(world.windows) else { return nil }
+            let F = world.display(w.display).frame, left = rng.int(2) == 0
+            let half = Rect(x: left ? F.x : F.x + (F.w / 2).rounded(), y: F.y, w: (F.w / 2).rounded(), h: F.h)
+            log.append("eingerastet \(w.app)#\(w.id) \(left ? "links" : "rechts")")
+            world.frameChanged(w.id, half)
+            world.tiled.insert(w.id)
+            world.userPlaced.insert(w.id)
+            if let e = world.drain() { return e }
         case .rest:
             let before = world.model
             world.now += 3
@@ -399,21 +416,27 @@ struct PropertyTests {
                 return "3 Soll von \(w.id) außerhalb: \(r)"
             }
             let minW = behaviour[w.app]?.minW ?? 0
-            if minW > 0, w.frame.w <= minW + 2, r.w < w.frame.w - Session.learnMargin {
+            if minW > 0, !world.tiled.contains(w.id), w.frame.w <= minW + 2, r.w < w.frame.w - Session.learnMargin {
                 return "10 \(w.app)#\(w.id) liegt an seiner Mindestbreite \(Int(w.frame.w)), Soll nur \(Int(r.w))"
             }
         }
         // 12. nach Ruhe steht jedes von Stapelwart gesetzte Spaltenfenster an seinem Soll – bis auf Zeichenraster,
         //     Mindestbreite/-höhe der App; vom Nutzer selbst veränderte Fenster sind ausgenommen
-        for w in world.windows where !world.userPlaced.contains(w.id) {
+        for w in world.windows where !world.userPlaced.contains(w.id) && !world.tiled.contains(w.id) {
             guard let m = p.target(of: w.id) else { continue }
             let b = behaviour[w.app] ?? App(), t = m.frame, f = w.frame
             let (qw, qh) = b.quantum ?? (0, 0)
-            let wOK = f.w >= t.w - qw - 2 && f.w <= max(t.w, b.minW, b.manualMinW ?? 0) + 2
-            let hOK = f.h >= t.h - qh - 2 && f.h <= max(t.h, b.minH) + 2
+            let wOK = f.w >= t.w - qw - 2 && f.w <= max(t.w + qw, b.minW, b.manualMinW ?? 0) + 2
+            let hOK = f.h >= t.h - qh - 2 && f.h <= max(t.h + qh, b.minH) + 2
             if abs(f.x - t.x) > 2 || abs(f.y - t.y) > 2 || !wOK || !hOK {
                 return "12 \(w.app)#\(w.id) steht neben seinem Soll: ist \(Int(f.x)),\(Int(f.y)) \(Int(f.w))×\(Int(f.h)), soll \(Int(t.x)),\(Int(t.y)) \(Int(t.w))×\(Int(t.h))"
             }
+        }
+        // 13. gelernte Mindestbreiten sind echt: nie mehr als die der App (per Programm) plus ein Rasterschritt –
+        //     gesperrte (eingerastete) Fenster und Zeichenraster lehren nichts
+        for (app, l) in world.session.learned {
+            let b = behaviour[app] ?? App()
+            if l > b.minW + (b.quantum?.0 ?? 0) + 2 { return "13 \(app): Mindestbreite \(Int(l)) gelernt, echt \(Int(b.minW))" }
         }
         // 4. Abgleich ist idempotent (nach Ruhe, nichts unterwegs)
         var s = world.session
@@ -462,7 +485,8 @@ struct PropertyTests {
         return nil
     }
 
-    static func shrink(_ steps: [Step], seed: UInt64) -> [Step] {
+    /// Folge kürzen, solange sie an derselben Regel scheitert
+    static func shrink(_ steps: [Step], seed: UInt64, rule: String) -> [Step] {
         var cur = steps
         var changed = true
         while changed {
@@ -471,7 +495,7 @@ struct PropertyTests {
             while i < cur.count {
                 var t = cur
                 t.remove(at: i)
-                if play(t, seed: seed) != nil { cur = t; changed = true } else { i += 1 }
+                if let f = play(t, seed: seed), f.1.hasPrefix(rule) { cur = t; changed = true } else { i += 1 }
             }
         }
         return cur
@@ -490,7 +514,7 @@ struct PropertyTests {
             let focus = ProcessInfo.processInfo.environment["SELFTEST_FOCUS"]
             if focus.map({ rule.hasPrefix($0 + " ") }) ?? (failing == 1), !shownFocus {
                 shownFocus = true
-                let short = PropertyTests.shrink(Array(steps[...i]), seed: seed)
+                let short = PropertyTests.shrink(Array(steps[...i]), seed: seed, rule: String(rule.prefix { $0 != " " }) + " ")
                 let verbose = ProcessInfo.processInfo.environment["SELFTEST_VERBOSE"] != nil
                 let (_, rule2, log2) = PropertyTests.play(short, seed: seed, verbose: verbose) ?? (0, rule, [])
                 print("✗ Zufallstest Startwert \(seed): Regel \(rule2)")
