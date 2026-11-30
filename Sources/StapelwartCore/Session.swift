@@ -101,33 +101,46 @@ public struct Session: Sendable {
     }
 
     /// Nachkontrolle eines gesetzten Ziels; der tatsächliche Rahmen wird zur Basis
+    /// - screen: nutzbare Fläche des Bildschirms; steht das Fenster genau auf einem Kachelrahmen von macOS
+    ///   (Hälfte, Viertel, ganz), ist es eingerastet und gesperrt – daraus wird nichts gelernt
     public mutating func check(id: Int, app: String, target r: Rect, gen g: Int, observed f: Rect?,
-                               retry: Bool, now: Double) -> Check {
+                               retry: Bool, now: Double, screen: Rect? = nil) -> Check {
         guard gen[id] == g else { return .stale }
         guard let f else { return .gone }
+        let locked = screen.map { Session.isTiled(f, $0) } ?? false
         baseline[id] = f
         let off = max(abs(f.x - r.x), abs(f.y - r.y), abs(f.w - r.w), abs(f.h - r.h))
         guard off > Session.retryThreshold else {
             // knapp zu breit (App verweigert < 40 px): kein Retry nötig, aber Mindestbreite lernen – sonst
             // überlappt das Fenster dauerhaft seinen Nachbarn
             // nur bei exakter Lage und Höhe – sonst ist es ein Zeichenraster (Ghostty), keine Mindestbreite
-            if abs(f.x - r.x) <= 2, abs(f.h - r.h) <= 2, let l = adapt(id, app, f, r) { return .deviates(off: off, learned: l) }
+            if !locked, abs(f.x - r.x) <= 2, abs(f.h - r.h) <= 2, let l = adapt(id, app, f, r) { return .deviates(off: off, learned: l) }
             return .ok
         }
         if retry {
             movedAt[id] = now
             return .retry(off: off)
         }
-        return .deviates(off: off, learned: adapt(id, app, f, r))
+        return .deviates(off: off, learned: locked ? nil : adapt(id, app, f, r))
+    }
+
+    /// Rahmen ist eine macOS-Kachel auf der nutzbaren Fläche F: Hälfte, Viertel oder ganz (±2 px)
+    public static func isTiled(_ f: Rect, _ F: Rect) -> Bool {
+        let xs = [F.x, F.x + F.w / 2], ys = [F.y, F.y + F.h / 2]
+        let ws = [F.w, F.w / 2], hs = [F.h, F.h / 2]
+        func near(_ a: Double, _ b: [Double]) -> Bool { b.contains { abs(a - $0) <= 2 } }
+        guard near(f.w, ws), near(f.h, hs), near(f.x, xs), near(f.y, ys) else { return false }
+        return f.x + f.w <= F.x + F.w + 2 && f.y + f.h <= F.y + F.h + 2
     }
 
     /// Fenster blieb breiter als verlangt: Mindestbreite der App lernen; eine von Hand gesetzte Ausnahme dieses
     /// Fensters gilt dann nicht mehr (per Programm geht es eben nicht schmaler). Liefert die neue Breite, wenn
     /// sich etwas geändert hat (dann neu setzen).
     mutating func adapt(_ id: Int, _ app: String, _ f: Rect, _ r: Rect) -> Double? {
-        // nur breiter geblieben, die Höhe hat die App übernommen – verweigert sie alles (per macOS eingerastet,
-        // Vollbild), ist das keine Mindestbreite
-        guard f.w > r.w + Session.learnMargin, abs(f.h - r.h) <= Session.retryThreshold else { return nil }
+        // nur breiter geblieben, Höhe und Lage hat die App übernommen (sie wächst an der gesetzten Stelle nach
+        // rechts) – verweigert sie alles (per macOS eingerastet, Vollbild), ist das keine Mindestbreite
+        guard f.w > r.w + Session.learnMargin, abs(f.h - r.h) <= Session.retryThreshold,
+              abs(f.x - r.x) <= Session.retryThreshold else { return nil }
         let dropped = windowMin.removeValue(forKey: id) != nil
         let learnedNow = learn(app, f.w)
         // Mindestbreite ist (inzwischen) bekannt, das Ziel war mit einem älteren Stand gerechnet – z. B. hat ein

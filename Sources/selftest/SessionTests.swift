@@ -37,6 +37,16 @@ struct SessionTests {
         let gt = t.sent([Move(8, 2, half)], now: 0)[8]!
         expect(t.check(id: 8, app: "Ghostty", target: half, gen: gt, observed: tiled, retry: false, now: 0.6) == .deviates(off: 1065, learned: nil))
         expect(t.learned["Ghostty"] == nil)
+        // eingerastet, Höhe passt zufällig (beide voll hoch), Lage nicht → nichts lernen
+        let col = Rect(x: 1710, y: 0, w: 427, h: 1440), right = Rect(x: 2990, y: 0, w: 1280, h: 1440)
+        let gr = t.sent([Move(9, 2, col)], now: 1)[9]!
+        expect(t.check(id: 9, app: "Finder", target: col, gen: gr, observed: right, retry: false, now: 1.6) == .deviates(off: 1280, learned: nil))
+        // eingerastet auf der linken Laptop-Hälfte, Lage und Höhe passen zufällig → Kachelrahmen, nichts lernen
+        let lap = Rect(x: 0, y: 0, w: 1710, h: 1112), lhalf = Rect(x: 0, y: 0, w: 855, h: 1112)
+        let gl = t.sent([Move(10, 1, Rect(x: 0, y: 0, w: 754, h: 1112))], now: 3)[10]!
+        expect(t.check(id: 10, app: "Ghostty", target: Rect(x: 0, y: 0, w: 754, h: 1112), gen: gl, observed: lhalf,
+                       retry: false, now: 3.6, screen: lap) == .deviates(off: 101, learned: nil))
+        expect(Session.isTiled(lhalf, lap) && !Session.isTiled(Rect(x: 0, y: 0, w: 770, h: 1112), lap))
         // Zeichenraster: 18 px breiter, Lage und Höhe leicht anders → nichts lernen (sonst wächst die Breite schrittweise)
         let gq = t.sent([Move(8, 2, Rect(x: 0, y: 0, w: 1920, h: 1065))], now: 2)[8]!
         expect(t.check(id: 8, app: "Ghostty", target: Rect(x: 0, y: 0, w: 1920, h: 1065), gen: gq,

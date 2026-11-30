@@ -323,7 +323,9 @@ final class Daemon {
             var again: [(LiveWindow, AXUIElement, Rect, Int)] = []
             for (w, el, r, gen) in current {
                 let f = snap.live(w.model.id)?.model.frame
-                switch self.session.check(id: w.model.id, app: w.model.app, target: r, gen: gen, observed: f, retry: retry, now: self.now) {
+                let screen = snap.displays.first { $0.index == (snap.live(w.model.id)?.model.display ?? -1) }?.frame
+                switch self.session.check(id: w.model.id, app: w.model.app, target: r, gen: gen, observed: f, retry: retry,
+                                          now: self.now, screen: screen) {
                 case .stale, .gone, .ok:
                     continue
                 case let .retry(off):
