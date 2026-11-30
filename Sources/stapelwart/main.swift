@@ -8,6 +8,7 @@ import StapelwartCore
 // stapelwart --send ACTION [ID]    – Aktion an den laufenden Dienst schicken (wie ein Hotkey; mit ID auf dieses Fenster)
 // stapelwart --default-config      – eingebaute Startbelegung ausgeben
 // stapelwart --dump                – Momentaufnahme (Bildschirme, Spaces, Fenster, Fokus) ausgeben
+// stapelwart --status              – Sicht des laufenden Dienstes: Spalten, Plätze, freie Fenster, Mindestbreiten
 
 let args = CommandLine.arguments
 _ = NSApplication.shared   // nötig, damit NSScreen.visibleFrame die Menüleisten aller Bildschirme kennt
@@ -47,6 +48,20 @@ if args.count >= 4 && args[1] == "--simulate" {
         FileHandle.standardError.write(Data("Fehler: \(error)\n".utf8)); exit(1)
     }
     exit(0)
+}
+
+if args.count >= 2 && args[1] == "--status" {   // Übersicht des laufenden Dienstes (Modell, Mindestbreiten)
+    let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cache/stapelwart-status.txt")
+    let before = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date) ?? .distantPast
+    DistributedNotificationCenter.default().postNotificationName(Notification.Name("local.stapelwart.action"),
+                                                                 object: "status", userInfo: nil, deliverImmediately: true)
+    for _ in 0..<40 {   // bis zu 2 s auf die Antwort des Dienstes warten
+        Thread.sleep(forTimeInterval: 0.05)
+        let now = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date) ?? .distantPast
+        if now > before, let text = try? String(contentsOf: url, encoding: .utf8) { print(text, terminator: ""); exit(0) }
+    }
+    FileHandle.standardError.write(Data("Dienst antwortet nicht (läuft er? make restart)\n".utf8))
+    exit(1)
 }
 
 if args.count >= 3 && args[1] == "--send" {   // Aktion an den laufenden Dienst schicken

@@ -5,7 +5,7 @@ BIN     := $(APP)/Contents/MacOS/stapelwart
 LOG     := $(HOME)/.cache/stapelwart.log
 DOMAIN   = gui/$$(id -u)
 
-.PHONY: build test cert install restart stop log dump icon clean help
+.PHONY: build test cert install restart stop log dump status icon clean help
 
 build:            ## Release bauen
 	swift build -c release --product stapelwart
@@ -25,11 +25,14 @@ restart:          ## laufenden Dienst neu starten
 stop:             ## Dienst stoppen
 	launchctl bootout $(DOMAIN)/$(LABEL)
 
-log:              ## Log mitlesen
-	tail -f $(LOG)
+log:              ## Log mitlesen (folgt auch nach dem Rotieren)
+	tail -F $(LOG)
 
 dump:             ## Momentaufnahme: Bildschirme, Spaces, Fenster, Fokus
 	$(BIN) --dump
+
+status:           ## Sicht des Dienstes: Spalten, Plätze, freie Fenster, Mindestbreiten
+	$(BIN) --status
 
 icon:             ## App-Symbol und README-Logo aus docs/logo.py neu erzeugen
 	scripts/make-icon.sh

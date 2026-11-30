@@ -127,7 +127,8 @@ Automatic, no key needed:
 
 ## Diagnostics
 
-- `make log`: follow `~/.cache/stapelwart.log` (keys, events, commands, corrections `↻`, `≠`)
+- `make log`: follow `~/.cache/stapelwart.log` (rotated to `stapelwart.log.1` at 2 MB) (keys, events, commands, corrections `↻`, `≠`)
+- `make status`: what the running service sees – columns with their windows and heights, hidden windows, free windows, learned minimum widths
 - `make dump`: screens, spaces, windows, focus
 - `make restart`, `make stop`, `make help`
 - `stapelwart --send ACTION`: run an action in the running service

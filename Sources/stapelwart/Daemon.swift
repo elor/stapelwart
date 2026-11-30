@@ -35,8 +35,78 @@ final class Daemon {
     }()
     let timeFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm:ss.SSS"; return f }()
 
+    var logWrites = 0
+    /// ab dieser Größe wird das Log zu stapelwart.log.1 (eine Generation)
+    static let logLimit: UInt64 = 2_000_000
+
     func log(_ s: String) {
         logHandle?.write(Data("\(timeFmt.string(from: Date())) \(s)\n".utf8))
+        logWrites += 1
+        if logWrites % 200 == 0 { rotateLogIfNeeded() }
+    }
+
+    func rotateLogIfNeeded() {
+        guard let h = logHandle, h.offsetInFile > Daemon.logLimit else { return }
+        try? h.close()
+        let old = logURL.appendingPathExtension("1")
+        try? FileManager.default.removeItem(at: old)
+        try? FileManager.default.moveItem(at: logURL, to: old)
+        FileManager.default.createFile(atPath: logURL.path, contents: nil)
+        logHandle = try? FileHandle(forWritingTo: logURL)
+        log("log rotiert (vorheriges: \(old.lastPathComponent))")
+    }
+
+    // MARK: Status (stapelwart --status)
+
+    lazy var statusURL = home.appendingPathComponent(".cache/stapelwart-status.txt")
+
+    /// lesbare Übersicht: je sichtbarem Bildschirm Grenzen, Spalten mit Plätzen, breite und freie Fenster;
+    /// Mindestbreiten aus Config, gelernt und je Fenster
+    func statusText() -> String {
+        let snap = System.snapshot()
+        let byID = Dictionary(snap.windows.map { ($0.model.id, $0.model) }, uniquingKeysWith: { a, _ in a })
+        func pct(_ v: Double) -> String {
+            let p = (v * 1000).rounded() / 10
+            return p == p.rounded() ? "\(Int(p))%" : String(format: "%.1f%%", p)
+        }
+        func name(_ id: Int) -> String { byID[id].map { "\($0.app)#\(id)" } ?? "#\(id) (ausgeblendet)" }
+        var out: [String] = []
+        var shown = Set<String>()
+        for d in snap.displays {
+            let sid = snap.spaces.first { $0.display == d.index }?.id ?? 0
+            let builtin = d.uuid == snap.builtinUUID
+            out.append("\(builtin ? "Laptop" : "Externer Bildschirm") (Bildschirm \(d.index), Space \(sid))")
+            for key in [String(sid), "L\(sid)"] {
+                guard let L = model.layouts[key], !L.ids.isEmpty || !L.bounds.isEmpty else { continue }
+                shown.insert(key)
+                guard !L.ids.isEmpty else { continue }
+                let names = L.isTwo ? ["links", "rechts"] : ["links", "Mitte", "rechts"]
+                out.append("  \(L.isTwo ? "zwei Spalten" : "drei Spalten"), Grenzen " + L.bounds.map(pct).joined(separator: " | "))
+                for (c, col) in L.columns.enumerated() {
+                    // sichtbare Plätze mit ihrer Höhe; ausgeblendete Fenster belegen keinen Platz, sie stehen dahinter
+                    let vis = col.compactMap { slot -> Slot? in slot.isEmpty ? slot : (slot.contains { byID[$0] != nil } ? slot.filter { byID[$0] != nil } : nil) }
+                    let rows = L.rowEdges(vis)
+                    var slots = vis.enumerated().map { k, slot -> String in
+                        let h = vis.count > 1 ? " (\(pct(rows[k + 1] - rows[k])))" : ""
+                        return slot.isEmpty ? "frei" + h : slot.map(name).joined(separator: " + ") + h
+                    }
+                    let hidden = col.flatMap { $0 }.filter { byID[$0] == nil }
+                    if !hidden.isEmpty { slots.append("ausgeblendet: " + hidden.map { "#\($0)" }.joined(separator: ", ")) }
+                    out.append("    \(names[c]): " + (slots.isEmpty ? "–" : slots.joined(separator: " / ")))
+                }
+                for w in L.wide ?? [] { out.append("    breit über \(names[w.col]) + \(names[w.col + w.cols - 1]): \(name(w.id))") }
+            }
+            let free = snap.windows.filter { $0.model.display == d.index && !model.contains($0.model.id) }.map { "\($0.model.app)#\($0.model.id)" }
+            out.append("  frei: " + (free.isEmpty ? "–" : free.joined(separator: ", ")))
+        }
+        let others = model.layouts.filter { !shown.contains($0.key) && !$0.value.ids.isEmpty }.count
+        if others > 0 { out.append("weitere Layouts auf anderen Spaces: \(others)") }
+        func list(_ m: [String: Double]) -> String { m.isEmpty ? "–" : m.sorted { $0.key < $1.key }.map { "\($0.key) \(Int($0.value))" }.joined(separator: ", ") }
+        out.append("Mindestbreiten (px): Config \(list(config.minWidths)); gelernt \(list(session.learned))")
+        if !session.windowMin.isEmpty {
+            out.append("  von Hand schmaler: " + session.windowMin.sorted { $0.key < $1.key }.map { "\(name($0.key)) \(Int($0.value))" }.joined(separator: ", "))
+        }
+        return out.joined(separator: "\n") + "\n"
     }
 
     // MARK: Start
@@ -47,6 +117,10 @@ final class Daemon {
                                                             object: nil, queue: .main) { n in
             // object = "aktion" oder "aktion fenster-id" (Aktion auf ein bestimmtes Fenster, ohne Fokus)
             guard let o = n.object as? String else { return }
+            if o == "status" {   // stapelwart --status: Sicht des Dienstes in eine Datei, die der Aufrufer ausgibt
+                try? self.statusText().write(to: self.statusURL, atomically: true, encoding: .utf8)
+                return
+            }
             if o == "dump" {   // Diagnose: Momentaufnahme mit den Augen des Dienstes (der hat die Freigabe)
                 let s = System.snapshot()
                 for w in s.windows {
