@@ -173,6 +173,13 @@ struct ReconcileTests {
         let o = p.reconcile(previous: [4: 2, 1: 1])
         expect(o.model.layouts["EXT#1"]?.columns[1] == [[4]] && o.model.layouts["LBUILTIN#1"]?.columns[0] == [[1]])
         expect(o.model.layouts["11"] == nil && o.moves == [])
+        // leere Layouts unter alten IDs werden weggeräumt, volle bleiben
+        var mo = m
+        mo.layouts["702"] = ScreenLayout(bounds: [0.25, 0.75])
+        mo.layouts["L5"] = ScreenLayout(bounds: [0.5], columns: [[[77]], []])
+        var pm = Planner(Scene(displays: [laptop, ext], spaces: sp, windows: ws, focusID: nil, builtinUUID: "BUILTIN", existing: [1, 4, 77]), mo)
+        pm.migrateSpaceKeys()
+        expect(pm.model.layouts["702"] == nil && pm.model.layouts["L5"] != nil)
         // Monitor nach dem Wiederanstecken mit neuer Space-ID 99: gleicher Schlüssel → Layout gefunden
         let sp2 = [Space(id: 99, display: 2, visible: true, key: "EXT#1"), sp[1]]
         let q = Planner(Scene(displays: [laptop, ext], spaces: sp2, windows: ws, focusID: nil, builtinUUID: "BUILTIN", existing: [1, 4]), o.model)

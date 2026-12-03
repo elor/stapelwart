@@ -108,6 +108,11 @@ public struct Planner {
                 }
             }
         }
+        // leere Layouts unter alten Space-IDs (von früheren Verbindungen des Monitors) wegräumen
+        guard scene.spaces.contains(where: { $0.key != nil }) else { return }
+        for key in model.layouts.keys where key.drop(while: { $0 == "L" }).allSatisfy(\.isNumber) && model.layouts[key]!.ids.isEmpty {
+            model.layouts.removeValue(forKey: key)
+        }
     }
 
     /// Schlüssel aller sichtbaren Layouts (je Bildschirm drei- und zweispaltig)
