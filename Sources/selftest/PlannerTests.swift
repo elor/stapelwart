@@ -78,11 +78,11 @@ struct PlannerTests {
         // andere Taste dazwischen: Erinnerung weg
         let moved = run([w(4, 2, 1710, 0, 2560, 1440)], one.model, focus: 4, "tl")
         expect(moved.model.places == nil)
-        // MacBook: beide Spalten Vollbild, ↩ auf 1 → zurück links, 2 bleibt Vollbild
+        // MacBook: nur 1 Vollbild, 2 bleibt rechts; ↩ auf 1 → zurück links
         let lm = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1]], [[2]]])])
         let lf = run([w(1, 1, 0, 0, 855, 1112), w(2, 1, 855, 0, 855, 1112)], lm, focus: 1, "maximize")
-        let lb = run([w(1, 1, 0, 0, 1710, 1112), w(2, 1, 0, 0, 1710, 1112)], lf.model, focus: 1, "maximize")
-        expect(lb.model.layouts["L10"]?.columns[0] == [[1]] && lb.moves.first?.id == 1)
+        let lb = run([w(1, 1, 0, 0, 1710, 1112), w(2, 1, 855, 0, 855, 1112)], lf.model, focus: 1, "maximize")
+        expect(lb.model.layouts["L10"]?.columns == [[[1]], [[2]]] && lb.moves == [Move(1, 1, lhalf)])
     }
 
     func testFourthsCycleToNextSplit() {
@@ -113,6 +113,12 @@ struct PlannerTests {
         // … und ⌃⌥1 wieder: zurück in die rechte Laptop-Spalte
         let again = run(ws, back.model, focus: 6, "to-macbook")
         expect(again.model.layouts["L10"]?.columns[1] == [[6]])
+        // per ⌃⌥1 aufs leere MacBook (Vollbild), dann ↩: bleibt auf dem MacBook, springt nicht auf den externen zurück
+        let lone = [w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 720), w(6, 2, 3630, 720, 640, 720)]
+        let full = run(lone, m, focus: 6, "to-macbook")
+        expect(full.moves.first == Move(6, 1, laptop.frame))
+        let mx = run([w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 1440), w(6, 1, 0, 0, 1710, 1112)], full.model, focus: 6, "maximize")
+        expect(mx.moves == [] && mx.model.places?["6"]?.key == "11")   // Rückweg per ⌃⌥2 bleibt möglich
         // ohne gemerkten Platz: wie bisher unten in die Mitte
         expect(run([w(1, 1, 0, 0, 855, 1112), w(4, 2, 2350, 0, 1280, 1440)], m, focus: 1, "to-external").model.layouts["11"]?.columns[1] == [[4], [1]])
     }
@@ -353,10 +359,10 @@ struct PlannerTests {
         expect(o4.moves.first == Move(2, 2, mid) && o4.moves.contains(Move(4, 2, mid)))
         // freies Fenster ohne Layout: ebenfalls zuerst in die Mitte
         expect(run([w(7, 2, 2000, 300, 900, 700)], LayoutModel(), focus: 7, "maximize").moves == [Move(7, 2, mid)])
-        // Laptop-Split: beide ganzer Bildschirm
+        // MacBook-Split: nur dieses Fenster ganzer Bildschirm, das andere bleibt in seiner Spalte
         let lm = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1]], [[2]]])])
         let o5 = run([w(1, 1, 0, 0, 855, 1112), w(2, 1, 855, 0, 855, 1112)], lm, focus: 1, "maximize")
-        expect(o5.moves == [Move(1, 1, laptop.frame), Move(2, 1, laptop.frame)] && o5.model.layouts["L10"]?.ids == [])
+        expect(o5.moves == [Move(1, 1, laptop.frame)] && o5.model.layouts["L10"]?.columns == [[], [[2]]])
     }
 
     func testFourths() {

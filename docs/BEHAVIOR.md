@@ -60,11 +60,11 @@ column below 8%: the other boundary gives way.
 | State | Result |
 | --- | --- |
 | `center-stack` | unstack: all center windows on one full-height area, this one in front |
-| covers its whole screen after an earlier ↩ | back to its old column and place (in front again if it shared an area) |
+| covers its whole screen after an earlier ↩ | back to its old column and place on the same screen (in front again if it shared an area); a place on the other screen (from ⌃⌥1/2) is only restored by ⌃⌥1/2 |
 | covers its whole screen otherwise | nothing |
 | `free` / `side…` / `wide` on the external monitor | into the center, full height, in front of the center windows |
 | `center` / `center-shared` | full screen, leaves the layout; its place is remembered |
-| `mac-col` / `mac-half` | every MacBook column window full screen, MacBook layout cleared; places remembered |
+| `mac-col` / `mac-half` | only this window full screen, the others stay in their columns behind it; its place is remembered |
 | otherwise | full screen, leaves the layout |
 
 ## `first-fourth` `last-fourth` (A / S)

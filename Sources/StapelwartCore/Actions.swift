@@ -305,21 +305,15 @@ extension Planner {
             model.layouts[key3] = L
             return
         }
-        // Laptop-Split: alle Spaltenfenster des Laptops in den ganzen Bildschirm
-        let k2 = key2(D.index)
-        if isBuiltin(D), let L = model.layouts[k2], L.locate(f.id) != nil {
-            for id in L.ids where seen(id, D.index) { model.remember(id); free.append(Move(id, D.index, G)) }
-            for id in L.ids { model.layouts[k2]!.remove(id) }
-            return
-        }
         let place = model.place(of: f.id) ?? model.places?[String(f.id)]
         setFree(f, D, G)
         model.setPlace(f.id, place)
     }
 
-    /// ↩ auf einem per ↩ maximierten Fenster: zurück in Spalte und Platz, wo es vorher stand
+    /// ↩ auf einem per ↩ maximierten Fenster: zurück in Spalte und Platz, wo es vorher stand – nur auf demselben
+    /// Bildschirm (einen per ⌃⌥1/2 gemerkten Platz auf dem anderen Bildschirm stellt nur der Rückweg per Taste her)
     mutating func restorePlace(_ f: Window) {
-        guard let p = model.places?[String(f.id)] else { return }
+        guard let p = model.places?[String(f.id)], displayOf(key: p.key)?.index == f.display else { return }
         restore(f, p)
     }
 
