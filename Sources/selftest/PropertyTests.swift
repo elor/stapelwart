@@ -50,15 +50,16 @@ struct PropertyTests {
     /// wie in der echten Config: nur Spotify ist bekannt, Outlook und Finder muss der Dienst lernen
     static let configMinW: [String: Double] = ["Spotify": 800]
 
-    /// was die App aus einem verlangten Rahmen macht
-    static func realize(_ app: String, _ r: Rect, manual: Bool) -> Rect {
+    /// was die App aus einem verlangten Rahmen macht; anchorRight: linke Kante gezogen – die rechte steht, eine
+    /// Mindestbreite klemmt nach links (wie macOS)
+    static func realize(_ app: String, _ r: Rect, manual: Bool, anchorRight: Bool = false) -> Rect {
         let b = behaviour[app] ?? App()
         var w = max(r.w, manual ? (b.manualMinW ?? b.minW) : b.minW), h = max(r.h, b.minH)
         if let q = b.quantum {
             w = max(((w - 10) / q.0).rounded() * q.0 + 10, 100)   // zum nächsten Rasterschritt, auch nach oben
             h = max(((h - 10) / q.1).rounded() * q.1 + 10, 100)
         }
-        return Rect(x: r.x, y: r.y, w: w, h: h)
+        return Rect(x: anchorRight ? r.x + r.w - w : r.x, y: r.y, w: w, h: h)
     }
 
     // MARK: Welt
@@ -91,6 +92,8 @@ struct PropertyTests {
         /// vom Nutzer selbst veränderte Fenster, seitdem nicht neu gesetzt – dürfen neben ihrem Soll stehen
         /// (Stapelwart zwingt nie zurück, z. B. Außenkante am Bildschirmrand, senkrecht an der Titelleiste)
         var userPlaced: Set<Int> = []
+        /// gerade beendeter Kantenzug: nach dem nächsten Abgleich Vorschau-Fenster nachsetzen
+        var endedEdge: Drag?
         /// per macOS-Kacheln eingerastet: verweigert jede Größe und Lage von außen, bis der Nutzer es wegzieht
         var tiled: Set<Int> = []
 
@@ -159,6 +162,26 @@ struct PropertyTests {
             schedule(Session.verifyDelay, .verify(checks, true))
         }
 
+        /// Vorschau beim Ziehen (wie Daemon.apply live): setzen ohne Nachkontrolle
+        mutating func sendLive(_ moves: [Move]) {
+            guard !moves.isEmpty else { return }
+            session.sent(moves, now: now)
+            for m in moves {
+                userPlaced.remove(m.id)
+                setFrame(m.id, m.frame, display: m.display)
+            }
+        }
+
+        /// Zielgröße beim Ziehen: die App klemmt (Mindestbreite …), macOS begrenzt am unteren Bildschirmrand
+        mutating func resizeDuringDrag(_ id: Int, _ r: Rect) -> Rect? {
+            guard let w = win(id), !tiled.contains(id) else { return win(id)?.frame }
+            var f = PropertyTests.realize(w.app, r, manual: false)
+            let F = display(w.display).frame
+            if f.y + f.h > F.y + F.h { f.h = max(100, F.y + F.h - f.y) }
+            frameChanged(id, f)
+            return f
+        }
+
         mutating func commit(_ o: Outcome) {
             model = o.model
             send(o.moves)
@@ -199,6 +222,10 @@ struct PropertyTests {
                 var r = planner()
                 let ro = r.recoverLost(only: wasOccupied.subtracting(r.occupiedLayouts()).subtracting(o.cleared))
                 if ro.model != model { commit(ro) }
+                if let d = endedEdge {
+                    endedEdge = nil
+                    send(d.settle(scene: scene(focus: nil), model: model).filter { m in !o.moves.contains { $0.id == m.id } })
+                }
                 session.reconciled(windows, moves: o.moves, settling: input.settling)
             case let .newWindow(id):
                 guard !model.contains(id), win(id) != nil else { return }
@@ -213,6 +240,7 @@ struct PropertyTests {
             while let i = queue.indices.min(by: { (queue[$0].t, queue[$0].n) < (queue[$1].t, queue[$1].n) }) {
                 let e = queue.remove(at: i)
                 now = max(now, e.t)
+                if PropertyTests.traceEvents { print(String(format: "        %.2f ", now) + "\(e.ev)") }
                 step(e.ev)
                 n += 1
                 processed += 1
@@ -236,12 +264,13 @@ struct PropertyTests {
 
     // MARK: Schritte
 
-    enum Kind: CaseIterable { case key, new, close, hide, show, edge, rowEdge, titleDrag, raycast, spaceShift, tab, rest, macTile }
+    enum Kind: CaseIterable { case key, new, close, hide, show, edge, rowEdge, titleDrag, raycast, spaceShift, tab, rest, macTile,
+                              liveEdge, liveMove }
 
     /// Gewichtung: viele Tasten und neue Fenster, damit das Modell gefüllt bleibt
     static let weighted: [Kind] = Array(repeating: .key, count: 8) + Array(repeating: .new, count: 3)
         + [.close, .hide, .show, .show, .edge, .edge, .rowEdge, .rowEdge, .titleDrag, .titleDrag, .raycast,
-           .spaceShift, .tab, .tab, .rest, .macTile]
+           .spaceShift, .tab, .tab, .rest, .macTile, .liveEdge, .liveEdge, .liveMove, .liveMove, .liveMove]
 
     /// Ein Schritt = Art + eigener Startwert für seine Parameter (bleibt beim Kürzen der Folge stabil)
     struct Step {
@@ -307,13 +336,14 @@ struct PropertyTests {
             guard let w = rng.pick(world.modelWindows) else { return nil }
             let d = rng.range(-200, 200).rounded()
             var f = w.frame
-            if step.kind == .edge { if rng.int(2) == 0 { f.x += d; f.w -= d } else { f.w += d } }
+            let leftEdge = step.kind == .edge && rng.int(2) == 0
+            if step.kind == .edge { if leftEdge { f.x += d; f.w -= d } else { f.w += d } }
             else { if rng.int(2) == 0 { f.y += d; f.h -= d } else { f.h += d } }
             guard f.w > 150, f.h > 150 else { return nil }
             log.append("\(step.kind == .edge ? "kante" : "zeile") \(w.id) \(Int(d))")
             world.userPlaced.insert(w.id)
             world.tiled.remove(w.id)
-            world.frameChanged(w.id, realize(w.app, f, manual: true))
+            world.frameChanged(w.id, realize(w.app, f, manual: true, anchorRight: leftEdge))
             if let e = world.drain() { return e }
         case .titleDrag:
             guard let w = rng.pick(world.modelWindows) else { return nil }
@@ -382,6 +412,61 @@ struct PropertyTests {
             world.tiled.insert(w.id)
             world.userPlaced.insert(w.id)
             if let e = world.drain() { return e }
+        case .liveEdge:
+            // Kante bei gedrückter Maus in drei Takten ziehen, Nachbarn folgen live; loslassen → Abgleich
+            guard let w = rng.pick(world.modelWindows), var d = Drag.edge(w.id, scene: world.scene(focus: nil)) else { return nil }
+            let total = rng.range(-200, 200).rounded(), leftEdge = rng.int(2) == 0
+            log.append("kante live \(w.id) \(Int(total))")
+            world.userPlaced.insert(w.id)
+            world.tiled.remove(w.id)
+            for k in 1...3 {
+                var f = w.frame
+                let dk = (total * Double(k) / 3).rounded()
+                if leftEdge { f.x += dk; f.w -= dk } else { f.w += dk }
+                guard f.w > 150 else { break }
+                world.frameChanged(w.id, realize(w.app, f, manual: true, anchorRight: leftEdge))
+                let step = d.tick(frame: world.win(w.id)?.frame, pointer: (0, 0), model: world.model, baseline: world.session.baseline[w.id])
+                if step.live.contains(where: { $0.id == w.id }) { return "14 Kantenvorschau bewegt das gezogene Fenster selbst" }
+                world.sendLive(step.live)
+                world.now += 0.02
+            }
+            world.endedEdge = d
+            if let e = world.drain() { return e }
+        case .liveMove:
+            // an der Titelleiste über drei Punkte ziehen: Platzhalter, Zielgröße (macOS begrenzt am Rand), Vorschau;
+            // loslassen → Ablegen, dann Abgleich
+            guard let w = rng.pick(world.modelWindows),
+                  var d = Drag.move(w.id, scene: world.scene(focus: nil), model: world.model, baseline: world.session.baseline[w.id])
+            else { return nil }
+            let D = world.laptopOnly || rng.int(2) == 0 ? laptop : ext
+            let grab = (x: w.frame.w / 2, y: 10.0)
+            log.append("live gezogen \(w.app)#\(w.id) nach \(D.index)")
+            world.userPlaced.insert(w.id)
+            world.tiled.remove(w.id)
+            var placeholder: Rect?, pt = (x: 0.0, y: 0.0), cancelled = false
+            for _ in 1...3 {
+                pt = (D.frame.x + rng.range(5, D.frame.w - 5), D.frame.y + rng.range(5, D.frame.h - 5))
+                let cur = world.win(w.id)!.frame
+                world.frameChanged(w.id, Rect(x: pt.x - grab.x, y: pt.y - grab.y, w: cur.w, h: cur.h), display: D.index)
+                let step = d.tick(frame: world.win(w.id)?.frame, pointer: pt, model: world.model,
+                                  baseline: world.session.baseline[w.id], dragResize: true) { r in world.resizeDuringDrag(w.id, r) }
+                if step.live.contains(where: { $0.id == w.id }) { return "14 Vorschau bewegt das gezogene Fenster selbst" }
+                world.sendLive(step.live)
+                if step.cancelled { cancelled = true; break }
+                placeholder = step.placeholder
+                world.now += 0.03
+            }
+            if !cancelled, let (o, placed) = d.drop(scene: world.scene(focus: nil), model: world.model, pointer: pt) {
+                world.commit(o)
+                if placed { world.session.touched.remove(w.id) }
+                // Regel 14: Platzhalter und Ablegen stimmen überein
+                if (placeholder != nil) != placed { return "14 Platzhalter \(placeholder != nil ? "gezeigt" : "fehlt"), abgelegt: \(placed)" }
+                if let ph = placeholder, let m = world.planner().target(of: w.id), !Planner.near(m.frame, ph) {
+                    return "14 \(w.app)#\(w.id) landet bei \(m.frame), Platzhalter war \(ph)"
+                }
+            }
+            if let e = world.drain() { return e }
+            if !cancelled, placeholder != nil, !world.model.contains(w.id) { return "14 abgelegtes Fenster \(w.id) ist nach dem Abgleich frei" }
         case .rest:
             let before = world.model
             world.now += 3
@@ -416,7 +501,7 @@ struct PropertyTests {
                 return "3 Soll von \(w.id) außerhalb: \(r)"
             }
             let minW = behaviour[w.app]?.minW ?? 0
-            if minW > 0, !world.tiled.contains(w.id), w.frame.w <= minW + 2, r.w < w.frame.w - Session.learnMargin {
+            if minW > 0, !world.tiled.contains(w.id), !world.userPlaced.contains(w.id), w.frame.w <= minW + 2, r.w < w.frame.w - Session.learnMargin {
                 return "10 \(w.app)#\(w.id) liegt an seiner Mindestbreite \(Int(w.frame.w)), Soll nur \(Int(r.w))"
             }
         }
@@ -486,6 +571,9 @@ struct PropertyTests {
     }
 
     /// Folge kürzen, solange sie an derselben Regel scheitert
+    /// SELFTEST_EVENTS=1: jedes Ereignis der letzten, gekürzten Folge ausgeben
+    nonisolated(unsafe) static var traceEvents = false
+
     static func shrink(_ steps: [Step], seed: UInt64, rule: String) -> [Step] {
         var cur = steps
         var changed = true
@@ -516,7 +604,9 @@ struct PropertyTests {
                 shownFocus = true
                 let short = PropertyTests.shrink(Array(steps[...i]), seed: seed, rule: String(rule.prefix { $0 != " " }) + " ")
                 let verbose = ProcessInfo.processInfo.environment["SELFTEST_VERBOSE"] != nil
+                PropertyTests.traceEvents = ProcessInfo.processInfo.environment["SELFTEST_EVENTS"] != nil
                 let (_, rule2, log2) = PropertyTests.play(short, seed: seed, verbose: verbose) ?? (0, rule, [])
+                PropertyTests.traceEvents = false
                 print("✗ Zufallstest Startwert \(seed): Regel \(rule2)")
                 print("  kürzeste Folge (\(short.count) Schritte): " + log2.joined(separator: " → "))
             }
