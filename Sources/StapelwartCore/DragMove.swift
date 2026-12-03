@@ -94,12 +94,13 @@ extension Planner {
             return true
         }
 
-        var ownSlot: Int?            // eigener Platz (gleiche Spalte): bleibt beim Rechnen als Lücke stehen
-        var ownShared = false        // … den es mit anderen sichtbaren Fenstern teilte
+        var ownShared: Int?          // eigener Platz, den es mit anderen sichtbaren Fenstern teilte (gleiche Spalte)
         if same, let k = inColumn?.slot {
             L.columns[c][k].removeAll { $0 == id }
-            ownSlot = k
-            ownShared = L.columns[c][k].contains { vis($0, D.index) }
+            if L.columns[c][k].contains(where: { vis($0, D.index) }) { ownShared = k }
+            // eigene Lücke ist kein freier Platz – außer die Spalte hielt eine freie Hälfte: dann bleibt sie eine,
+            // das Fenster wechselt nur die Hälfte
+            else if L.columns[c][k].isEmpty, L.columns[c].contains(where: { !$0.isEmpty }) { L.columns[c].remove(at: k) }
         } else {
             model.layouts[key] = L
             model.remove(id)
@@ -120,12 +121,15 @@ extension Planner {
             let fy = min(max((y - F.y) / F.h, 0), 1)
             let j = entries.indices.last { rows[$0] <= fy } ?? 0
             let (i, slot) = entries[j]
-            if slot.isEmpty || (i == ownSlot && ownShared) || slot.count > 1 || (L.isTwo && entries.count == 1) {
+            if slot.isEmpty || i == ownShared || slot.count > 1 || (L.isTwo && entries.count == 1) {
                 L.columns[c][i].insert(id, at: 0)
             } else {
-                let below = fy > (rows[j] + rows[j + 1]) / 2
-                L.columns[c].insert([id], at: below ? i + 1 : i)
-                L.columns[c].removeAll(where: \.isEmpty)   // freie Hälften gelten nur, solange niemand einzieht
+                // der Bereich unter dem Zeiger nach dem Einsortieren: n + 1 gleich hohe Plätze (freie Hälften
+                // gelten nur, solange niemand einzieht)
+                let filled = entries.filter { !$0.slot.isEmpty }
+                let k = min(Int(fy * Double(filled.count + 1)), filled.count)
+                L.columns[c].insert([id], at: k < filled.count ? filled[k].i : filled[filled.count - 1].i + 1)
+                L.columns[c].removeAll(where: \.isEmpty)
             }
         }
         model.layouts[key] = L

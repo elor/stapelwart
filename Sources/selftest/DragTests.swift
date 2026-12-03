@@ -42,6 +42,18 @@ extension ReconcileTests {
         expect(drag(4, 2000, 1000, h, hw)!.outcome.model.layouts["11"]?.columns == [[[2], [4]], [], []])
         expect(drag(2, 2000, 1000, h, hw)!.outcome.model.layouts["11"]?.columns[0] == [[], [2]])
         expect(drag(2, 2000, 300, h, hw)!.outcome.model == h)
+        // Zielbereich = Bereich unter dem Zeiger nach dem Einsortieren: links 2 Fenster, Ghostty-artiges 9 im unteren
+        // Drittel (y 1000 von 1440: in der oberen Hälfte des unteren Fensters) → ganz unten, nicht in die Mitte
+        let t = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[[2], [3]], [[4]], []])])
+        let tw = [w(2, 2, 1710, 0, 640, 720), w(3, 2, 1710, 720, 640, 720), w(4, 2, 2350, 0, 1280, 1440)]
+        expect(drag(4, 2000, 1000, t, tw)!.outcome.model.layouts["11"]?.columns[0] == [[2], [3], [4]])
+        expect(drag(4, 2000, 700, t, tw)!.outcome.model.layouts["11"]?.columns[0] == [[2], [4], [3]])
+        expect(drag(4, 2000, 400, t, tw)!.outcome.model.layouts["11"]?.columns[0] == [[4], [2], [3]])
+        let pt = Planner(scene(tw), t)
+        expect(pt.dropTarget(4, x: 2000, y: 1000) == Move(4, 2, Rect(x: 1710, y: 960, w: 640, h: 480)))
+        // in der eigenen Spalte nach unten gezogen: unten einsortiert, an derselben Stelle losgelassen: bleibt
+        expect(drag(2, 2000, 1300, t, tw)!.outcome.model.layouts["11"]?.columns[0] == [[3], [2]])
+        expect(drag(2, 2000, 300, t, tw)!.outcome.model.layouts["11"]?.columns[0] == [[2], [3]])
         // aufgelöste Mitte (4 und 7 hintereinander): vorn dazu, volle Höhe
         let u = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[[2]], [[4, 7]], []])])
         let uw = [w(2, 2, 1710, 0, 640, 1440), w(4, 2, 2350, 0, 1280, 1440), w(7, 2, 2350, 0, 1280, 1440)]

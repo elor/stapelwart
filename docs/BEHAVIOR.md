@@ -108,7 +108,7 @@ column below 8%: the other boundary gives way.
 | closed / hidden | column closes the gap; hidden windows return to their place |
 | MacBook column emptied | the other column fills the screen, its windows leave the layout |
 | column edge / row edge dragged | boundary follows (≥ 8% each), live |
-| dragged by the title bar | lands where it is dropped (placeholder while dragging); MacBook alone in its column → columns swap |
+| dragged by the title bar | lands in the slot under the pointer as it will be after placing (n + 1 equal slots); a free half under the pointer is filled, a shared area joined in front; placeholder while dragging; MacBook alone in its column → columns swap |
 | moved by something else | leaves the layout |
 
 ## Decided
