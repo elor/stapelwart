@@ -69,8 +69,10 @@ column below 8%: the other boundary gives way.
 
 | State | Result |
 | --- | --- |
-| external monitor | left (right) column becomes ⅙; window goes below in it unless already there (see gap 6) |
-| MacBook | left (right) column ¼, window in front there; empty other side gets the column's windows or the frontmost free window |
+| external monitor, already in that column | next larger split: ⅙ → ¼ → ⅓ → ⅙ (from a dragged width: next larger) |
+| external monitor, elsewhere | left (right) column becomes ⅙, window goes below in it |
+| MacBook, already in that column | next larger split: ¼ → ⅓ → ½ → ⅔ → ¼ |
+| MacBook, elsewhere | left (right) column ¼, window in front there; empty other side gets the column's windows or the frontmost free window |
 | other | free quarter-width band |
 
 ## `wide-left` `wide-right` (⇧A / ⇧S)
@@ -113,9 +115,9 @@ column below 8%: the other boundary gives way.
 - **`q1`–`q4`:** column halves on the MacBook, free screen quarters elsewhere. Intended: on the external monitor `tl`/`bl`/`tr`/`br` give column halves.
 - **`left`/`right` with an empty external layout** start a side column (was: free half band).
 - **↩ on a window maximized by ↩** goes back to its old place (was: nothing).
+- **A/S pressed again** step to the next larger split (was: nothing) – handy when the arrow keys are out of reach.
+- **Portrait external monitor:** postponed until one is in use (TODO).
 
 ## Open
 
 1. **`wide` + `left`/`right`:** the wide window is treated as free and drops to the bottom of a side column; the remaining column can only be resized by pressing ⇧A/⇧S again.
-2. **A/S don't cycle:** a second press keeps ⅙ (MacBook ¼); stack keys and ←/→ cycle widths.
-3. **Portrait external monitor** is effectively unsupported: every key gives a free band or eighth, nothing enters a layout.

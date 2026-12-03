@@ -85,6 +85,20 @@ struct PlannerTests {
         expect(lb.model.layouts["L10"]?.columns[0] == [[1]] && lb.moves.first?.id == 1)
     }
 
+    func testFourthsCycleToNextSplit() {
+        // extern: links ⅙ → ¼ → ⅓ → ⅙; frei gezogene 0,2 → ¼
+        let ws = [w(2, 2, 1710, 0, 427, 1440), w(4, 2, 2137, 0, 1493, 1440)]
+        func b(_ b0: Double) -> [Double]? { run(ws, ext3([b0, 0.75], [[[2]], [[4]], []]), focus: 2, "first-fourth").model.layouts["11"]?.bounds }
+        expect(approx(b(1.0 / 6), [0.25, 0.75]) && approx(b(0.25), [1.0 / 3, 0.75]) && approx(b(1.0 / 3), [1.0 / 6, 0.75]))
+        expect(approx(b(0.2), [0.25, 0.75]))
+        // MacBook rechts: ¼ → ⅓ → ½ → ⅔ → ¼
+        let lw = [w(1, 1, 0, 0, 1283, 1112), w(2, 1, 1283, 0, 427, 1112)]
+        func lb(_ r: Double) -> [Double]? {
+            run(lw, LayoutModel(layouts: ["L10": ScreenLayout(bounds: [1 - r], columns: [[[1]], [[2]]])]), focus: 2, "last-fourth").model.layouts["L10"]?.bounds
+        }
+        expect(approx(lb(0.25), [2.0 / 3]) && approx(lb(1.0 / 3), [0.5]) && approx(lb(0.5), [1.0 / 3]) && approx(lb(2.0 / 3), [0.75]))
+    }
+
     func testNonResizableWindowsStayFree() {
         // Laptop: Nextcloud frei, Finder-Kopierfenster (404×88, Größe nicht änderbar) erscheint → bleibt frei,
         // Nextcloud wird nicht verteilt

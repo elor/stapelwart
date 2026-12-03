@@ -278,19 +278,33 @@ extension Planner {
         if f.display != D.index { override[f.id] = D.index }
     }
 
-    /// First/Last Fourth: in die linke/rechte Spalte, die Spalte schmal – extern ⅙, Laptop ¼
+    /// First/Last Fourth: in die linke/rechte Spalte, die Spalte schmal – extern ⅙, Laptop ¼.
+    /// Steht das Fenster schon dort: nächstgrößerer Split (extern ⅙ → ¼ → ⅓ → ⅙, MacBook ¼ → ⅓ → ½ → ⅔ → ¼)
     mutating func fourth(_ f: Window, _ s: Int) {
         guard let D = display(f.display) else { return }
+        func next(_ v: Double, _ steps: [Double]) -> Double { steps.first { $0 > v + eps } ?? steps[0] }
         if land && isExt && f.display == ext.index {
             var L = model.layouts[key3] ?? .three()
+            let c = s == 0 ? 0 : 2
+            if L.locate(f.id)?.col == c, seen(f.id, ext.index) {
+                let v = next(s == 0 ? L.bounds[0] : 1 - L.bounds[1], [1.0 / 6, 0.25, 1.0 / 3])
+                if s == 0 { L.bounds[0] = v } else { L.bounds[1] = 1 - v }
+                model.layouts[key3] = L
+                return
+            }
             if s == 0 { L.bounds[0] = 1.0 / 6 } else { L.bounds[1] = 5.0 / 6 }
             model.layouts[key3] = L
-            let c = s == 0 ? 0 : 2
-            if L.locate(f.id)?.col != c { stackpos(f, c, top: false, fresh: false) }
+            stackpos(f, c, top: false, fresh: false)
             return
         }
         if isBuiltin(D) {
             let key = key2(D.index)
+            if var L = model.layouts[key], L.locate(f.id)?.col == s {
+                let v = next(s == 0 ? L.bounds[0] : 1 - L.bounds[0], [0.25, 1.0 / 3, 0.5, 2.0 / 3])
+                L.bounds = [s == 0 ? v : 1 - v]
+                model.layouts[key] = L
+                return
+            }
             model.remove(f.id)
             var L = model.layouts[key] ?? .two()
             L.bounds = [s == 0 ? 0.25 : 0.75]
