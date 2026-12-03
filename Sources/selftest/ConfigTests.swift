@@ -41,6 +41,11 @@ struct ConfigTests {
         expect(c.placement(for: "Microsoft Outlook", otherWindowsOpen: false, externalScreen: false) == "new")
     }
 
+    func testDragResizeDefaultOff() {
+        expect(!Config.parse("").dragResize && Config.parse("drag-resize on\n").dragResize)
+        expect(!Config.parse(Config.defaultText).dragResize)
+    }
+
     func testManageFloating() {
         let c = Config.parse("manage-floating Zoom\nmanage-floating\n")
         expect(c.manageFloating == ["Zoom"] && c.errors.count == 1)

@@ -52,5 +52,5 @@ ignore System Settings
 # also manage these apps' floating windows (always on top, e.g. Zoom's shared screen)
 # manage-floating Zoom
 
-# dragging a window by its title bar: it already takes the size of its target slot (on/off)
-# drag-resize off
+# dragging a window by its title bar: take the size of its target slot already while dragging (default off)
+# drag-resize on
