@@ -1,0 +1,115 @@
+import Foundation
+
+/// Ziehen mit der Maus als reine Zustandsmaschine – an einer Kante (Größe, `edge`) oder an der Titelleiste (Lage,
+/// `move`). Der Dienst liefert in jedem Takt den frischen Rahmen des gezogenen Fensters und den Zeiger und setzt um,
+/// was zurückkommt (Nachbarn nachziehen, Platzhalter, Zielgröße); der Simulator im Selbsttest tut dasselbe.
+public struct Drag {
+    public enum Kind: Equatable, Sendable { case edge, move }
+
+    public var id: Int
+    public var kind: Kind
+    /// Szene vom Beginn des Ziehens; Rahmen des gezogenen und der nachgezogenen Fenster werden fortgeschrieben
+    public var scene: Scene
+    /// Modell der zuletzt gezeigten Vorschau (Titelleiste)
+    public var shown: LayoutModel?
+    /// Größe beim Start (zurück, wenn unter dem Zeiger kein Spaltenlayout ist)
+    public var startSize: (w: Double, h: Double)
+    /// zuletzt selbst verlangte Größe des gezogenen Fensters; ab dann ist jede Größe unsere (macOS begrenzt am Rand)
+    public var setSize: (w: Double, h: Double)?
+    public var steps = 0
+
+    /// Ergebnis eines Takts
+    public struct Step {
+        /// Nachbarn sofort setzen (Vorschau; nie das gezogene Fenster selbst)
+        public var live: [Move] = []
+        /// Platzhalter: wo das Fenster beim Loslassen landen würde (nil = ausblenden)
+        public var placeholder: Rect?
+        /// Ziehen hat sich als Größenänderung herausgestellt: abgebrochen, `live` nimmt die Vorschau zurück
+        public var cancelled = false
+    }
+
+    init(id: Int, kind: Kind, scene: Scene, size: (Double, Double)) {
+        self.id = id; self.kind = kind; self.scene = scene; self.startSize = size
+    }
+
+    /// Kante gezogen (Größe ändert sich bei gedrückter Maus): Vorschau für Geschwister und Nachbarn
+    public static func edge(_ id: Int, scene: Scene) -> Drag? {
+        guard let w = scene.windows.first(where: { $0.id == id }) else { return nil }
+        return Drag(id: id, kind: .edge, scene: scene, size: (w.frame.w, w.frame.h))
+    }
+
+    /// Titelleiste gezogen (Lage ändert sich bei gedrückter Maus). nil = kein Verschieben: nicht im Modell, oder die
+    /// Größe weicht von der Basis ab (eine links/oben gezogene Kante verschiebt das Fenster auch)
+    public static func move(_ id: Int, scene: Scene, model: LayoutModel, baseline: Rect?) -> Drag? {
+        guard model.contains(id), let w = scene.windows.first(where: { $0.id == id }), let b = baseline,
+              abs(w.frame.w - b.w) <= 2, abs(w.frame.h - b.h) <= 2 else { return nil }
+        return Drag(id: id, kind: .move, scene: scene, size: (w.frame.w, w.frame.h))
+    }
+
+    func frame(_ id: Int) -> Rect? { scene.windows.first { $0.id == id }?.frame }
+
+    mutating func setFrame(_ id: Int, _ r: Rect, display: Int? = nil) {
+        guard let i = scene.windows.firstIndex(where: { $0.id == id }) else { return }
+        scene.windows[i].frame = r
+        if let d = display { scene.windows[i].display = d }
+    }
+
+    /// Ein Takt bei gedrückter Maus.
+    /// - frame: frischer Rahmen des gezogenen Fensters (nil = nicht lesbar, dann bleibt der letzte)
+    /// - resize: setzt die Größe des gezogenen Fensters (Lage bleibt) und liefert, was macOS daraus gemacht hat;
+    ///   nil = Zielgröße beim Ziehen abgeschaltet
+    public mutating func tick(frame f: Rect?, pointer: (x: Double, y: Double), model: LayoutModel, baseline: Rect?,
+                              resize: ((Rect) -> Rect?)? = nil) -> Step {
+        var step = Step()
+        switch kind {
+        case .edge:
+            if let f { setFrame(id, f) }
+            var p = Planner(scene, model)
+            if let o = p.dragPreview(id, baseline: baseline) {
+                step.live = o.moves
+                for m in o.moves { setFrame(m.id, m.frame) }
+            }
+            steps += 1
+        case .move:
+            if let f, let o = frame(id) {
+                // doch eine Größenänderung? Nur prüfen, solange Stapelwart selbst noch keine Größe gesetzt hat
+                if setSize == nil && (abs(f.w - o.w) > 2 || abs(f.h - o.h) > 2) {
+                    step.cancelled = true
+                    if let shown {
+                        let snap = scene
+                        let vis: (Int, Int) -> Bool = { id, d in snap.windows.contains { $0.id == id && $0.display == d } }
+                        step.live = Planner(scene, model).restore(from: shown, vis).filter { $0.id != id }
+                    }
+                    return step
+                }
+                setFrame(id, f)
+            }
+            let target = Planner(scene, model).dropTarget(id, x: pointer.x, y: pointer.y)
+            step.placeholder = target?.frame
+            if let resize, let cur = frame(id) {
+                let want = target.map { ($0.frame.w, $0.frame.h) } ?? startSize
+                let asked = setSize ?? (cur.w, cur.h)
+                if abs(asked.0 - want.0) > 2 || abs(asked.1 - want.1) > 2 {
+                    // nur die Größe – die Lage bestimmt weiter die Maus; was macOS daraus macht, gilt als unser Ergebnis
+                    setSize = want
+                    if let got = resize(Rect(x: cur.x, y: cur.y, w: want.0, h: want.1)) { setFrame(id, got) }
+                }
+            }
+            var p = Planner(scene, model)
+            if let (o, _) = p.dragMove(id, x: pointer.x, y: pointer.y, shown: shown, drop: false), o.model != (shown ?? model) {
+                step.live = o.moves
+                for m in o.moves { setFrame(m.id, m.frame) }
+                shown = o.model
+                steps += 1
+            }
+        }
+        return step
+    }
+
+    /// Losgelassen (Titelleiste): das Fenster dort einsortieren, wo der Zeiger steht. `scene` = frische Szene.
+    public func drop(scene: Scene, model: LayoutModel, pointer: (x: Double, y: Double)) -> (outcome: Outcome, placed: Bool)? {
+        guard kind == .move else { return nil }
+        var p = Planner(scene, model)
+        return p.dragMove(id, x: pointer.x, y: pointer.y, shown: shown, drop: true)
+    }
+}

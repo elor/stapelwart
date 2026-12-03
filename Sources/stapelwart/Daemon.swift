@@ -437,7 +437,7 @@ final class Daemon {
 
     func runReconcile(_ reason: String) {
         // an der Titelleiste gezogen: nach dem Loslassen sofort ablegen (nicht erst die Vorschau abwarten), dann abgleichen
-        if moveDrag != nil {
+        if drag?.kind == .move {
             if System.mouseDown {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { self.runReconcile(reason) }
                 return
@@ -455,8 +455,8 @@ final class Daemon {
             return
         }
         reconcileNeedsRerun = false
-        endLiveDrag()
-        moveDragRejected = nil
+        endDrag()
+        dragRejected = nil
         let snap = System.snapshot()
         refreshWatches(snap)
         unlearnNarrower(snap)
@@ -473,131 +473,115 @@ final class Daemon {
         if reconcileNeedsRerun { scheduleReconcile(reason + "+") }
     }
 
-    // MARK: Kante ziehen, live
-
-    var liveDragPending = false
-    /// Momentaufnahme vom Beginn des Ziehens; je Schritt wird nur der Rahmen des gezogenen Fensters neu gelesen
-    var dragSnap: Snapshot?
-    var dragID: Int?
-    var dragSteps = 0, dragMillis = 0.0
-
-    /// während die Maustaste gedrückt ist, höchstens alle 20 ms Geschwister und Nachbarn nachziehen
-    func scheduleLiveDrag(_ id: Int) {
-        guard !liveDragPending else { return }
-        liveDragPending = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
-            self.liveDragPending = false
-            guard System.mouseDown else { self.endLiveDrag(); return }   // losgelassen: der Abgleich übernimmt
-            let t0 = CFAbsoluteTimeGetCurrent()
-            if self.dragID != id || self.dragSnap == nil { self.dragSnap = System.snapshot(); self.dragID = id }
-            guard var snap = self.dragSnap, let i = snap.windows.firstIndex(where: { $0.model.id == id }),
-                  let el = snap.windows[i].element, let f = System.frame(el) else { return }
-            snap.windows[i].model.frame = f
-            var p = self.planner(snap)
-            if let o = p.dragPreview(id, baseline: self.session.baseline[id]), !o.moves.isEmpty {
-                self.apply(o.moves, snap, live: true)
-                for m in o.moves { if let j = snap.windows.firstIndex(where: { $0.model.id == m.id }) { snap.windows[j].model.frame = m.frame } }
-            }
-            self.dragSnap = snap
-            self.dragSteps += 1
-            self.dragMillis += (CFAbsoluteTimeGetCurrent() - t0) * 1000
-        }
-    }
-
-    func endLiveDrag() {
-        if dragSteps > 0 { log("kante live: \(dragSteps) Schritte, Ø \(Int(dragMillis / Double(dragSteps))) ms") }
-        dragSnap = nil; dragID = nil; dragSteps = 0; dragMillis = 0
-    }
-
-    // MARK: Fenster an der Titelleiste ziehen, live
+    // MARK: Ziehen mit der Maus (Kante oder Titelleiste), live – Entscheidungen in StapelwartCore/Drag
 
     let overlay = Overlay()
+    var drag: Drag?
+    /// Momentaufnahme vom Beginn des Ziehens (für die AX-Elemente)
+    var dragSnap: Snapshot?
+    /// Fenster, dessen Ziehen sich als Größenänderung herausgestellt hat: bis zum Loslassen kein Verschieben
+    var dragRejected: Int?
+    var dragTickPending = false
+    var dragMillis = 0.0
 
-    struct MoveDrag {
-        var id: Int
-        /// Größe beim Start des Ziehens (zurück, wenn unter dem Zeiger kein Spaltenlayout ist)
-        var startSize: (w: Double, h: Double) = (0, 0)
-        /// zuletzt selbst gesetzte Größe des gezogenen Fensters (eigene Größenänderung ≠ Kante gezogen)
-        var setSize: (w: Double, h: Double)?
-        /// Momentaufnahme vom Beginn des Ziehens; Rahmen der nachgezogenen Fenster werden darin fortgeschrieben
-        var snap: Snapshot
-        /// Modell der zuletzt gezeigten Vorschau
-        var shown: LayoutModel?
-        var steps = 0
+    func scene(_ snap: Snapshot, focus: Int? = nil) -> Scene {
+        snap.scene(minWidths: minWidths, ignored: config.ignore, focus: focus, windowMinWidths: session.windowMin)
     }
-    var moveDrag: MoveDrag?
-    /// Fenster, dessen Ziehen sich als Größenänderung herausgestellt hat (Kante links/oben): bis zum Loslassen kein Verschieben
-    var moveDragRejected: Int?
 
-    /// Spaltenfenster wird bei gedrückter Maustaste verschoben: alle 30 ms nachsehen, über welcher Spalte der
-    /// Zeiger steht, und dort schon Platz machen. Abgelegt wird beim Abgleich nach dem Loslassen.
+    /// Momentaufnahme mit den Rahmen, die das Ziehen fortgeschrieben hat (für das Setzen der Vorschau)
+    func withDragFrames(_ snap: Snapshot, _ d: Drag) -> Snapshot {
+        var s = snap
+        for i in s.windows.indices {
+            if let w = d.scene.windows.first(where: { $0.id == s.windows[i].model.id }) {
+                s.windows[i].model.frame = w.frame
+                s.windows[i].model.display = w.display
+            }
+        }
+        return s
+    }
+
+    /// Kante gezogen: höchstens alle 20 ms Geschwister und Nachbarn nachziehen
+    func scheduleLiveDrag(_ id: Int) {
+        guard !dragTickPending else { return }
+        if let d = drag, d.id != id || d.kind != .edge { return }
+        dragTickPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
+            self.dragTickPending = false
+            guard System.mouseDown else { self.endDrag(); return }   // losgelassen: der Abgleich übernimmt
+            if self.drag == nil {
+                let snap = System.snapshot()
+                guard let d = Drag.edge(id, scene: self.scene(snap)) else { return }
+                self.drag = d
+                self.dragSnap = snap
+            }
+            self.dragTick()
+        }
+    }
+
+    /// Titelleiste gezogen: alle 30 ms nachsehen, über welcher Spalte der Zeiger steht, und dort schon Platz machen.
+    /// Abgelegt wird beim Abgleich nach dem Loslassen.
     func scheduleMoveDrag(_ id: Int) {
-        guard moveDrag == nil, moveDragRejected != id, dragID == nil, model.contains(id) else { return }
+        guard drag == nil, dragRejected != id, model.contains(id) else { return }
         let snap = System.snapshot()
-        guard let w = snap.live(id), let base = session.baseline[id] else { return }
-        // nur echtes Verschieben: Größe unverändert (eine links/oben gezogene Kante verschiebt das Fenster auch)
-        guard abs(w.model.frame.w - base.w) <= 2, abs(w.model.frame.h - base.h) <= 2 else { moveDragRejected = id; return }
-        moveDrag = MoveDrag(id: id, startSize: (w.model.frame.w, w.model.frame.h), snap: snap)
-        moveDragTick()
+        guard let d = Drag.move(id, scene: scene(snap), model: model, baseline: session.baseline[id]) else {
+            dragRejected = id
+            return
+        }
+        drag = d
+        dragSnap = snap
+        moveTick()
     }
 
-    func moveDragTick() {
-        guard var d = moveDrag, System.mouseDown else { return }   // losgelassen: der Abgleich legt ab
-        if let i = d.snap.windows.firstIndex(where: { $0.model.id == d.id }), let el = d.snap.windows[i].element,
-           let f = System.frame(el) {
-            let o = d.snap.windows[i].model.frame
-            // doch eine Größenänderung (links/oben gezogene Kante verschiebt das Fenster auch)? Nur zu Beginn prüfen:
-            // hat Stapelwart selbst schon die Zielgröße gesetzt, kann der Nutzer in diesem Zug an keiner Kante ziehen –
-            // jede Größe ist dann unsere, auch wenn macOS sie begrenzt hat (am Bildschirmrand)
-            if d.setSize == nil && (abs(f.w - o.w) > 2 || abs(f.h - o.h) > 2) {   // Vorschau zurücknehmen
-                moveDrag = nil; moveDragRejected = d.id
-                overlay.hide()
-                if let shown = d.shown {
-                    let p = planner(d.snap)
-                    let vis: (Int, Int) -> Bool = { id, disp in d.snap.live(id)?.model.display == disp }
-                    apply(p.restore(from: shown, vis).filter { $0.id != d.id }, d.snap, live: true)
-                }
-                return
-            }
-            d.snap.windows[i].model.frame = f
-        }
+    func moveTick() {
+        guard let d = drag, d.kind == .move, System.mouseDown else { return }   // losgelassen: der Abgleich legt ab
+        dragTick()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { self.moveTick() }
+    }
+
+    /// ein Takt: frischen Rahmen und Zeiger an Drag geben, Vorschau setzen, Platzhalter zeigen
+    func dragTick() {
+        guard var d = drag, let snap = dragSnap else { return }
+        let t0 = now
+        let before = withDragFrames(snap, d)
+        let el = snap.live(d.id)?.element
         let pt = System.pointer
-        // Platzhalter und Zielgröße: wo das Fenster landen würde
-        let target = planner(d.snap).dropTarget(d.id, x: pt.x, y: pt.y)
-        if let t = target { overlay.show(t.frame) } else { overlay.hide() }
-        if config.dragResize, let i = d.snap.windows.firstIndex(where: { $0.model.id == d.id }), let el = d.snap.windows[i].element {
-            let want = target.map { ($0.frame.w, $0.frame.h) } ?? d.startSize
-            let cur = d.snap.windows[i].model.frame
-            let asked = d.setSize ?? (cur.w, cur.h)
-            if abs(asked.0 - want.0) > 2 || abs(asked.1 - want.1) > 2 {
-                // nur die Größe – die Lage bestimmt weiter die Maus; was macOS daraus macht, gilt als unser Ergebnis
-                System.setFrameLight(el, Rect(x: cur.x, y: cur.y, w: want.0, h: want.1), moveToo: false)
-                d.setSize = (want.0, want.1)
-                if let got = System.frame(el) { d.snap.windows[i].model.frame = got }
-            }
+        var resize: ((Rect) -> Rect?)?
+        if d.kind == .move, config.dragResize, let el {
+            resize = { r in System.setFrameLight(el, r, moveToo: false); return System.frame(el) }
         }
-        var p = planner(d.snap)
-        if let (o, _) = p.dragMove(d.id, x: pt.x, y: pt.y, shown: d.shown, drop: false), o.model != (d.shown ?? model) {
-            apply(o.moves, d.snap, live: true)
-            for m in o.moves {
-                if let j = d.snap.windows.firstIndex(where: { $0.model.id == m.id }) { d.snap.windows[j].model.frame = m.frame }
-            }
-            d.shown = o.model
-            d.steps += 1
+        let step = d.tick(frame: el.flatMap { System.frame($0) }, pointer: (pt.x, pt.y), model: model,
+                          baseline: session.baseline[d.id], resize: resize)
+        if !step.live.isEmpty { apply(step.live, before, live: true) }
+        if d.kind == .move {
+            if let r = step.placeholder, !step.cancelled { overlay.show(r) } else { overlay.hide() }
         }
-        moveDrag = d
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { self.moveDragTick() }
+        if step.cancelled {
+            drag = nil
+            dragRejected = d.id
+            return
+        }
+        drag = d
+        dragMillis += (now - t0) * 1000
     }
 
-    /// nach dem Loslassen: das gezogene Fenster dort einsortieren, wo der Zeiger steht. true = es wurde gezogen
+    /// Ende eines Kantenzugs (der Abgleich übernimmt die Grenze)
+    func endDrag() {
+        guard let d = drag, d.kind == .edge else { return }
+        if d.steps > 0 { log("kante live: \(d.steps) Schritte, Ø \(Int(dragMillis / Double(d.steps))) ms") }
+        drag = nil
+        dragSnap = nil
+        dragMillis = 0
+    }
+
+    /// nach dem Loslassen (Titelleiste): das Fenster dort einsortieren, wo der Zeiger steht. true = es wurde gezogen
     func finishMoveDrag() -> Bool {
-        guard let d = moveDrag else { return false }
-        moveDrag = nil
+        guard let d = drag, d.kind == .move else { return false }
+        drag = nil
+        dragSnap = nil
         overlay.hide()
         let snap = System.snapshot()
         let pt = System.pointer
-        var p = planner(snap)
-        guard let (o, placed) = p.dragMove(d.id, x: pt.x, y: pt.y, shown: d.shown, drop: true) else { return false }
+        guard let (o, placed) = d.drop(scene: scene(snap), model: model, pointer: (pt.x, pt.y)) else { return false }
         log("gezogen \(describe(snap.live(d.id))) → " + (placed ? "abgelegt" : "kein Spaltenlayout, frei")
             + (d.steps > 0 ? " (\(d.steps) Vorschauen)" : ""))
         commit(o, snap)
@@ -682,7 +666,7 @@ final class Daemon {
             guard let id = System.windowID(el) else { scheduleReconcile("Rahmen"); return }
             guard session.reported(id, now: now) else { return }   // eigene Verschiebung
             // eigene Zielgröße beim Ziehen an der Titelleiste ist kein Kantenziehen
-            if note == kAXWindowResizedNotification && System.mouseDown && model.contains(id) && moveDrag?.id != id { scheduleLiveDrag(id) }
+            if note == kAXWindowResizedNotification && System.mouseDown && model.contains(id) && !(drag?.kind == .move && drag?.id == id) { scheduleLiveDrag(id) }
             if note == kAXWindowMovedNotification && System.mouseDown { scheduleMoveDrag(id) }
             scheduleReconcile(note.replacingOccurrences(of: "AX", with: ""))
         default:
