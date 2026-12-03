@@ -538,8 +538,10 @@ final class Daemon {
         if let i = d.snap.windows.firstIndex(where: { $0.model.id == d.id }), let el = d.snap.windows[i].element,
            let f = System.frame(el) {
             let o = d.snap.windows[i].model.frame
-            let ours = d.setSize.map { abs(f.w - $0.w) <= 2 && abs(f.h - $0.h) <= 2 } ?? false
-            if !ours && (abs(f.w - o.w) > 2 || abs(f.h - o.h) > 2) {   // doch eine Größenänderung: Vorschau zurücknehmen
+            // doch eine Größenänderung (links/oben gezogene Kante verschiebt das Fenster auch)? Nur zu Beginn prüfen:
+            // hat Stapelwart selbst schon die Zielgröße gesetzt, kann der Nutzer in diesem Zug an keiner Kante ziehen –
+            // jede Größe ist dann unsere, auch wenn macOS sie begrenzt hat (am Bildschirmrand)
+            if d.setSize == nil && (abs(f.w - o.w) > 2 || abs(f.h - o.h) > 2) {   // Vorschau zurücknehmen
                 moveDrag = nil; moveDragRejected = d.id
                 overlay.hide()
                 if let shown = d.shown {
@@ -558,12 +560,12 @@ final class Daemon {
         if config.dragResize, let i = d.snap.windows.firstIndex(where: { $0.model.id == d.id }), let el = d.snap.windows[i].element {
             let want = target.map { ($0.frame.w, $0.frame.h) } ?? d.startSize
             let cur = d.snap.windows[i].model.frame
-            if abs(cur.w - want.0) > 2 || abs(cur.h - want.1) > 2 {
-                // nur die Größe – die Lage bestimmt weiter die Maus
+            let asked = d.setSize ?? (cur.w, cur.h)
+            if abs(asked.0 - want.0) > 2 || abs(asked.1 - want.1) > 2 {
+                // nur die Größe – die Lage bestimmt weiter die Maus; was macOS daraus macht, gilt als unser Ergebnis
                 System.setFrameLight(el, Rect(x: cur.x, y: cur.y, w: want.0, h: want.1), moveToo: false)
                 d.setSize = (want.0, want.1)
-                d.snap.windows[i].model.frame.w = want.0
-                d.snap.windows[i].model.frame.h = want.1
+                if let got = System.frame(el) { d.snap.windows[i].model.frame = got }
             }
         }
         var p = planner(d.snap)
