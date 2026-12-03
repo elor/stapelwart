@@ -68,16 +68,16 @@ struct PlannerTests {
         let un = run(ws, m, focus: 5, "maximize")
         expect(un.model.layouts["11"]?.columns[1] == [[5, 4]])
         let full = run([w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 2350, 0, 1280, 1440)], un.model, focus: 5, "maximize")
-        expect(!full.model.contains(5) && full.model.maximized?["5"] == LayoutModel.Place(key: "11", col: 1, slot: 0, shared: true))
+        expect(!full.model.contains(5) && full.model.places?["5"] == LayoutModel.Place(key: "11", col: 1, slot: 0, shared: true))
         let back = run([w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 1710, 0, 2560, 1440)], full.model, focus: 5, "maximize")
-        expect(back.model.layouts["11"]?.columns[1] == [[5, 4]] && back.moves == [Move(5, 2, mid)] && back.model.maximized == nil)
+        expect(back.model.layouts["11"]?.columns[1] == [[5, 4]] && back.moves == [Move(5, 2, mid)] && back.model.places == nil)
         // allein in der Mitte: ↩ → Vollbild, ↩ → zurück
         let one = run([w(4, 2, 2350, 0, 1280, 1440)], ext3([[], [[4]], []]), focus: 4, "maximize")
         let again = run([w(4, 2, 1710, 0, 2560, 1440)], one.model, focus: 4, "maximize")
         expect(again.moves == [Move(4, 2, mid)] && again.model.layouts["11"]?.columns[1] == [[4]])
         // andere Taste dazwischen: Erinnerung weg
         let moved = run([w(4, 2, 1710, 0, 2560, 1440)], one.model, focus: 4, "tl")
-        expect(moved.model.maximized == nil)
+        expect(moved.model.places == nil)
         // MacBook: beide Spalten Vollbild, ↩ auf 1 → zurück links, 2 bleibt Vollbild
         let lm = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1]], [[2]]])])
         let lf = run([w(1, 1, 0, 0, 855, 1112), w(2, 1, 855, 0, 855, 1112)], lm, focus: 1, "maximize")
@@ -97,6 +97,24 @@ struct PlannerTests {
             run(lw, LayoutModel(layouts: ["L10": ScreenLayout(bounds: [1 - r], columns: [[[1]], [[2]]])]), focus: 2, "last-fourth").model.layouts["L10"]?.bounds
         }
         expect(approx(lb(0.25), [2.0 / 3]) && approx(lb(1.0 / 3), [0.5]) && approx(lb(0.5), [1.0 / 3]) && approx(lb(2.0 / 3), [0.75]))
+    }
+
+    func testScreenMovesRememberTheirPlace() {
+        // extern rechts: 5 oben, 6 unten; Laptop: 1 links. ⌃⌥1 auf 6 → MacBook (freie rechte Spalte), ⌃⌥2 → wieder unten rechts
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[], [[4]], [[5], [6]]]),
+                                      "L10": ScreenLayout(bounds: [0.5], columns: [[[1]], []])])
+        let ws = [w(1, 1, 0, 0, 855, 1112), w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 720), w(6, 2, 3630, 720, 640, 720)]
+        let o = run(ws, m, focus: 6, "to-macbook")
+        expect(o.model.layouts["L10"]?.columns[1] == [[6]] && o.model.places?["6"]?.key == "11")
+        let ws2 = [w(1, 1, 0, 0, 855, 1112), w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 1440), w(6, 1, 855, 0, 855, 1112)]
+        let back = run(ws2, o.model, focus: 6, "to-external")
+        expect(back.model.layouts["11"]?.columns[2] == [[5], [6]] && back.model.layouts["L10"]?.columns[1] == [])
+        expect(back.moves.first == Move(6, 2, bottom(right)))
+        // … und ⌃⌥1 wieder: zurück in die rechte Laptop-Spalte
+        let again = run(ws, back.model, focus: 6, "to-macbook")
+        expect(again.model.layouts["L10"]?.columns[1] == [[6]])
+        // ohne gemerkten Platz: wie bisher unten in die Mitte
+        expect(run([w(1, 1, 0, 0, 855, 1112), w(4, 2, 2350, 0, 1280, 1440)], m, focus: 1, "to-external").model.layouts["11"]?.columns[1] == [[4], [1]])
     }
 
     func testNonResizableWindowsStayFree() {

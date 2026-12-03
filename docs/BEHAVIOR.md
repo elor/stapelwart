@@ -94,8 +94,8 @@ column below 8%: the other boundary gives way.
 | `fullscreen` (F) | native full screen (own space) and back; the layout is not touched |
 | `q1`–`q4` (U I J K) on the MacBook | two-window stack in that column: this window in that half, the column's other windows in the other half (empty → free half) |
 | `q1`–`q4` elsewhere | free quarter of the screen (see gap 5) |
-| `to-macbook` (1 / 9) | exactly one MacBook column used → into the free one; else full screen on the MacBook, free |
-| `to-external` (2 / 0) | from the MacBook to the bottom of the center stack |
+| `to-macbook` (1 / 9) | back to its remembered MacBook place if it came from there; else exactly one MacBook column used → into the free one; else full screen on the MacBook, free. Its external place is remembered |
+| `to-external` (2 / 0) | back to its remembered external place if it came from there; else bottom of the center stack. Its MacBook place is remembered |
 
 ## Automatic (no key)
 
@@ -119,6 +119,7 @@ column below 8%: the other boundary gives way.
 - **↩ on a window maximized by ↩** goes back to its old place (was: nothing).
 - **A/S pressed again** step to the next larger split (was: nothing) – handy when the arrow keys are out of reach.
 - **Portrait external monitor:** postponed until one is in use (TODO).
+- **⌃⌥1/2 and back** return a window to the place it left (was: always free column / bottom of the center).
 - **`left`/`right` on a wide window** resize it against the remaining column (was: dropped into a side column); it stays logically in both columns.
 
 ## Open

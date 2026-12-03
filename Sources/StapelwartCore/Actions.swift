@@ -47,8 +47,7 @@ extension Planner {
             let G = D.frame, w = min(f.frame.w, G.w), h = min(f.frame.h, G.h)
             setFree(f, D, Rect(x: (G.x + (G.w - w) / 2).rounded(), y: (G.y + (G.h - h) / 2).rounded(), w: w, h: h))
         case "to-macbook": toMacbook(f)
-        case "to-external":
-            if isExt && land && f.display != ext.index { stackpos(f, 1, top: false) }
+        case "to-external": toExternal(f)
         case "first-fourth", "last-fourth": fourth(f, action == "first-fourth" ? 0 : 1)
         case "q1", "q2", "q3", "q4":
             let q = ["q1": (0, 0), "q2": (1, 0), "q3": (0, 1), "q4": (1, 1)][action]!
@@ -268,17 +267,23 @@ extension Planner {
             for id in L.ids { model.layouts[k2]!.remove(id) }
             return
         }
-        let had = model.contains(f.id)
-        if had { model.remember(f.id) }
-        let place = model.maximized?[String(f.id)]
+        let place = model.place(of: f.id) ?? model.places?[String(f.id)]
         setFree(f, D, G)
-        if let place { model.maximized = (model.maximized ?? [:]).merging([String(f.id): place]) { $1 } }
+        model.setPlace(f.id, place)
     }
 
     /// ↩ auf einem per ↩ maximierten Fenster: zurück in Spalte und Platz, wo es vorher stand
     mutating func restorePlace(_ f: Window) {
-        guard let p = model.maximized?[String(f.id)], var L = model.layouts[p.key], let D = displayOf(key: p.key) else { return }
-        model.forgetPlace(f.id)
+        guard let p = model.places?[String(f.id)] else { return }
+        restore(f, p)
+    }
+
+    /// Fenster an einen gemerkten Platz zurücksetzen (false = Layout nicht sichtbar)
+    @discardableResult
+    mutating func restore(_ f: Window, _ p: LayoutModel.Place) -> Bool {
+        guard model.layouts[p.key] != nil, let D = displayOf(key: p.key) else { return false }
+        model.remove(f.id)
+        var L = model.layouts[p.key]!
         let col = min(p.col, L.columns.count - 1)
         if p.shared, p.slot < L.columns[col].count, !L.columns[col][p.slot].isEmpty {
             L.columns[col][p.slot].insert(f.id, at: 0)
@@ -287,6 +292,19 @@ extension Planner {
         }
         model.layouts[p.key] = L
         if f.display != D.index { override[f.id] = D.index }
+        return true
+    }
+
+    /// ⌃⌥2/0: auf den externen Monitor – an den gemerkten Platz, sonst unten in den Mittelstapel; der Platz auf
+    /// dem MacBook wird für den Rückweg gemerkt
+    mutating func toExternal(_ f: Window) {
+        guard isExt && land && f.display != ext.index else { return }
+        let here = model.place(of: f.id)
+        if let p = model.places?[String(f.id)], p.key == key3, restore(f, p) {
+        } else {
+            stackpos(f, 1, top: false)
+        }
+        model.setPlace(f.id, here)
     }
 
     /// First/Last Fourth: in die linke/rechte Spalte, die Spalte schmal – extern ⅙, Laptop ¼.
@@ -328,10 +346,14 @@ extension Planner {
         setFree(f, D, Rect(x: s == 0 ? G.x : G.x + G.w - w, y: G.y, w: w, h: G.h))
     }
 
-    /// ⌃⌥1/9: aufs MacBook – freie Spalte, wenn die andere belegt ist, sonst maximiert
+    /// ⌃⌥1/9: aufs MacBook – an den gemerkten Platz, sonst freie Spalte, wenn die andere belegt ist, sonst maximiert;
+    /// der Platz auf dem externen Monitor wird für den Rückweg gemerkt
     mutating func toMacbook(_ f: Window) {
         guard let lap = laptopDisplay, f.display != lap.index else { return }
+        let here = model.place(of: f.id)
+        defer { model.setPlace(f.id, here) }
         let key = key2(lap.index)
+        if let p = model.places?[String(f.id)], p.key == key, restore(f, p) { return }
         var L = model.layouts[key] ?? .two()
         let used = (0..<2).map { occupied(L, $0, lap.index, seen) }
         if used[0] != used[1] {

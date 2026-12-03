@@ -130,8 +130,9 @@ public struct ScreenLayout: Codable, Equatable, Sendable {
 /// Fenster, die in keinem Layout stehen, sind frei.
 public struct LayoutModel: Codable, Equatable, Sendable {
     public var layouts: [String: ScreenLayout]
-    /// per ↩ zum Vollbild gemachte Fenster: wo sie vorher standen (erneutes ↩ führt zurück)
-    public var maximized: [String: Place]?
+    /// Fenster, die per ↩ (Vollbild) oder ⌃⌥1/2 (anderer Bildschirm) ihren Platz verlassen haben: wo sie vorher
+    /// standen – der Weg zurück per Taste stellt ihn wieder her
+    public var places: [String: Place]?
 
     public struct Place: Codable, Equatable, Sendable {
         public var key: String, col: Int, slot: Int
@@ -157,17 +158,25 @@ public struct LayoutModel: Codable, Equatable, Sendable {
     }
 
     public mutating func forgetPlace(_ id: Int) {
-        maximized?.removeValue(forKey: String(id))
-        if maximized?.isEmpty == true { maximized = nil }
+        places?.removeValue(forKey: String(id))
+        if places?.isEmpty == true { places = nil }
     }
 
-    /// Platz eines Fensters merken, bevor es per ↩ das Layout verlässt
-    public mutating func remember(_ id: Int) {
-        guard let (key, c, k) = locate(id), k >= 0, let L = layouts[key] else { return }
-        var m = maximized ?? [:]
-        m[String(id)] = Place(key: key, col: c, slot: k, shared: L.columns[c][k].count > 1)
-        maximized = m
+    /// aktueller Platz eines Fensters in einer Spalte (nicht für breite Fenster)
+    public func place(of id: Int) -> Place? {
+        guard let (key, c, k) = locate(id), k >= 0, let L = layouts[key] else { return nil }
+        return Place(key: key, col: c, slot: k, shared: L.columns[c][k].count > 1)
     }
+
+    public mutating func setPlace(_ id: Int, _ p: Place?) {
+        guard let p else { return }
+        var m = places ?? [:]
+        m[String(id)] = p
+        places = m
+    }
+
+    /// Platz eines Fensters merken, bevor es per Taste das Layout verlässt
+    public mutating func remember(_ id: Int) { setPlace(id, place(of: id)) }
 
     // MARK: Speicher
 

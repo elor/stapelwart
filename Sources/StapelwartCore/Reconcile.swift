@@ -37,7 +37,7 @@ extension Planner {
             }
         }
 
-        if let ex = scene.existing { for id in (model.maximized ?? [:]).keys.compactMap(Int.init) where !ex.contains(id) { model.forgetPlace(id) } }
+        if let ex = scene.existing { for id in (model.places ?? [:]).keys.compactMap(Int.init) where !ex.contains(id) { model.forgetPlace(id) } }
 
         migrateSpaceKeys()
 
