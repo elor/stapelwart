@@ -27,10 +27,10 @@ public struct Config: Equatable, Sendable {
     /// Standardplatz je App für ihr erstes Fenster: App → Aktion (z. B. Signal → tr)
     public var placements: [String: String] = [:]
 
-    /// Aktion für ein neues Fenster: der place-Platz nur fürs erste Fenster der App (Outlook-Hauptfenster);
-    /// weitere Fenster (Termin, Mail) folgen der allgemeinen Regel „new“
-    public func placement(for app: String, otherWindowsOpen: Bool) -> String {
-        (otherWindowsOpen ? nil : placements[app]) ?? "new"
+    /// Aktion für ein neues Fenster: der place-Platz nur fürs erste Fenster der App (Outlook-Hauptfenster) und nur
+    /// mit externem Monitor – die Plätze (tl, tr …) beschreiben dessen Spalten; sonst die allgemeine Regel „new“
+    public func placement(for app: String, otherWindowsOpen: Bool, externalScreen: Bool = true) -> String {
+        (otherWindowsOpen || !externalScreen ? nil : placements[app]) ?? "new"
     }
     /// Apps, die Stapelwart nie automatisch anfasst (nicht einsortieren, nicht mitzählen, nicht mitziehen)
     public var ignore: Set<String> = []
@@ -185,7 +185,8 @@ public struct Config: Equatable, Sendable {
     # don't put new windows of these apps into the center stack automatically
     # ignore-new Finder
 
-    # default place for an app's first window (any action); further windows follow the general rule
+    # default place for an app's first window on the external monitor (any action); further windows and
+    # windows on the MacBook alone follow the general rule
     # place Signal tr
     # place Microsoft Outlook tl
 

@@ -79,7 +79,8 @@ minw Calendar 680
 # don't put new windows of these apps into the center stack automatically
 # ignore-new Finder
 
-# default place for an app's first window (any action); further windows follow the general rule
+# default place for an app's first window on the external monitor (any action); further windows and
+# windows on the MacBook alone follow the general rule
 # place Signal tr
 # place Microsoft Outlook tl
 

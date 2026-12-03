@@ -37,6 +37,8 @@ struct ConfigTests {
         expect(c.placement(for: "Microsoft Outlook", otherWindowsOpen: false) == "tl")
         expect(c.placement(for: "Microsoft Outlook", otherWindowsOpen: true) == "new")
         expect(c.placement(for: "Ghostty", otherWindowsOpen: false) == "new")
+        // ohne externen Monitor gibt es kein echtes tl: allgemeine Regel
+        expect(c.placement(for: "Microsoft Outlook", otherWindowsOpen: false, externalScreen: false) == "new")
     }
 
     func testManageFloating() {
