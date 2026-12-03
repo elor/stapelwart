@@ -4,7 +4,9 @@ extension Planner {
     public static let positions = ["tl", "tc", "tr", "bl", "bc", "br"]
     public static let actions = positions + ["center", "left", "right", "q1", "q2", "q3", "q4", "maximize",
                                              "first-fourth", "last-fourth", "float-center",
-                                             "to-macbook", "to-external", "wide-left", "wide-right", "fullscreen", "restack", "new"]
+                                             "to-macbook", "to-external", "wide-left", "wide-right", "fullscreen",
+                                             "move-up", "move-down", "focus-left", "focus-right", "focus-up", "focus-down",
+                                             "restack", "new"]
 
     /// Aktion auf das Fokusfenster (für "new": das neue Fenster). "restack" setzt alle Spalten neu.
     /// "fullscreen" (natives Vollbild, grüner Knopf) erledigt der Dienst selbst – hier ändert sie nichts.
@@ -37,6 +39,7 @@ extension Planner {
         }
         switch action {
         case "wide-left", "wide-right": wideCols(f, action == "wide-left" ? 0 : 1)
+        case "move-up", "move-down": stackShift(f, action == "move-up" ? -1 : 1)
         case "new": placeNew(f)
         case "center":
             if land { stackpos(f, 1, top: false) } else { freeBand(f, ext, "c", vertical: true) }
@@ -60,6 +63,48 @@ extension Planner {
             guard let idx = Planner.positions.firstIndex(of: action) else { return }
             if land { stackpos(f, idx % 3, top: idx / 3 == 0, half: idx % 3 != 1) } else { eights(f, action) }
         }
+    }
+
+    // MARK: Im Stapel verschieben, Fokus
+
+    /// ⌃⌥↑/↓: Platz mit dem Nachbarn darüber/darunter tauschen (eine freie Hälfte zählt als Platz);
+    /// geteilte Fläche, breite oder freie Fenster: nichts
+    mutating func stackShift(_ f: Window, _ dir: Int) {
+        guard let loc = model.locate(f.id), loc.slot >= 0, var L = model.layouts[loc.key], let D = displayOf(key: loc.key),
+              seen(f.id, D.index) else { return }
+        let c = loc.col
+        if L.columns[c][loc.slot].filter({ seen($0, D.index) }).count > 1 { return }
+        let shown = L.columns[c].indices.filter { i in L.columns[c][i].isEmpty || L.columns[c][i].contains { seen($0, D.index) } }
+        guard let p = shown.firstIndex(of: loc.slot), shown.indices.contains(p + dir) else { return }
+        L.columns[c].swapAt(shown[p], shown[p + dir])
+        model.layouts[loc.key] = L
+    }
+
+    /// ⌃⌥⇧←→↑↓: nächstes sichtbares Fenster in dieser Richtung (auch auf dem anderen Bildschirm); nebeneinander
+    /// liegende mit überlappender Höhe (bzw. Breite) zuerst; verdeckte Fenster einer geteilten Fläche zählen nicht.
+    /// Ändert nichts – den Fokus setzt der Dienst.
+    public func focusTarget(_ dir: String) -> Int? {
+        guard let f = fw else { return nil }
+        let a = f.frame
+        var front: [Rect] = [a]   // schon gesehene (weiter vorn liegende) Rahmen
+        var best: (score: Double, id: Int)?
+        for w in scene.windows where w.id != f.id && w.visible && w.standard && !w.nativeFullscreen {
+            let b = w.frame
+            if front.contains(where: { Planner.close($0, b, Tol.edge) }) { continue }
+            front.append(b)
+            let dx = b.midX - a.midX, dy = b.midY - a.midY
+            let along: Double, across: Double, overlap: Bool
+            switch dir {
+            case "left": (along, across, overlap) = (-dx, dy, b.y < a.y + a.h && b.y + b.h > a.y)
+            case "right": (along, across, overlap) = (dx, dy, b.y < a.y + a.h && b.y + b.h > a.y)
+            case "up": (along, across, overlap) = (-dy, dx, b.x < a.x + a.w && b.x + b.w > a.x)
+            default: (along, across, overlap) = (dy, dx, b.x < a.x + a.w && b.x + b.w > a.x)
+            }
+            guard along > Tol.edge else { continue }
+            let score = along + 2 * abs(across) - (overlap ? 1_000_000 : 0)
+            if best == nil || score < best!.score { best = (score, w.id) }
+        }
+        return best?.id
     }
 
     // MARK: Bausteine

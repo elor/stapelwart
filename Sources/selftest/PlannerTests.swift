@@ -117,6 +117,40 @@ struct PlannerTests {
         expect(run([w(1, 1, 0, 0, 855, 1112), w(4, 2, 2350, 0, 1280, 1440)], m, focus: 1, "to-external").model.layouts["11"]?.columns[1] == [[4], [1]])
     }
 
+    func testMoveWithinStack() {
+        // rechts 5/6/7: ↓ auf 5 → 6/5/7, ↑ auf 5 ganz oben → nichts
+        let ws = [w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 480), w(6, 2, 3630, 480, 640, 480), w(7, 2, 3630, 960, 640, 480)]
+        let m = ext3([[], [[4]], [[5], [6], [7]]])
+        let d = run(ws, m, focus: 5, "move-down")
+        expect(d.model.layouts["11"]?.columns[2] == [[6], [5], [7]])
+        expect(d.moves.first == Move(5, 2, Rect(x: 3630, y: 480, w: 640, h: 480)) && d.moves.contains(Move(6, 2, Rect(x: 3630, y: 0, w: 640, h: 480))))
+        expect(run(ws, m, focus: 5, "move-up").moves == [])
+        expect(run(ws, m, focus: 7, "move-down").moves == [])
+        // halbe Spalte: ↓ wechselt in die freie Hälfte
+        let h = run([ws[0], w(5, 2, 3630, 0, 640, 720)], ext3([[], [[4]], [[5], []]]), focus: 5, "move-down")
+        expect(h.model.layouts["11"]?.columns[2] == [[], [5]] && h.moves == [Move(5, 2, bottom(right))])
+        // geteilte Fläche, freies Fenster: nichts
+        expect(run([w(4, 2, 2350, 0, 1280, 1440), w(8, 2, 2350, 0, 1280, 1440)], ext3([[], [[4, 8]], []]), focus: 4, "move-down").moves == [])
+        expect(run([w(9, 2, 2000, 300, 900, 700)], LayoutModel(), focus: 9, "move-up").moves == [])
+        // MacBook: Zweierstapel tauschen
+        let lm = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1], [2]], []])])
+        let l = run([w(1, 1, 0, 0, 855, 556), w(2, 1, 0, 556, 855, 556)], lm, focus: 2, "move-up")
+        expect(l.model.layouts["L10"]?.columns[0] == [[2], [1]])
+    }
+
+    func testFocusTargets() {
+        // extern: links 2, Mitte 4 oben / 5 unten, rechts 6 (davor verdeckt 7 an gleicher Stelle); Laptop links 1
+        let ws = [w(2, 2, 1710, 0, 640, 1440), w(4, 2, 2350, 0, 1280, 720), w(5, 2, 2350, 720, 1280, 720),
+                  w(6, 2, 3630, 0, 640, 1440), w(7, 2, 3630, 0, 640, 1440), w(1, 1, 0, 0, 855, 1112)]
+        func target(_ f: Int, _ d: String) -> Int? {
+            Planner(Scene(displays: [laptop, ext], spaces: spaces, windows: ws, focusID: f, builtinUUID: "BUILTIN"), LayoutModel()).focusTarget(d)
+        }
+        expect(target(5, "up") == 4 && target(4, "down") == 5)
+        expect(target(4, "left") == 2 && target(5, "right") == 6)      // vorderes von zwei gleich liegenden
+        expect(target(2, "left") == 1)                                   // über den Rand auf den Laptop
+        expect(target(6, "right") == nil && target(4, "up") == nil)
+    }
+
     func testNonResizableWindowsStayFree() {
         // Laptop: Nextcloud frei, Finder-Kopierfenster (404×88, Größe nicht änderbar) erscheint → bleibt frei,
         // Nextcloud wird nicht verteilt

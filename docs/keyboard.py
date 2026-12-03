@@ -31,6 +31,7 @@ LEGEND = [  # je Zeile zwei Einträge; Segmente: (Text, Code?) – Codes in Fest
                 (" left/center/right stack, ", 0), ("center", 1)])],
     [(C_QUAD, [("quarters", 0)]),
      (C_MOVE, [("left", 1), (" ", 0), ("right", 1), (" ", 0), ("max", 1), ("imize", 0), (" ", 0), ("1/4", 1), (" first/last fourth (external: ", 0), ("1/6", 1), ("), ", 0), ("float", 1)])],
+    [(C_STACK, [("↑", 1), ("/", 0), ("↓", 1), (" move within the stack, ", 0), ("⇧", 1), ("+arrows focus", 0)])],
     [(C_SCREEN, [("mac", 1), ("/", 0), ("ext", 1), (" move to screen", 0)]),
      (C_MOVE, [("⇧A", 1), ("/", 0), ("⇧S", 1), (" span across two columns, ", 0), ("full", 1), (" screen (native)", 0)])],
 ]
@@ -136,9 +137,9 @@ def build():
                 svg.append(f'<text x="{x + ww / 2 + 3:.1f}" y="{y + U / 2 + 1:.1f}" font-size="10" text-anchor="middle" fill="{WHITE}">return</text>')
                 svg.append(f'<text x="{x + ww / 2 + 3:.1f}" y="{y + U - 6:.1f}" font-size="9" text-anchor="middle" fill="{WHITE}" '
                            f'font-family="Menlo, monospace">max</text>')
-            elif label == "UPDOWN":
-                key(x, y, ww, U / 2, "↑")
-                key(x, y + U / 2, ww, U / 2, "↓")
+            elif label == "UPDOWN":   # ⌃⌥ ↑ ↓: im Stapel verschieben
+                key(x, y, ww, U / 2, "↑", C_STACK)
+                key(x, y + U / 2, ww, U / 2, "↓", C_STACK)
             elif label:
                 fill, sub, *sub2 = HL.get(label, (WHITE, ""))
                 key(x, y, ww, U, label, fill, sub, sub2[0] if sub2 else "")

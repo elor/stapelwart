@@ -92,6 +92,8 @@ column below 8%: the other boundary gives way.
 | --- | --- |
 | `float-center` (C) | centered on its screen, size kept, leaves the layout (forgets its place) |
 | `fullscreen` (F) | native full screen (own space) and back; the layout is not touched |
+| `move-up` `move-down` (⌃⌥ ↑ ↓) | swap with the slot above / below in its column; a free half counts as a slot (half window changes half); top/bottom end, shared area, `wide` or `free`: nothing. Heights reset to equal |
+| `focus-left` … `focus-down` (⌃⌥⇧ arrows) | focus the next visible window in that direction (any screen): side by side with overlapping height (width) first, then nearest; hidden windows of a shared area are skipped. Nothing moves, the layout is not touched |
 | `q1`–`q4` (U I J K) on the MacBook | two-window stack in that column: this window in that half, the column's other windows in the other half (empty → free half) |
 | `q1`–`q4` elsewhere | free quarter of the screen (see gap 5) |
 | `to-macbook` (1 / 9) | back to its remembered MacBook place if it came from there; else exactly one MacBook column used → into the free one; else full screen on the MacBook, free. Its external place is remembered |

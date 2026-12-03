@@ -167,6 +167,16 @@ public struct Config: Equatable, Sendable {
     ctrl + alt + shift - a : wide-left   # ⌃⌥⇧ A (left + center column)
     ctrl + alt + shift - s : wide-right  # ⌃⌥⇧ S (center + right column)
 
+    # move within the stack (swap with the window above / below)
+    ctrl + alt - up    : move-up     # ⌃⌥ ↑
+    ctrl + alt - down  : move-down   # ⌃⌥ ↓
+
+    # focus the next window in that direction (also on the other screen)
+    ctrl + alt + shift - left  : focus-left   # ⌃⌥⇧ ←
+    ctrl + alt + shift - right : focus-right  # ⌃⌥⇧ →
+    ctrl + alt + shift - up    : focus-up     # ⌃⌥⇧ ↑
+    ctrl + alt + shift - down  : focus-down   # ⌃⌥⇧ ↓
+
     # move to the other screen (two keys each, for either hand)
     ctrl + alt - 1     : to-macbook    # ⌃⌥ 1 (free column, else maximized)
     ctrl + alt - 9     : to-macbook    # ⌃⌥ 9

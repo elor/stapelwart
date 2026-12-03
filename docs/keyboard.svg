@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="612" height="554" viewBox="0 0 612 554" font-family="-apple-system, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="612" height="572" viewBox="0 0 612 572" font-family="-apple-system, Helvetica, Arial, sans-serif">
 <defs><linearGradient id="wall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8def"/><stop offset="1" stop-color="#7c4dce"/></linearGradient></defs>
-<rect width="612" height="554" rx="14" fill="#e9eaee"/>
+<rect width="612" height="572" rx="14" fill="#e9eaee"/>
 <rect x="20.4" y="16.0" width="380.0" height="213.8" rx="4" fill="#2a9d8f"/>
 <rect x="20.4" y="16.0" width="380.0" height="6" rx="2" fill="#ffffff" fill-opacity="0.75"/>
 <rect x="22.9" y="24.5" width="90.0" height="98.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#2a9d8f" stroke-width="1.6"/>
@@ -200,10 +200,10 @@
 <rect x="478.0" y="437.8" width="36.0" height="36.0" rx="5" fill="#4a90d9" stroke="#c8cad0" stroke-width="0.8"/>
 <text x="496.0" y="456.0" font-size="15" text-anchor="middle" fill="#ffffff">←</text>
 <text x="496.0" y="467.8" font-size="9" text-anchor="middle" fill="#ffffff" font-family="Menlo, monospace">left</text>
-<rect x="518.0" y="437.8" width="36.0" height="16.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
-<text x="536.0" y="451.0" font-size="15" text-anchor="middle" fill="#333333">↑</text>
-<rect x="518.0" y="457.8" width="36.0" height="16.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
-<text x="536.0" y="471.0" font-size="15" text-anchor="middle" fill="#333333">↓</text>
+<rect x="518.0" y="437.8" width="36.0" height="16.0" rx="5" fill="#2a9d8f" stroke="#c8cad0" stroke-width="0.8"/>
+<text x="536.0" y="451.0" font-size="15" text-anchor="middle" fill="#ffffff">↑</text>
+<rect x="518.0" y="457.8" width="36.0" height="16.0" rx="5" fill="#2a9d8f" stroke="#c8cad0" stroke-width="0.8"/>
+<text x="536.0" y="471.0" font-size="15" text-anchor="middle" fill="#ffffff">↓</text>
 <rect x="558.0" y="437.8" width="36.0" height="36.0" rx="5" fill="#4a90d9" stroke="#c8cad0" stroke-width="0.8"/>
 <text x="576.0" y="456.0" font-size="15" text-anchor="middle" fill="#ffffff">→</text>
 <text x="576.0" y="467.8" font-size="9" text-anchor="middle" fill="#ffffff" font-family="Menlo, monospace">right</text>
@@ -215,8 +215,10 @@
 <text x="38" y="513.75" font-size="11" fill="#333333" xml:space="preserve">quarters</text>
 <rect x="210" y="503.75" width="12" height="12" rx="3" fill="#4a90d9"/>
 <text x="228" y="513.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">left</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">right</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">max</tspan>imize <tspan font-family="Menlo, monospace" font-weight="bold">1/4</tspan> first/last fourth (external: <tspan font-family="Menlo, monospace" font-weight="bold">1/6</tspan>), <tspan font-family="Menlo, monospace" font-weight="bold">float</tspan></text>
-<rect x="20" y="521.75" width="12" height="12" rx="3" fill="#e76f51"/>
-<text x="38" y="531.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">mac</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">ext</tspan> move to screen</text>
-<rect x="210" y="521.75" width="12" height="12" rx="3" fill="#4a90d9"/>
-<text x="228" y="531.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">⇧A</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">⇧S</tspan> span across two columns, <tspan font-family="Menlo, monospace" font-weight="bold">full</tspan> screen (native)</text>
+<rect x="20" y="521.75" width="12" height="12" rx="3" fill="#2a9d8f"/>
+<text x="38" y="531.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">↑</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">↓</tspan> move within the stack, <tspan font-family="Menlo, monospace" font-weight="bold">⇧</tspan>+arrows focus</text>
+<rect x="20" y="539.75" width="12" height="12" rx="3" fill="#e76f51"/>
+<text x="38" y="549.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">mac</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">ext</tspan> move to screen</text>
+<rect x="210" y="539.75" width="12" height="12" rx="3" fill="#4a90d9"/>
+<text x="228" y="549.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">⇧A</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">⇧S</tspan> span across two columns, <tspan font-family="Menlo, monospace" font-weight="bold">full</tspan> screen (native)</text>
 </svg>

@@ -334,6 +334,13 @@ final class Daemon {
     func run(_ action: String, focus: Int? = nil) {
         let t0 = CFAbsoluteTimeGetCurrent()
         let snap = System.snapshot()
+        if action.hasPrefix("focus-") {   // Fokus wechseln: das Modell bleibt, Fenster werden nicht bewegt
+            let p = planner(snap, focus: focus)
+            let target = p.focusTarget(String(action.dropFirst("focus-".count))).flatMap { snap.live($0) }
+            log("\(action) \(describe((focus ?? snap.focusID).flatMap { snap.live($0) })) → " + (target.map { "\($0.model.app)#\($0.model.id)" } ?? "kein Fenster"))
+            if let t = target { System.focus(t) }
+            return
+        }
         if action == "fullscreen" {   // natives Vollbild: kein Platz im Modell, macOS macht den Rest
             let w = (focus ?? snap.focusID).flatMap { snap.live($0) }
             let on = w?.element.flatMap { System.toggleFullscreen($0) }

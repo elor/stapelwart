@@ -61,6 +61,16 @@ ctrl + alt - f     : fullscreen    # ⌃⌥ F (native full screen, like the gree
 ctrl + alt + shift - a : wide-left   # ⌃⌥⇧ A (left + center column)
 ctrl + alt + shift - s : wide-right  # ⌃⌥⇧ S (center + right column)
 
+# move within the stack (swap with the window above / below)
+ctrl + alt - up    : move-up     # ⌃⌥ ↑
+ctrl + alt - down  : move-down   # ⌃⌥ ↓
+
+# focus the next window in that direction (also on the other screen)
+ctrl + alt + shift - left  : focus-left   # ⌃⌥⇧ ←
+ctrl + alt + shift - right : focus-right  # ⌃⌥⇧ →
+ctrl + alt + shift - up    : focus-up     # ⌃⌥⇧ ↑
+ctrl + alt + shift - down  : focus-down   # ⌃⌥⇧ ↓
+
 # move to the other screen (two keys each, for either hand)
 ctrl + alt - 1     : to-macbook    # ⌃⌥ 1 (free column, else maximized)
 ctrl + alt - 9     : to-macbook    # ⌃⌥ 9
@@ -110,6 +120,8 @@ ignore System Settings
 | `float-center`               | center on the window's screen, size kept; the window floats (no column) until another key places it                                                                                          | same                                                                                    |
 | `fullscreen`                 | native full screen, like the green window button (own space); again: back. The window leaves its column                                                                                      | same                                                                                    |
 | `to-macbook` `to-external`   | `to-external`: from the MacBook back to its old place, else the bottom of the center stack                                                                                                                            | `to-macbook`: back to its old place, else into the free column, else maximized                                      |
+| `move-up` `move-down`        | swap with the window above / below in its column (a free half counts as a slot)<br>shared area, wide or free window: nothing | same in MacBook columns |
+| `focus-left` … `focus-down`  | focus the next visible window in that direction, also on the other screen; windows side by side first; nothing moves | same |
 | `q1`–`q4`                    | quarter of the window's screen                                                                                                                                                               | top/bottom half of the left/right column;<br>other windows there move to the other half |
 
 Automatic, no key needed:

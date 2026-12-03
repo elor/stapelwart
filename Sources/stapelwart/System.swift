@@ -196,6 +196,14 @@ enum System {
         return ok ? !on : nil
     }
 
+    /// Fenster nach vorn holen und fokussieren: App vorn (AXFrontmost), Fenster Hauptfenster und angehoben
+    static func focus(_ w: LiveWindow) {
+        AXUIElementSetAttributeValue(appElement(w.pid), kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        guard let el = w.element else { return }
+        AXUIElementSetAttributeValue(el, kAXMainAttribute as CFString, kCFBooleanTrue)
+        AXUIElementPerformAction(el, kAXRaiseAction as CFString)
+    }
+
     /// Mauszeiger in globalen Koordinaten (Ursprung oben links, wie die Fensterrahmen)
     static var pointer: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
