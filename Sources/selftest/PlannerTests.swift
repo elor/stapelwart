@@ -162,6 +162,18 @@ struct PlannerTests {
         let o4 = p.reconcile(previous: [2: 2, 4: 2, 5: 2, 9: 2])
         expect(approx(o4.model.layouts["11"]?.bounds, [0.25, 2090.0 / 2560]))
         expect(o4.moves.contains(Move(5, 2, Rect(x: 3800, y: 0, w: 470, h: 1440))))
+        // →/← auf dem breiten Fenster: Breite gegen die verbleibende Spalte (rechts ¼ → ⅙ bzw. ¼ → ⅓), bleibt breit
+        let gr = run(ws2, o.model, focus: 9, "right")
+        expect(approx(gr.model.layouts["11"]?.bounds, [0.25, 5.0 / 6]) && gr.model.layouts["11"]?.wide != nil)
+        expect(gr.moves.contains(Move(9, 2, Rect(x: 1710, y: 0, w: 2133, h: 1440))))
+        expect(approx(run(ws2, o.model, focus: 9, "left").model.layouts["11"]?.bounds, [0.25, 2.0 / 3]))
+        // an den Enden bleibt es stehen
+        var narrow = o.model; narrow.layouts["11"]!.bounds = [0.25, 5.0 / 6]
+        expect(approx(run(ws2, narrow, focus: 9, "right").model.layouts["11"]?.bounds, [0.25, 5.0 / 6]))
+        // breit über Mitte+rechts: ← verbreitert (linke Spalte schmaler)
+        let wr = run(ws, m, focus: 9, "wide-right")
+        let ws3 = [ws[0], ws[1], ws[2], w(9, 2, 2350, 0, 1920, 1440)]
+        expect(approx(run(ws3, wr.model, focus: 9, "left").model.layouts["11"]?.bounds, [1.0 / 6, 0.75]))
         // Stapeltaste auf dem breiten Fenster: wieder normal einsortiert
         let o5 = run(ws2, o.model, focus: 9, "br")
         expect(o5.model.layouts["11"]?.wide == nil && o5.model.layouts["11"]?.columns[2] == [[5], [9]])

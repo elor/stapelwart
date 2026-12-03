@@ -31,8 +31,8 @@ extension Planner {
     }
 
     mutating func perform(_ action: String, _ f: Window) {
-        // jede andere Taste auf einem breiten Fenster behandelt es wie ein freies
-        if !action.hasPrefix("wide-"), model.locate(f.id).map({ model.layouts[$0.key]?.wideOf(f.id) != nil }) == true {
+        // jede andere Taste auf einem breiten Fenster behandelt es wie ein freies (←/→ ändern seine Breite)
+        if !action.hasPrefix("wide-"), action != "left", action != "right", model.locate(f.id).map({ model.layouts[$0.key]?.wideOf(f.id) != nil }) == true {
             model.remove(f.id)
         }
         switch action {
@@ -161,6 +161,17 @@ extension Planner {
     mutating func side(_ f: Window, _ c: Int) {
         if land && isExt && f.display == ext.index {
             let L = model.layouts[key3] ?? .three()
+            // breites Fenster: Breite gegen die verbleibende Spalte; zu ihr hin breiter (sie ⅓ → ¼ → ⅙), weg schmaler
+            if let w = L.wideOf(f.id), seen(f.id, ext.index) {
+                let restRight = w.col == 0, toward = (c == 2) == restRight
+                var b = L.bounds
+                let v = restRight ? 1 - b[1] : b[0], steps = [1.0 / 6, 0.25, 1.0 / 3]
+                let nv = toward ? (steps.last { $0 < v - eps } ?? steps[0]) : (steps.first { $0 > v + eps } ?? steps[2])
+                if restRight { b[1] = 1 - nv } else { b[0] = nv }
+                model.layouts[key3]!.bounds = b
+                return
+            }
+            if L.wideOf(f.id) != nil { model.remove(f.id) }   // breit, aber nicht sichtbar: wie ein freies Fenster
             // schon in einer Seitenspalte: Richtung entscheidet, Position im Stapel bleibt
             //   eigene Seite: verkleinern (⅓ → ¼), klein → groß
             //   Gegenseite:   vergrößern (bis ⅓), schon groß → unten in die andere Seitenspalte

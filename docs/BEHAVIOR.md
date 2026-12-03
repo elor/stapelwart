@@ -20,7 +20,7 @@ External monitor (landscape), three columns:
 
 MacBook, two columns: `mac-free`, `mac-col` (alone or in front of a shared area), `mac-half` (one half of a two-window stack, from U I J K).
 
-Every key except `wide-left`/`wide-right` first takes a `wide` window out of its span, i.e. treats it as `free`.
+Every key except `wide-left`/`wide-right` and `left`/`right` first takes a `wide` window out of its span, i.e. treats it as `free`.
 Keys that restructure a column reset its heights to equal. A key that sets a preset width never squeezes another
 column below 8%: the other boundary gives way.
 
@@ -45,7 +45,9 @@ column below 8%: the other boundary gives way.
 | `side` / `side-stack`, toward its own edge | width: > ¼ → ¼, else → ⅓ (small → large) |
 | `side…`, toward the other side, width < ⅓ | width: next of ¼ / ⅓ |
 | `side…`, toward the other side, width ≥ ⅓ | bottom of the other side column |
-| `free` / `center…` / `wide` on the external monitor | bottom of that side column (full height if alone; empty layout → starts with ¼ \| ½ \| ¼) |
+| `wide`, toward the remaining column | wider: remaining column ⅓ → ¼ → ⅙ (stops at ⅙); stays wide, covering both columns |
+| `wide`, away from the remaining column | narrower: remaining column ⅙ → ¼ → ⅓ (stops at ⅓) |
+| `free` / `center…` on the external monitor | bottom of that side column (full height if alone; empty layout → starts with ¼ \| ½ \| ¼) |
 | external monitor in portrait / any other screen | free half band ½ → ⅓ → ⅔ at that edge, not in the layout |
 | `mac-free` | into that MacBook column; the other column empty → the column's windows or the frontmost free window move there; fresh layout → ½ \| ½ |
 | `mac-half` / `mac-col` with a free half, toward its own side | takes the whole column height |
@@ -117,7 +119,8 @@ column below 8%: the other boundary gives way.
 - **↩ on a window maximized by ↩** goes back to its old place (was: nothing).
 - **A/S pressed again** step to the next larger split (was: nothing) – handy when the arrow keys are out of reach.
 - **Portrait external monitor:** postponed until one is in use (TODO).
+- **`left`/`right` on a wide window** resize it against the remaining column (was: dropped into a side column); it stays logically in both columns.
 
 ## Open
 
-1. **`wide` + `left`/`right`:** the wide window is treated as free and drops to the bottom of a side column; the remaining column can only be resized by pressing ⇧A/⇧S again.
+–
