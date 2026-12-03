@@ -455,7 +455,7 @@ final class Daemon {
             return
         }
         reconcileNeedsRerun = false
-        endDrag()
+        let endedEdge = endDrag()
         dragRejected = nil
         let snap = System.snapshot()
         refreshWatches(snap)
@@ -468,6 +468,10 @@ final class Daemon {
         commit(o, snap)
         // Sicherheitsnetz nur für Layouts, die gerade alle sichtbaren Fenster verloren haben
         recoverLost(snap, only: wasOccupied.subtracting(planner(snap).occupiedLayouts()).subtracting(o.cleared))
+        if let d = endedEdge {   // Vorschau-Fenster, die nicht an ihrem Soll stehen, nachsetzen
+            let fix = d.settle(scene: scene(snap), model: model).filter { m in !o.moves.contains { $0.id == m.id } }
+            if !fix.isEmpty { apply(fix, snap) }
+        }
         session.reconciled(snap.windows.map(\.model), moves: o.moves, settling: input.settling)
         reconcilePending = false
         if reconcileNeedsRerun { scheduleReconcile(reason + "+") }
@@ -545,12 +549,12 @@ final class Daemon {
         let before = withDragFrames(snap, d)
         let el = snap.live(d.id)?.element
         let pt = System.pointer
-        var resize: ((Rect) -> Rect?)?
-        if d.kind == .move, config.dragResize, let el {
-            resize = { r in System.setFrameLight(el, r, moveToo: false); return System.frame(el) }
-        }
         let step = d.tick(frame: el.flatMap { System.frame($0) }, pointer: (pt.x, pt.y), model: model,
-                          baseline: session.baseline[d.id], resize: resize)
+                          baseline: session.baseline[d.id], dragResize: d.kind == .move && config.dragResize && el != nil) { r in
+            guard let el else { return nil }
+            System.setFrameLight(el, r, moveToo: false)
+            return System.frame(el)
+        }
         if !step.live.isEmpty { apply(step.live, before, live: true) }
         if d.kind == .move {
             if let r = step.placeholder, !step.cancelled { overlay.show(r) } else { overlay.hide() }
@@ -564,13 +568,15 @@ final class Daemon {
         dragMillis += (now - t0) * 1000
     }
 
-    /// Ende eines Kantenzugs (der Abgleich übernimmt die Grenze)
-    func endDrag() {
-        guard let d = drag, d.kind == .edge else { return }
+    /// Ende eines Kantenzugs (der Abgleich übernimmt die Grenze); liefert den Zug fürs Nachsetzen nach dem Abgleich
+    @discardableResult
+    func endDrag() -> Drag? {
+        guard let d = drag, d.kind == .edge else { return nil }
         if d.steps > 0 { log("kante live: \(d.steps) Schritte, Ø \(Int(dragMillis / Double(d.steps))) ms") }
         drag = nil
         dragSnap = nil
         dragMillis = 0
+        return d
     }
 
     /// nach dem Loslassen (Titelleiste): das Fenster dort einsortieren, wo der Zeiger steht. true = es wurde gezogen

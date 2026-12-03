@@ -222,6 +222,9 @@ public struct Planner {
         return b
     }
 
+    /// gleich bis auf Rundung (für Vergleiche von außen)
+    public static func near(_ a: Rect, _ b: Rect) -> Bool { close(a, b) }
+
     static func close(_ a: Rect, _ b: Rect, _ tol: Double = Tol.same) -> Bool {
         abs(a.x - b.x) <= tol && abs(a.y - b.y) <= tol && abs(a.w - b.w) <= tol && abs(a.h - b.h) <= tol
     }

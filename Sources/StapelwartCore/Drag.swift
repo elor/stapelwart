@@ -17,6 +17,9 @@ public struct Drag {
     /// zuletzt selbst verlangte Größe des gezogenen Fensters; ab dann ist jede Größe unsere (macOS begrenzt am Rand)
     public var setSize: (w: Double, h: Double)?
     public var steps = 0
+    /// von einer Vorschau bewegte Fenster – beim Ablegen gegen ihr Soll geprüft (eine Vorschau läuft ohne
+    /// Nachkontrolle; verschluckt eine App sie, z. B. Ghostty, korrigiert sonst niemand)
+    public var previewed: Set<Int> = []
 
     /// Ergebnis eines Takts
     public struct Step {
@@ -56,10 +59,10 @@ public struct Drag {
 
     /// Ein Takt bei gedrückter Maus.
     /// - frame: frischer Rahmen des gezogenen Fensters (nil = nicht lesbar, dann bleibt der letzte)
-    /// - resize: setzt die Größe des gezogenen Fensters (Lage bleibt) und liefert, was macOS daraus gemacht hat;
-    ///   nil = Zielgröße beim Ziehen abgeschaltet
+    /// - dragResize: schon beim Ziehen die Zielgröße annehmen
+    /// - resize: setzt die Größe des gezogenen Fensters (Lage bleibt) und liefert, was macOS daraus gemacht hat
     public mutating func tick(frame f: Rect?, pointer: (x: Double, y: Double), model: LayoutModel, baseline: Rect?,
-                              resize: ((Rect) -> Rect?)? = nil) -> Step {
+                              dragResize: Bool = false, resize: (Rect) -> Rect? = { _ in nil }) -> Step {
         var step = Step()
         switch kind {
         case .edge:
@@ -67,6 +70,7 @@ public struct Drag {
             var p = Planner(scene, model)
             if let o = p.dragPreview(id, baseline: baseline) {
                 step.live = o.moves
+                previewed.formUnion(o.moves.map(\.id))
                 for m in o.moves { setFrame(m.id, m.frame) }
             }
             steps += 1
@@ -86,7 +90,7 @@ public struct Drag {
             }
             let target = Planner(scene, model).dropTarget(id, x: pointer.x, y: pointer.y)
             step.placeholder = target?.frame
-            if let resize, let cur = frame(id) {
+            if dragResize, let cur = frame(id) {
                 let want = target.map { ($0.frame.w, $0.frame.h) } ?? startSize
                 let asked = setSize ?? (cur.w, cur.h)
                 if abs(asked.0 - want.0) > 2 || abs(asked.1 - want.1) > 2 {
@@ -98,6 +102,7 @@ public struct Drag {
             var p = Planner(scene, model)
             if let (o, _) = p.dragMove(id, x: pointer.x, y: pointer.y, shown: shown, drop: false), o.model != (shown ?? model) {
                 step.live = o.moves
+                previewed.formUnion(o.moves.map(\.id))
                 for m in o.moves { setFrame(m.id, m.frame) }
                 shown = o.model
                 steps += 1
@@ -106,10 +111,28 @@ public struct Drag {
         return step
     }
 
+    /// Nach dem Ende eines Kantenzugs (nach dem Abgleich): von der Vorschau bewegte Fenster, die nicht an ihrem
+    /// Soll stehen, regulär setzen – etwa wenn der Zug am Ende doch nicht als Kantenzug galt
+    public func settle(scene: Scene, model: LayoutModel) -> [Move] {
+        let q = Planner(scene, model)
+        return previewed.subtracting([id]).sorted().compactMap { i in
+            guard let m = q.target(of: i), let w = scene.windows.first(where: { $0.id == i }), !Planner.near(w.frame, m.frame) else { return nil }
+            return m
+        }
+    }
+
     /// Losgelassen (Titelleiste): das Fenster dort einsortieren, wo der Zeiger steht. `scene` = frische Szene.
     public func drop(scene: Scene, model: LayoutModel, pointer: (x: Double, y: Double)) -> (outcome: Outcome, placed: Bool)? {
         guard kind == .move else { return nil }
         var p = Planner(scene, model)
-        return p.dragMove(id, x: pointer.x, y: pointer.y, shown: shown, drop: true)
+        guard var (o, placed) = p.dragMove(id, x: pointer.x, y: pointer.y, shown: shown, drop: true) else { return nil }
+        // was eine Vorschau bewegt hat und nicht an seinem endgültigen Soll steht, regulär setzen (mit Nachkontrolle)
+        let q = Planner(scene, o.model), have = Set(o.moves.map(\.id))
+        for i in previewed.subtracting(have).subtracting([id]).sorted() {
+            if let m = q.target(of: i), let w = scene.windows.first(where: { $0.id == i }), !Planner.near(w.frame, m.frame) {
+                o.moves.append(m)
+            }
+        }
+        return (o, placed)
     }
 }

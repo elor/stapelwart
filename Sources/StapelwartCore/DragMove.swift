@@ -16,14 +16,19 @@ extension Planner {
         let snap = self
         // vorher stand das gezogene Fenster dort, wo das Modell es führt – auch wenn es jetzt schon über einem
         // anderen Bildschirm hängt; sonst schließt die alte Spalte ihre Lücke nicht
-        let home = base.locate(id).flatMap { displayOf(key: $0.key)?.index }
-        let visBefore: (Int, Int) -> Bool = { i, d in i == id && home != nil ? d == home : snap.seen(i, d) }
+        func visible(in m: LayoutModel) -> (Int, Int) -> Bool {
+            let home = m.locate(id).flatMap { snap.displayOf(key: $0.key)?.index }
+            return { i, d in i == id && home != nil ? d == home : snap.seen(i, d) }
+        }
+        // verglichen wird mit der zuletzt gezeigten Vorschau, sonst mit dem Stand vor dem Ziehen – jeweils mit dem
+        // gezogenen Fenster dort, wo das verglichene Modell es führt
+        let visBefore = visible(in: base), visShown = visible(in: shown ?? base)
         let placed = dropInto(id, x, y)
         if placed { resetChangedHeights(from: base) }
         let after = self
         let visAfter: (Int, Int) -> Bool = { after.after($0, $1) }
         if placed { laptopFill(base, visBefore, visAfter) }
-        var moves = relayout(from: shown ?? base, visBefore, visAfter)
+        var moves = relayout(from: shown ?? base, visShown, visAfter)
         // losgelassen: auch gegen den Stand vor dem Ziehen prüfen, falls eine Vorschau nicht ankam
         if drop, shown != nil { moves += relayout(from: base, visBefore, visAfter) }
         moves += free
