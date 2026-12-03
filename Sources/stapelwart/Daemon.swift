@@ -73,10 +73,11 @@ final class Daemon {
         var out: [String] = []
         var shown = Set<String>()
         for d in snap.displays {
-            let sid = snap.spaces.first { $0.display == d.index }?.id ?? 0
+            let sp = snap.spaces.first { $0.display == d.index }
+            let sk = sp?.layoutKey ?? "0"
             let builtin = d.uuid == snap.builtinUUID
-            out.append("\(builtin ? "Laptop" : "Externer Bildschirm") (Bildschirm \(d.index), Space \(sid))")
-            for key in [String(sid), "L\(sid)"] {
+            out.append("\(builtin ? "Laptop" : "Externer Bildschirm") (Bildschirm \(d.index), Space \(sp?.id ?? 0), Schreibtisch \(sk.split(separator: "#").last ?? "?"))")
+            for key in [sk, "L" + sk] {
                 guard let L = model.layouts[key], !L.ids.isEmpty || !L.bounds.isEmpty else { continue }
                 shown.insert(key)
                 guard !L.ids.isEmpty else { continue }
@@ -279,6 +280,13 @@ final class Daemon {
         if let m = LayoutModel.decode(try? Data(contentsOf: modelURL)) {
             model = m
             log("modell geladen: \(m.layouts.count) Layouts")
+            var mp = planner(snap)   // alte Space-IDs auf stabile Schlüssel umbenennen
+            mp.migrateSpaceKeys()
+            if mp.model != model {
+                model = mp.model
+                saveModel()
+                log("modell: Layouts auf stabile Schlüssel umbenannt – \(describeModel())")
+            }
             recoverLost(snap)   // z. B. nach einem Neustart des Macs: neue Fenster-IDs, Fenster liegen noch da
             return
         }
