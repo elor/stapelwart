@@ -20,7 +20,14 @@ public struct Space: Equatable, Sendable {
     public var id: UInt64
     public var display: Int
     public var visible: Bool
-    public init(id: UInt64, display: Int, visible: Bool) { self.id = id; self.display = display; self.visible = visible }
+    /// stabiler Schlüssel „<Bildschirm-UUID>#<n>“ (n-ter Schreibtisch dieses Bildschirms): überlebt Abstecken und
+    /// Neustarts, anders als die Space-ID; nil = unbekannt (dann gilt die ID)
+    public var key: String?
+    public init(id: UInt64, display: Int, visible: Bool, key: String? = nil) {
+        self.id = id; self.display = display; self.visible = visible; self.key = key
+    }
+    /// Schlüssel für Layouts
+    public var layoutKey: String { key ?? String(id) }
 }
 
 public struct Window: Equatable, Sendable {

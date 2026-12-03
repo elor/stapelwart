@@ -39,13 +39,16 @@ extension Planner {
 
         if let ex = scene.existing { for id in (model.maximized ?? [:]).keys.compactMap(Int.init) where !ex.contains(id) { model.forgetPlace(id) } }
 
+        migrateSpaceKeys()
+
         // 1. Austragen: geschlossen, oder sichtbar auf einem anderen Bildschirm/Space als sein Layout
+        //    (nicht, wenn der Bildschirm des Layouts abgesteckt ist: macOS hat seine Fenster nur geparkt)
         for key in model.layouts.keys.sorted() {
             let D = displayOf(key: key)
             for id in model.layouts[key]!.ids {
                 if let ex = scene.existing, !ex.contains(id) {
                     model.layouts[key]!.remove(id)
-                } else if let w = win(id), w.visible, D == nil || w.display != D!.index || w.nativeFullscreen {
+                } else if let w = win(id), w.visible, !detached(key), D == nil || w.display != D!.index || w.nativeFullscreen {
                     model.layouts[key]!.remove(id)
                     notes.append("\(id) \(w.app): anderer Bildschirm/Space → aus der Spalte")
                 }

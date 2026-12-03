@@ -163,6 +163,27 @@ struct ReconcileTests {
         expect(lost == ["L10"] && q.recoverLost(only: lost).model.layouts["L10"]?.columns[1] == [[4]])
     }
 
+    func testStableSpaceKeys() {
+        // Layout unter alter Space-ID 11 → wird beim Abgleich auf den stabilen Schlüssel umbenannt
+        let sp = [Space(id: 11, display: 2, visible: true, key: "EXT#1"), Space(id: 10, display: 1, visible: true, key: "BUILTIN#1")]
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[], [[4]], []]),
+                                      "L10": ScreenLayout(bounds: [0.5], columns: [[[1]], []])])
+        let ws = [w(4, 2, 2350, 0, 1280, 1440), w(1, 1, 0, 0, 855, 1112)]
+        var p = Planner(Scene(displays: [laptop, ext], spaces: sp, windows: ws, focusID: nil, builtinUUID: "BUILTIN", existing: [1, 4]), m)
+        let o = p.reconcile(previous: [4: 2, 1: 1])
+        expect(o.model.layouts["EXT#1"]?.columns[1] == [[4]] && o.model.layouts["LBUILTIN#1"]?.columns[0] == [[1]])
+        expect(o.model.layouts["11"] == nil && o.moves == [])
+        // Monitor nach dem Wiederanstecken mit neuer Space-ID 99: gleicher Schlüssel → Layout gefunden
+        let sp2 = [Space(id: 99, display: 2, visible: true, key: "EXT#1"), sp[1]]
+        let q = Planner(Scene(displays: [laptop, ext], spaces: sp2, windows: ws, focusID: nil, builtinUUID: "BUILTIN", existing: [1, 4]), o.model)
+        expect(q.target(of: 4) == Move(4, 2, Rect(x: 2350, y: 0, w: 1280, h: 1440)))
+        // Monitor abgesteckt: macOS parkt Fenster 4 auf dem Laptop – es bleibt im externen Layout
+        var r = Planner(Scene(displays: [laptop], spaces: [sp[1]], windows: [w(4, 1, 100, 100, 1280, 900), ws[1]], focusID: nil,
+                              builtinUUID: "BUILTIN", existing: [1, 4]), o.model)
+        let o3 = r.reconcile(previous: [4: 2, 1: 1])
+        expect(o3.model.layouts["EXT#1"]?.columns[1] == [[4]])
+    }
+
     func testMassFreeIsIgnored() {
         // zwei Fenster melden gleichzeitig eine Verschiebung (Bildschirm umgesteckt): nicht freigeben
         let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[[1]], [[4]], []])])

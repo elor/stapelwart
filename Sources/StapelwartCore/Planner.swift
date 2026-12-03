@@ -77,7 +77,7 @@ public struct Planner {
     var laptopDisplay: Display? { scene.displays.first { isBuiltin($0) } }
 
     func spaceKey(_ displayIndex: Int) -> String {
-        String(scene.spaces.first { $0.display == displayIndex && $0.visible }?.id ?? 0)
+        scene.spaces.first { $0.display == displayIndex && $0.visible }?.layoutKey ?? "0"
     }
     var key3: String { spaceKey(ext.index) }
     func key2(_ displayIndex: Int) -> String { "L" + spaceKey(displayIndex) }
@@ -85,8 +85,29 @@ public struct Planner {
     /// Bildschirm zu einem Layout-Schlüssel, nur für gerade sichtbare Spaces
     func displayOf(key: String) -> Display? {
         let raw = key.hasPrefix("L") ? String(key.dropFirst()) : key
-        guard let sid = UInt64(raw), let sp = scene.spaces.first(where: { $0.id == sid && $0.visible }) else { return nil }
+        guard let sp = scene.spaces.first(where: { $0.layoutKey == raw && $0.visible }) else { return nil }
         return display(sp.display)
+    }
+
+    /// Layout gehört zu einem Bildschirm, der gerade gar nicht angeschlossen ist (stabiler Schlüssel mit UUID)
+    func detached(_ key: String) -> Bool {
+        let raw = key.hasPrefix("L") ? String(key.dropFirst()) : key
+        guard let hash = raw.firstIndex(of: "#") else { return false }
+        let uuid = String(raw[..<hash])
+        return !scene.displays.contains { $0.uuid == uuid }
+    }
+
+    /// Layouts unter alter Space-ID auf den stabilen Schlüssel umbenennen (einmalig nach dem Umstieg)
+    public mutating func migrateSpaceKeys() {
+        for sp in scene.spaces {
+            guard let k = sp.key else { continue }
+            for prefix in ["", "L"] where model.layouts[prefix + k] == nil {
+                if let L = model.layouts.removeValue(forKey: prefix + String(sp.id)) {
+                    model.layouts[prefix + k] = L
+                    notes.append("Layout \(prefix)\(sp.id) heißt jetzt \(prefix)\(k)")
+                }
+            }
+        }
     }
 
     /// Schlüssel aller sichtbaren Layouts (je Bildschirm drei- und zweispaltig)

@@ -19,6 +19,9 @@ func SLSRegisterConnectionNotifyProc(_ cid: Int32, _ handler: SLSNotifyProc, _ e
 @_silgen_name("SLSRequestNotificationsForWindows")
 func SLSRequestNotificationsForWindows(_ cid: Int32, _ windows: UnsafePointer<UInt32>, _ count: Int32) -> Int32
 
+@_silgen_name("SLSCopyManagedDisplaySpaces")
+func SLSCopyManagedDisplaySpaces(_ cid: Int32) -> Unmanaged<CFArray>?
+
 @_silgen_name("SLSManagedDisplayGetCurrentSpace")
 func SLSManagedDisplayGetCurrentSpace(_ cid: Int32, _ displayUUID: CFString) -> UInt64
 
@@ -80,6 +83,21 @@ enum System {
     }
 
     static func snapshot() -> Snapshot {
+        // stabile Space-Schlüssel: Bildschirm-UUID + Nummer des Schreibtischs (Vollbild-Spaces zählen nicht mit)
+        var stable: [UInt64: String] = [:]
+        if let arr = SLSCopyManagedDisplaySpaces(cid)?.takeRetainedValue() as? [[String: Any]] {
+            for d in arr {
+                guard let uuid = d["Display Identifier"] as? String, uuid != "Main", let sps = d["Spaces"] as? [[String: Any]] else { continue }
+                var n = 0
+                for s in sps where (s["type"] as? Int ?? 0) == 0 {
+                    n += 1
+                    if let id = (s["id64"] as? NSNumber)?.uint64Value ?? (s["ManagedSpaceID"] as? NSNumber)?.uint64Value {
+                        stable[id] = "\(uuid)#\(n)"
+                    }
+                }
+            }
+        }
+
         // Bildschirme: nutzbare Fläche (visibleFrame) in Koordinaten oben links
         let mainH = CGDisplayBounds(CGMainDisplayID()).height
         var displays: [Display] = [], spaces: [Space] = [], fulls: [(Int, CGRect)] = []
@@ -93,7 +111,8 @@ enum System {
             let usable = Rect(x: vf.minX, y: mainH - vf.maxY, w: vf.width, h: vf.height)
             displays.append(Display(index: i + 1, uuid: u, frame: usable))
             fulls.append((i + 1, CGDisplayBounds(did)))
-            spaces.append(Space(id: SLSManagedDisplayGetCurrentSpace(cid, u as CFString), display: i + 1, visible: true))
+            let sid = SLSManagedDisplayGetCurrentSpace(cid, u as CFString)
+            spaces.append(Space(id: sid, display: i + 1, visible: true, key: stable[sid]))
         }
 
         func displayOf(_ r: CGRect) -> Int {

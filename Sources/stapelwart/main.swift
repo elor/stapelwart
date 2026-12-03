@@ -21,7 +21,7 @@ if args.count >= 2 && args[1] == "--dump" {   // nur lesen: Momentaufnahme ausge
     let s = System.snapshot()
     print("eingebaut: \(s.builtinUUID)  fokus: \(s.focusID.map(String.init) ?? "–")  bedienungshilfen: \(AXIsProcessTrusted())")
     for d in s.displays { print("display \(d.index) \(d.uuid) \(d.frame)") }
-    for sp in s.spaces { print("space \(sp.id) display=\(sp.display)") }
+    for sp in s.spaces { print("space \(sp.id) display=\(sp.display) key=\(sp.key ?? "–")") }
     for w in s.windows {
         let f = w.model.frame
         print("win \(w.model.id) \(w.model.app) disp=\(w.model.display) x=\(Int(f.x)) y=\(Int(f.y)) w=\(Int(f.w)) h=\(Int(f.h)) std=\(w.model.standard) close=\(w.model.closable) resize=\(w.model.resizable) ax=\(w.element != nil)")
