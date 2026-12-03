@@ -159,8 +159,8 @@ extension Planner {
 
     /// ←/→
     mutating func side(_ f: Window, _ c: Int) {
-        let L = model.layouts[key3]
-        if land && isExt && f.display == ext.index, let L, othersVisible(L, ext.index, except: f.id) {
+        if land && isExt && f.display == ext.index {
+            let L = model.layouts[key3] ?? .three()
             // schon in einer Seitenspalte: Richtung entscheidet, Position im Stapel bleibt
             //   eigene Seite: verkleinern (⅓ → ¼), klein → groß
             //   Gegenseite:   vergrößern (bis ⅓), schon groß → unten in die andere Seitenspalte
@@ -239,7 +239,10 @@ extension Planner {
             return
         }
         let G = D.frame
-        if abs(f.frame.x - G.x) < Tol.column && abs(f.frame.w - G.w) < Tol.column && f.frame.h > 0.9 * G.h { return }
+        if abs(f.frame.x - G.x) < Tol.column && abs(f.frame.w - G.w) < Tol.column && f.frame.h > 0.9 * G.h {
+            restorePlace(f)   // erneutes ↩ auf dem Vollbild: zurück an den alten Platz
+            return
+        }
         if onExt && loc?.col != 1 {
             model.remove(f.id)
             var L = model.layouts[key3] ?? .three()
@@ -250,11 +253,29 @@ extension Planner {
         // Laptop-Split: alle Spaltenfenster des Laptops in den ganzen Bildschirm
         let k2 = key2(D.index)
         if isBuiltin(D), let L = model.layouts[k2], L.locate(f.id) != nil {
-            for id in L.ids where seen(id, D.index) { free.append(Move(id, D.index, G)) }
-            model.layouts[k2] = ScreenLayout(bounds: L.bounds)
+            for id in L.ids where seen(id, D.index) { model.remember(id); free.append(Move(id, D.index, G)) }
+            for id in L.ids { model.layouts[k2]!.remove(id) }
             return
         }
+        let had = model.contains(f.id)
+        if had { model.remember(f.id) }
+        let place = model.maximized?[String(f.id)]
         setFree(f, D, G)
+        if let place { model.maximized = (model.maximized ?? [:]).merging([String(f.id): place]) { $1 } }
+    }
+
+    /// ↩ auf einem per ↩ maximierten Fenster: zurück in Spalte und Platz, wo es vorher stand
+    mutating func restorePlace(_ f: Window) {
+        guard let p = model.maximized?[String(f.id)], var L = model.layouts[p.key], let D = displayOf(key: p.key) else { return }
+        model.forgetPlace(f.id)
+        let col = min(p.col, L.columns.count - 1)
+        if p.shared, p.slot < L.columns[col].count, !L.columns[col][p.slot].isEmpty {
+            L.columns[col][p.slot].insert(f.id, at: 0)
+        } else {
+            L.columns[col].insert([f.id], at: min(p.slot, L.columns[col].count))
+        }
+        model.layouts[p.key] = L
+        if f.display != D.index { override[f.id] = D.index }
     }
 
     /// First/Last Fourth: in die linke/rechte Spalte, die Spalte schmal – extern ⅙, Laptop ¼

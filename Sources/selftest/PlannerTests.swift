@@ -53,6 +53,38 @@ struct PlannerTests {
         expect(approx(Planner.spread([0.9, 0.95], keep: 0), [0.84, 0.92]))
     }
 
+    func testSideKeysOnEmptyExternalLayout() {
+        // kein Fenster in Spalten: ← legt die linke Spalte an (¼, volle Höhe), erneut → Breite ⅓
+        let o = run([w(9, 2, 2000, 300, 900, 700)], LayoutModel(), focus: 9, "left")
+        expect(o.moves == [Move(9, 2, left)] && o.model.layouts["11"]?.columns[0] == [[9]])
+        let o2 = run([w(9, 2, 1710, 0, 640, 1440)], o.model, focus: 9, "left")
+        expect(approx(o2.model.layouts["11"]?.bounds, [1.0 / 3, 0.75]))
+    }
+
+    func testMaximizeAndBack() {
+        // Mitte: 4 oben, 5 unten; ↩ auf 5 löst auf; ↩ → Vollbild; ↩ → zurück unten in die Mitte (eigener Platz)
+        let ws = [w(4, 2, 2350, 0, 1280, 720), w(5, 2, 2350, 720, 1280, 720)]
+        let m = ext3([[], [[4], [5]], []])
+        let un = run(ws, m, focus: 5, "maximize")
+        expect(un.model.layouts["11"]?.columns[1] == [[5, 4]])
+        let full = run([w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 2350, 0, 1280, 1440)], un.model, focus: 5, "maximize")
+        expect(!full.model.contains(5) && full.model.maximized?["5"] == LayoutModel.Place(key: "11", col: 1, slot: 0, shared: true))
+        let back = run([w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 1710, 0, 2560, 1440)], full.model, focus: 5, "maximize")
+        expect(back.model.layouts["11"]?.columns[1] == [[5, 4]] && back.moves == [Move(5, 2, mid)] && back.model.maximized == nil)
+        // allein in der Mitte: ↩ → Vollbild, ↩ → zurück
+        let one = run([w(4, 2, 2350, 0, 1280, 1440)], ext3([[], [[4]], []]), focus: 4, "maximize")
+        let again = run([w(4, 2, 1710, 0, 2560, 1440)], one.model, focus: 4, "maximize")
+        expect(again.moves == [Move(4, 2, mid)] && again.model.layouts["11"]?.columns[1] == [[4]])
+        // andere Taste dazwischen: Erinnerung weg
+        let moved = run([w(4, 2, 1710, 0, 2560, 1440)], one.model, focus: 4, "tl")
+        expect(moved.model.maximized == nil)
+        // MacBook: beide Spalten Vollbild, ↩ auf 1 → zurück links, 2 bleibt Vollbild
+        let lm = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[1]], [[2]]])])
+        let lf = run([w(1, 1, 0, 0, 855, 1112), w(2, 1, 855, 0, 855, 1112)], lm, focus: 1, "maximize")
+        let lb = run([w(1, 1, 0, 0, 1710, 1112), w(2, 1, 0, 0, 1710, 1112)], lf.model, focus: 1, "maximize")
+        expect(lb.model.layouts["L10"]?.columns[0] == [[1]] && lb.moves.first?.id == 1)
+    }
+
     func testNonResizableWindowsStayFree() {
         // Laptop: Nextcloud frei, Finder-Kopierfenster (404×88, Größe nicht änderbar) erscheint → bleibt frei,
         // Nextcloud wird nicht verteilt

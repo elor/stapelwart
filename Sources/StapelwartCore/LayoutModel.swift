@@ -130,6 +130,15 @@ public struct ScreenLayout: Codable, Equatable, Sendable {
 /// Fenster, die in keinem Layout stehen, sind frei.
 public struct LayoutModel: Codable, Equatable, Sendable {
     public var layouts: [String: ScreenLayout]
+    /// per ↩ zum Vollbild gemachte Fenster: wo sie vorher standen (erneutes ↩ führt zurück)
+    public var maximized: [String: Place]?
+
+    public struct Place: Codable, Equatable, Sendable {
+        public var key: String, col: Int, slot: Int
+        /// teilte die Fläche mit anderen (aufgelöste Mitte, MacBook-Spalte)
+        public var shared: Bool
+        public init(key: String, col: Int, slot: Int, shared: Bool) { self.key = key; self.col = col; self.slot = slot; self.shared = shared }
+    }
 
     public init(layouts: [String: ScreenLayout] = [:]) { self.layouts = layouts }
 
@@ -144,6 +153,20 @@ public struct LayoutModel: Codable, Equatable, Sendable {
 
     public mutating func remove(_ id: Int) {
         for key in layouts.keys where layouts[key]!.locate(id) != nil { layouts[key]!.remove(id) }
+        forgetPlace(id)
+    }
+
+    public mutating func forgetPlace(_ id: Int) {
+        maximized?.removeValue(forKey: String(id))
+        if maximized?.isEmpty == true { maximized = nil }
+    }
+
+    /// Platz eines Fensters merken, bevor es per ↩ das Layout verlässt
+    public mutating func remember(_ id: Int) {
+        guard let (key, c, k) = locate(id), k >= 0, let L = layouts[key] else { return }
+        var m = maximized ?? [:]
+        m[String(id)] = Place(key: key, col: c, slot: k, shared: L.columns[c][k].count > 1)
+        maximized = m
     }
 
     // MARK: Speicher

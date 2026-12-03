@@ -37,6 +37,8 @@ extension Planner {
             }
         }
 
+        if let ex = scene.existing { for id in (model.maximized ?? [:]).keys.compactMap(Int.init) where !ex.contains(id) { model.forgetPlace(id) } }
+
         // 1. Austragen: geschlossen, oder sichtbar auf einem anderen Bildschirm/Space als sein Layout
         for key in model.layouts.keys.sorted() {
             let D = displayOf(key: key)
