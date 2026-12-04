@@ -82,4 +82,22 @@ struct SessionTests {
         s.reconciled([narrow], moves: [], settling: [])
         expect(s.baseline[7] == narrow.frame && s.previous == [7: 1])
     }
+
+    func testFocusHistory() {
+        var h = FocusHistory()
+        for id in [1, 2, 3] { h.focused(id) }            // zuletzt 3, davor 2, 1
+        // 3 geschlossen, macOS fokussiert nichts → zurück zu 2
+        expect(h.closed(3, current: nil, alive: [1, 2]) == 2)
+        // 2 inzwischen fokussiert; 2 zu, macOS hat schon ein anderes Fenster derselben App (5) fokussiert → nichts
+        var g = FocusHistory(); for id in [1, 2] { g.focused(id) }
+        expect(g.closed(2, current: 5, alive: [1, 5]) == nil)
+        // nicht fokussiertes Fenster zu → nichts; ausgeblendetes vorheriges wird übersprungen
+        var k = FocusHistory(); for id in [1, 2, 3] { k.focused(id) }
+        expect(k.closed(1, current: 3, alive: [2, 3]) == nil)
+        expect(k.closed(3, current: nil, alive: []) == nil)
+        var j = FocusHistory(); for id in [1, 2, 3] { j.focused(id) }
+        expect(j.closed(3, current: 3, alive: [1]) == 1)
+        // Schalter
+        expect(Config.parse("").focusReturn && !Config.parse("focus-return off\n").focusReturn)
+    }
 }

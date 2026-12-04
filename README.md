@@ -102,6 +102,9 @@ ignore System Settings
 
 # dragging a window by its title bar: take the size of its target slot already while dragging (default off)
 # drag-resize on
+
+# closing the focused window returns focus to the previously focused one, unless macOS focused another (default on)
+# focus-return off
 ```
 
 `~/.config/stapelwart/stapelwartrc` created on first start and re-read automatically on changes. Syntax: `mods - key : action` with mods `ctrl alt shift cmd` and key as keycode `0x..` or name (`left right up down space return tab escape`, letters, digits, `f1`–`f12`). Full default (also in [`stapelwartrc.example`](stapelwartrc.example)):
@@ -129,6 +132,7 @@ Automatic, no key needed:
 - column edge dragged with the mouse → the column boundary follows (any width; each column stays ≥ 8%); stacked siblings and the neighbouring column follow live while you drag. Keys cycle on from there to the nearest preset in the pressed direction
 - top/bottom edge of a stacked window dragged → the window above/below follows (each keeps ≥ 8% of the height); heights survive hiding and showing, and reset to equal when a key adds, removes or reorders windows of that column
 - closed or hidden windows → the rest of the column moves up; hidden windows return to their place when shown again
+- focused window closed and macOS focuses no other window (Spotify, Calendar …) → focus returns to the previously focused window (`focus-return off` disables)
 - column window dragged by its title bar → it lands in the column where you drop it: into the slot that lies under the pointer once it is placed (with three windows: upper, middle or lower third), on a free half into that half; windows sharing one area (unstacked center, MacBook column) take it in front. While you drag, the target column already opens the slot, a translucent placeholder shows where the window will land (also in empty columns) and the window keeps its size until it lands (`drag-resize on` gives it the target size already while dragging). MacBook: a window alone in its column swaps sides with the other column, widths travel along. Floating windows stay floating when dragged; to float a column window use `float-center`
   - tip: `defaults write -g NSWindowShouldDragOnGesture -bool true` makes macOS itself move a window when you hold ⌃⌘ and drag anywhere inside it – no need to aim for the title bar. Takes effect after restarting the app (or logging out and in); most apps support it, not all
 - windows moved by something else (Raycast, the app itself) or dropped on a screen without columns → leave their column and float freely, the old column closes the gap; the next key press places them again

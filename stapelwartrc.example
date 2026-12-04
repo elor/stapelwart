@@ -64,3 +64,6 @@ ignore System Settings
 
 # dragging a window by its title bar: take the size of its target slot already while dragging (default off)
 # drag-resize on
+
+# closing the focused window returns focus to the previously focused one, unless macOS focused another (default on)
+# focus-return off

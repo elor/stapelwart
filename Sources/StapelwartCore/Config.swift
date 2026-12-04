@@ -38,6 +38,8 @@ public struct Config: Equatable, Sendable {
     public var manageFloating: Set<String> = []
     /// beim Ziehen an der Titelleiste schon die Zielgröße annehmen (Standard aus, drag-resize on schaltet ein)
     public var dragResize = false
+    /// Fokus kehrt nach dem Schließen eines Fensters zum zuletzt fokussierten zurück (focus-return off schaltet ab)
+    public var focusReturn = true
     public var errors: [String] = []
 
     public init() {}
@@ -92,6 +94,13 @@ public struct Config: Equatable, Sendable {
             if words[0] == "manage-floating" {
                 guard words.count >= 2 else { cfg.errors.append("Zeile \(lineNo): manage-floating <App> erwartet"); continue }
                 cfg.manageFloating.insert(words[1...].joined(separator: " "))
+                continue
+            }
+            if words[0] == "focus-return" {
+                guard words.count == 2, ["on", "off"].contains(words[1]) else {
+                    cfg.errors.append("Zeile \(lineNo): focus-return on|off erwartet"); continue
+                }
+                cfg.focusReturn = words[1] == "on"
                 continue
             }
             if words[0] == "drag-resize" {
@@ -208,5 +217,8 @@ public struct Config: Equatable, Sendable {
 
     # dragging a window by its title bar: take the size of its target slot already while dragging (default off)
     # drag-resize on
+
+    # closing the focused window returns focus to the previously focused one, unless macOS focused another (default on)
+    # focus-return off
     """
 }

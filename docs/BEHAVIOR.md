@@ -108,6 +108,7 @@ column below 8%: the other boundary gives way.
 | new window, `place <App> <key>` | only the app's first window and only with an external monitor |
 | new window that can't be resized | never placed |
 | closed / hidden | column closes the gap; hidden windows return to their place |
+| focused window closed, macOS focuses no other window (app stays in front without windows: Spotify, Calendar …) | focus returns to the previously focused visible window (`focus-return off` disables) |
 | MacBook column emptied | the other column fills the screen, its windows leave the layout |
 | column edge / row edge dragged | boundary follows (≥ 8% each), live |
 | dragged by the title bar | lands in the slot under the pointer as it will be after placing (n + 1 equal slots); a free half under the pointer is filled, a shared area joined in front; placeholder while dragging; MacBook alone in its column → columns swap |

@@ -61,6 +61,7 @@ let sessionTests = SessionTests()
 sessionTests.testOwnMovesAreNotUserChanges()
 sessionTests.testCheckRetriesThenLearns()
 sessionTests.testUnlearnAndReconcileBookkeeping()
+sessionTests.testFocusHistory()
 // Umfang: SELFTEST_SEEDS / SELFTEST_STEPS (Standard 200 × 40, wenige Sekunden)
 let env = ProcessInfo.processInfo.environment
 PropertyTests().testRandomSequences(seeds: env["SELFTEST_SEEDS"].flatMap { Int($0) } ?? 200,

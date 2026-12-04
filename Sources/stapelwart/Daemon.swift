@@ -22,6 +22,27 @@ final class Daemon {
     /// Buchführung zwischen den Abgleichen (Basisrahmen, gemeldete Fenster, eigene Verschiebungen,
     /// Nachkontrolle, Mindestbreiten) – im Kern, damit der Simulator im Selbsttest dieselbe Logik prüft
     var session = Session()
+    /// zuletzt fokussierte Fenster (Fokus zurück nach dem Schließen)
+    var focusHistory = FocusHistory()
+
+    func noteFocus() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            if let id = System.focusedWindowID() { self.focusHistory.focused(id) }
+        }
+    }
+
+    /// Fenster geschlossen: war es fokussiert und hat macOS kein anderes fokussiert, zum vorherigen zurück
+    func windowClosed(_ id: Int) {
+        guard config.focusReturn, focusHistory.wasFocused(id) else { focusHistory.forget(id); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            let snap = System.snapshot()
+            let alive = Set(snap.windows.filter { $0.model.standard && $0.model.closable }.map(\.model.id))
+            guard let t = self.focusHistory.closed(id, current: snap.focusID, alive: alive), let w = snap.live(t) else { return }
+            self.log("fokus zurück nach dem Schließen von \(id) → \(w.model.app)#\(t)")
+            System.focus(w)
+            self.focusHistory.focused(t)
+        }
+    }
     var now: Double { CFAbsoluteTimeGetCurrent() }
     var reconcileNeedsRerun = false
     var configSource: DispatchSourceFileSystemObject?
@@ -148,6 +169,7 @@ final class Daemon {
         refreshWatches(snap)
         loadModel(snap)
         session.start(snap.windows.map(\.model))
+        if let f = snap.focusID { focusHistory.focused(f) }
         if !trusted {
             // Freigabe kommt später: einmal pro Sekunde prüfen, dann Beobachter neu aufsetzen (kein Fenster-Polling)
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { t in
@@ -338,7 +360,7 @@ final class Daemon {
             let p = planner(snap, focus: focus)
             let target = p.focusTarget(String(action.dropFirst("focus-".count))).flatMap { snap.live($0) }
             log("\(action) \(describe((focus ?? snap.focusID).flatMap { snap.live($0) })) → " + (target.map { "\($0.model.app)#\($0.model.id)" } ?? "kein Fenster"))
-            if let t = target { System.focus(t) }
+            if let t = target { System.focus(t); focusHistory.focused(t.model.id) }
             return
         }
         if action == "fullscreen" {   // natives Vollbild: kein Platz im Modell, macOS macht den Rest
@@ -670,6 +692,9 @@ final class Daemon {
 
     func axEvent(_ note: String, _ el: AXUIElement) {
         switch note {
+        case kAXFocusedWindowChangedNotification:
+            if let id = System.windowID(el) { focusHistory.focused(id) }
+            scheduleReconcile(note.replacingOccurrences(of: "AX", with: ""))
         case kAXWindowCreatedNotification:
             if let id = System.windowID(el) { handleNewWindow(id) }
             scheduleReconcile("neu")
@@ -705,6 +730,7 @@ final class Daemon {
             nc.addObserver(forName: name, object: nil, queue: .main) { _ in
                 // Space-Wechsel (auch Sperren/Entsperren): Fenster gleiten noch herein – erst danach abgleichen,
                 // sonst werden Zwischenlagen zu Basisrahmen
+                if name == NSWorkspace.didActivateApplicationNotification { self.noteFocus() }
                 if name == NSWorkspace.activeSpaceDidChangeNotification {
                     self.session.spaceChanged(now: self.now)
                 }
@@ -734,7 +760,10 @@ final class Daemon {
     func slsEvent(_ type: UInt32, _ wid: UInt32) {
         log("sls \(type) \(Daemon.slsNames[type] ?? "?") win=\(wid)")
         switch type {
-        case 803, 804, 816: scheduleReconcile("sls \(type)")
+        case 804:
+            windowClosed(Int(wid))
+            scheduleReconcile("sls 804")
+        case 803, 816: scheduleReconcile("sls \(type)")
         case 811: handleNewWindow(Int(wid))
         default: break
         }
