@@ -28,10 +28,10 @@ ctrl + alt - up    : move-up     # ⌃⌥ ↑
 ctrl + alt - down  : move-down   # ⌃⌥ ↓
 
 # focus the next window in that direction (also on the other screen)
-ctrl + alt + shift - left  : focus-left   # ⌃⌥⇧ ←
-ctrl + alt + shift - right : focus-right  # ⌃⌥⇧ →
-ctrl + alt + shift - up    : focus-up     # ⌃⌥⇧ ↑
-ctrl + alt + shift - down  : focus-down   # ⌃⌥⇧ ↓
+ctrl + cmd - left  : focus-left   # ⌃⌘ ←
+ctrl + cmd - right : focus-right  # ⌃⌘ →
+ctrl + cmd - up    : focus-up     # ⌃⌘ ↑
+ctrl + cmd - down  : focus-down   # ⌃⌘ ↓
 
 # move to the other screen (two keys each, for either hand)
 ctrl + alt - 1     : to-macbook    # ⌃⌥ 1 (free column, else maximized)

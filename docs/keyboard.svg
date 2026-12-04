@@ -216,7 +216,7 @@
 <rect x="210" y="503.75" width="12" height="12" rx="3" fill="#4a90d9"/>
 <text x="228" y="513.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">left</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">right</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">max</tspan>imize <tspan font-family="Menlo, monospace" font-weight="bold">1/4</tspan> first/last fourth (external: <tspan font-family="Menlo, monospace" font-weight="bold">1/6</tspan>), <tspan font-family="Menlo, monospace" font-weight="bold">float</tspan></text>
 <rect x="20" y="521.75" width="12" height="12" rx="3" fill="#2a9d8f"/>
-<text x="38" y="531.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">↑</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">↓</tspan> move within the stack, <tspan font-family="Menlo, monospace" font-weight="bold">⇧</tspan>+arrows focus</text>
+<text x="38" y="531.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">↑</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">↓</tspan> move within the stack, <tspan font-family="Menlo, monospace" font-weight="bold">⌃⌘</tspan>+arrows focus</text>
 <rect x="20" y="539.75" width="12" height="12" rx="3" fill="#e76f51"/>
 <text x="38" y="549.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">mac</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">ext</tspan> move to screen</text>
 <rect x="210" y="539.75" width="12" height="12" rx="3" fill="#4a90d9"/>
