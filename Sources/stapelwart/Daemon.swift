@@ -31,7 +31,8 @@ final class Daemon {
         }
     }
 
-    /// Fenster geschlossen: war es fokussiert und hat macOS kein anderes fokussiert, zum vorherigen zurück
+    /// Fenster geschlossen oder unsichtbar geworden: war es fokussiert und hat macOS kein anderes fokussiert, zum
+    /// vorherigen zurück
     func windowClosed(_ id: Int) {
         guard config.focusReturn, focusHistory.wasFocused(id) else { focusHistory.forget(id); return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -763,7 +764,10 @@ final class Daemon {
         case 804:
             windowClosed(Int(wid))
             scheduleReconcile("sls 804")
-        case 803, 816: scheduleReconcile("sls \(type)")
+        case 803, 816:
+            // Spotify, Kalender & Co. verstecken ihr Fenster bei ⌘W nur (unsichtbar statt zerstört)
+            windowClosed(Int(wid))
+            scheduleReconcile("sls \(type)")
         case 811: handleNewWindow(Int(wid))
         default: break
         }
