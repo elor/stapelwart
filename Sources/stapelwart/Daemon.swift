@@ -31,10 +31,11 @@ final class Daemon {
         }
     }
 
-    /// Fenster geschlossen oder unsichtbar geworden: war es fokussiert und hat macOS kein anderes fokussiert, zum
-    /// vorherigen zurück
-    func windowClosed(_ id: Int) {
-        guard config.focusReturn, focusHistory.wasFocused(id) else { focusHistory.forget(id); return }
+    /// Vom Abgleich gemeldet: diese Fenster sind seit dem letzten Abgleich verschwunden (geschlossen, versteckt,
+    /// unsichtbar – dieselben Signale wie der Reflow). War das zuletzt fokussierte darunter und hat macOS kein
+    /// anderes fokussiert, zum vorherigen zurück
+    func windowsGone(_ gone: Set<Int>) {
+        guard config.focusReturn, let id = focusHistory.ids.first, gone.contains(id) else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             let snap = System.snapshot()
             let alive = Set(snap.windows.filter { $0.model.standard && $0.model.closable }.map(\.model.id))
@@ -502,6 +503,8 @@ final class Daemon {
             let fix = d.settle(scene: scene(snap), model: model).filter { m in !o.moves.contains { $0.id == m.id } }
             if !fix.isEmpty { apply(fix, snap) }
         }
+        // verschwundene Fenster: Fokus ggf. zurück (hört damit auf dieselben Signale wie der Reflow)
+        windowsGone(Set(input.previous.keys).subtracting(snap.windows.map(\.model.id)))
         session.reconciled(snap.windows.map(\.model), moves: o.moves, settling: input.settling)
         reconcilePending = false
         if reconcileNeedsRerun { scheduleReconcile(reason + "+") }
@@ -761,13 +764,7 @@ final class Daemon {
     func slsEvent(_ type: UInt32, _ wid: UInt32) {
         log("sls \(type) \(Daemon.slsNames[type] ?? "?") win=\(wid)")
         switch type {
-        case 804:
-            windowClosed(Int(wid))
-            scheduleReconcile("sls 804")
-        case 803, 816:
-            // Spotify, Kalender & Co. verstecken ihr Fenster bei ⌘W nur (unsichtbar statt zerstört)
-            windowClosed(Int(wid))
-            scheduleReconcile("sls \(type)")
+        case 803, 804, 816: scheduleReconcile("sls \(type)")
         case 811: handleNewWindow(Int(wid))
         default: break
         }
