@@ -56,4 +56,33 @@ struct ConfigTests {
         expect(c.minWidths["Microsoft Teams"] == 900)
         expect(c.ignoreNew == ["Finder"])
     }
+
+    func testIgnoreDisplay() {
+        let c = Config.parse("""
+        ignore-display airplay
+        ignore-display inches>=50
+        ignore-display name LG dpi<80
+        ignore-display uuid ABC-123
+        ignore-display Beamer
+        ignore-display inches=>50
+        ignore-display
+        """)
+        expect(c.ignoreDisplays == [DisplayRule([.airplay]), DisplayRule([.inches(.ge, 50)]),
+                                    DisplayRule([.name("LG"), .dpi(.lt, 80)]), DisplayRule([.uuid("ABC-123")]),
+                                    DisplayRule([.name("Beamer")])])
+        expect(c.errors.count == 2 && c.errors[0].hasPrefix("Zeile 6") && c.errors[1].hasPrefix("Zeile 7"))
+
+        let r = Rect(x: 0, y: 0, w: 3840, h: 2160)
+        let tv = Display(index: 3, uuid: "TV-1", frame: r, name: "LG TV SSCR2", inches: 64.5, dpi: 68)
+        let desk = Display(index: 2, uuid: "DESK", frame: r, name: "DELL U3223QE", inches: 31.5, dpi: 140)
+        let air = Display(index: 4, uuid: "AIR", frame: r, name: "Wohnzimmer", airplay: true)
+        let unknown = Display(index: 5, uuid: "X", frame: r)
+        expect(DisplayRule([.inches(.ge, 50)]).matches(tv) && !DisplayRule([.inches(.ge, 50)]).matches(desk))
+        expect(DisplayRule([.name("lg"), .dpi(.lt, 80)]).matches(tv) && !DisplayRule([.name("LG"), .dpi(.lt, 60)]).matches(tv))
+        expect(DisplayRule([.airplay]).matches(air) && !DisplayRule([.airplay]).matches(tv))
+        expect(DisplayRule([.uuid("tv-1")]).matches(tv))
+        // unbekannte Größe/DPI und leerer Name treffen nie
+        expect(!DisplayRule([.inches(.lt, 100)]).matches(unknown) && !DisplayRule([.name("")]).matches(unknown))
+        expect(DisplayRule.excluded([desk, tv, air], by: c.ignoreDisplays) == [3, 4])
+    }
 }

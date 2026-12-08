@@ -67,6 +67,8 @@ struct PropertyTests {
     static let laptop = Display(index: 1, uuid: "BUILTIN", frame: Rect(x: 0, y: 0, w: 1710, h: 1112))
     static let ext = Display(index: 2, uuid: "EXT", frame: Rect(x: 1710, y: 0, w: 2560, h: 1440))
     static let spaces = [Space(id: 11, display: 2, visible: true), Space(id: 10, display: 1, visible: true)]
+    /// Fernseher mit ignore-display: nie in der Szene, seine Fenster tragen Index 3
+    static let tv = Display(index: 3, uuid: "TV", frame: Rect(x: -3840, y: 0, w: 3840, h: 2160))
 
     enum Ev {
         case appApply(Int, Rect)          // verzögerte App übernimmt den Rahmen
@@ -106,7 +108,7 @@ struct PropertyTests {
                   windowMinWidths: session.windowMin)
         }
         func planner(focus: Int? = nil) -> Planner { Planner(scene(focus: focus), model) }
-        func display(_ i: Int) -> Display { i == 1 ? PropertyTests.laptop : PropertyTests.ext }
+        func display(_ i: Int) -> Display { i == 1 ? PropertyTests.laptop : i == 3 ? PropertyTests.tv : PropertyTests.ext }
         func win(_ id: Int) -> Window? { windows.first { $0.id == id } }
         var modelWindows: [Window] { windows.filter { model.contains($0.id) } }
 
@@ -228,7 +230,11 @@ struct PropertyTests {
                 }
                 session.reconciled(windows, moves: o.moves, settling: input.settling)
             case let .newWindow(id):
-                guard !model.contains(id), win(id) != nil else { return }
+                guard !model.contains(id), let w = win(id) else { return }
+                if w.display == PropertyTests.tv.index {   // wie Daemon.rescueFromExcluded
+                    if let o = Planner.rescue(id, scene: scene(focus: id), model: model) { commit(o) }
+                    return
+                }
                 var p = planner(focus: id)
                 commit(p.decide("new"))
             }
@@ -250,7 +256,8 @@ struct PropertyTests {
         }
 
         mutating func addWindow(_ rng: inout Rng) -> Int {
-            let d = laptopOnly ? 1 : rng.int(2) + 1, F = display(d).frame
+            // jedes fünfte erscheint auf dem ausgeschlossenen Fernseher
+            let d = rng.int(5) == 0 ? 3 : laptopOnly ? 1 : rng.int(2) + 1, F = display(d).frame
             let app = rng.pick(PropertyTests.apps)!
             let w = rng.range(300, F.w * 0.7), h = rng.range(250, F.h)
             let r = PropertyTests.realize(app, Rect(x: (F.x + rng.range(0, F.w - w)).rounded(), y: (F.y + rng.range(0, F.h - h)).rounded(),
@@ -306,10 +313,13 @@ struct PropertyTests {
         case .new:
             let id = world.addWindow(&rng)
             world.userPlaced.insert(id)   // liegt, wo die App es öffnet, bis Stapelwart es setzt
-            log.append("neu \(world.win(id)!.app)#\(id)")
+            let onTV = world.win(id)!.display == PropertyTests.tv.index
+            log.append("neu \(world.win(id)!.app)#\(id)" + (onTV ? " auf dem Fernseher" : ""))
             world.schedule(0.15, .newWindow(id))
             world.scheduleReconcile()
             if let e = world.drain() { return e }
+            // 17. auf dem ausgeschlossenen Bildschirm erschienen → herübergeholt
+            if onTV, let w = world.win(id), w.display == PropertyTests.tv.index { return "17 \(w.app)#\(id) bleibt auf dem Fernseher" }
         case .close:
             guard let w = rng.pick(world.windows) else { return nil }
             world.windows.removeAll { $0.id == w.id }
@@ -477,7 +487,7 @@ struct PropertyTests {
         return checkInvariants(&world)
     }
 
-    /// Regeln 1–4, 10, 12, 13, 15
+    /// Regeln 1–4, 10, 12, 13, 15, 16
     static func checkInvariants(_ world: inout World) -> String? {
         // 1. jede ID höchstens einmal
         var seen = Set<Int>()
@@ -522,6 +532,10 @@ struct PropertyTests {
         for (app, l) in world.session.learned {
             let b = behaviour[app] ?? App()
             if l > b.minW + (b.quantum?.0 ?? 0) + 2 { return "13 \(app): Mindestbreite \(Int(l)) gelernt, echt \(Int(b.minW))" }
+        }
+        // 16. kein Fenster auf dem ausgeschlossenen Bildschirm steht in einem Layout
+        if let w = world.windows.first(where: { $0.display == PropertyTests.tv.index && world.model.contains($0.id) }) {
+            return "16 \(w.app)#\(w.id) liegt auf dem Fernseher und im Modell"
         }
         // 15. eine freie Hälfte gibt es nur neben genau einem sichtbaren Fenster
         let visible = Set(world.windows.map(\.id))

@@ -420,4 +420,28 @@ struct PlannerTests {
         let ws = [w(4, 2, 2300, 50, 1200, 1300)]
         expect(run(ws, ext3([[], [[4]], []]), focus: 4, "restack").moves == [Move(4, 2, mid)])
     }
+
+    func testExcludedDisplay() {
+        // Fernseher (Bildschirm 3, ignore-display) fehlt in der Szene, seine Fenster tragen weiter Index 3
+        let tvWin = w(9, 3, 4400, 100, 1200, 800)
+        // Stapeltaste auf einem Fenster dort holt es herüber (wie vom Laptop); Tasten für den eigenen Bildschirm: nichts
+        let ok = run([w(4, 2, 2350, 0, 1280, 1440), tvWin], ext3([[], [[4]], []]), focus: 9, "tl")
+        expect(ok.model.layouts["11"]?.columns[0] == [[9], []] && ok.moves.first?.display == 2)
+        expect(run([w(4, 2, 2350, 0, 1280, 1440), tvWin], ext3([[], [[4]], []]), focus: 9, "q1").moves == [])
+        // neu dort erschienen: herüber, unten in den Mittelstapel
+        let sc = Scene(displays: [laptop, ext], spaces: spaces, windows: [w(4, 2, 2350, 0, 1280, 1440), tvWin], focusID: nil, builtinUUID: "BUILTIN")
+        let o = Planner.rescue(9, scene: sc, model: ext3([[], [[4]], []]))
+        expect(o?.moves == [Move(9, 2, bottom(mid)), Move(4, 2, top(mid))] && o?.model.layouts["11"]?.columns[1] == [[4], [9]])
+        // nur Laptop + Fernseher: auf den Laptop, nach der Laptop-Regel (allein → bleibt) mittig
+        let lap = Scene(displays: [laptop], spaces: [spaces[1]], windows: [w(9, 3, 1710, 0, 2000, 1200)], focusID: nil, builtinUUID: "BUILTIN")
+        let o2 = Planner.rescue(9, scene: lap, model: LayoutModel())
+        expect(o2?.moves.count == 1 && o2?.moves.first?.display == 1 && o2?.moves.first?.frame == Rect(x: 86, y: 56, w: 1539, h: 1001))
+        // Fenster auf einem verwalteten Bildschirm: kein Fall
+        expect(Planner.rescue(4, scene: sc, model: LayoutModel()) == nil)
+        // ein Spaltenfenster auf den Fernseher gezogen: verlässt die Spalte, die Mitte schließt die Lücke
+        var p = Planner(Scene(displays: [laptop, ext], spaces: spaces, windows: [w(4, 2, 2350, 0, 1280, 720), tvWin],
+                              focusID: nil, builtinUUID: "BUILTIN", existing: [4, 9]), ext3([[], [[4], [9]], []]))
+        let o3 = p.reconcile(previous: [4: 2, 9: 2])
+        expect(!o3.model.contains(9) && o3.moves == [Move(4, 2, mid)])
+    }
 }

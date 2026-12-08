@@ -8,6 +8,7 @@ import Foundation
 ///     minw Calendar 680          # Mindestbreite einer App (px)
 ///     ignore-new Finder          # neue Fenster dieser App nicht einsortieren
 ///     manage-floating Zoom       # auch schwebende Fenster dieser App verwalten
+///     ignore-display inches>=50  # Bildschirm nicht verwalten (siehe DisplayRule)
 public struct Hotkey: Equatable, Sendable {
     public var keyCode: UInt32
     public var ctrl = false, alt = false, shift = false, cmd = false
@@ -40,6 +41,8 @@ public struct Config: Equatable, Sendable {
     public var dragResize = false
     /// Fokus kehrt nach dem Schließen eines Fensters zum zuletzt fokussierten zurück (focus-return off schaltet ab)
     public var focusReturn = true
+    /// Bildschirme, die Stapelwart nicht verwaltet (ignore-display …)
+    public var ignoreDisplays: [DisplayRule] = []
     public var errors: [String] = []
 
     public init() {}
@@ -108,6 +111,13 @@ public struct Config: Equatable, Sendable {
                     cfg.errors.append("Zeile \(lineNo): drag-resize on|off erwartet"); continue
                 }
                 cfg.dragResize = words[1] == "on"
+                continue
+            }
+            if words[0] == "ignore-display" {
+                guard let r = DisplayRule.parse(Array(words.dropFirst())) else {
+                    cfg.errors.append("Zeile \(lineNo): ignore-display airplay | inches>=N | dpi<N | name <Text> | uuid <UUID> erwartet"); continue
+                }
+                cfg.ignoreDisplays.append(r)
                 continue
             }
             if words[0] == "ignore-new" {
@@ -220,5 +230,11 @@ public struct Config: Equatable, Sendable {
 
     # closing the focused window returns focus to the previously focused one, unless macOS focused another (default on)
     # focus-return off
+
+    # screens Stapelwart leaves alone (TVs, projectors, AirPlay); all conditions of a line must hold.
+    # Conditions: airplay | inches>=N | inches<N | dpi>=N | dpi<N | name <text> | uuid <UUID>
+    # (names, sizes and UUIDs: `make status` or `stapelwart --dump`)
+    # ignore-display airplay
+    # ignore-display inches>=50
     """
 }

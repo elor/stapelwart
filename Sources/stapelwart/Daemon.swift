@@ -24,6 +24,45 @@ final class Daemon {
     var session = Session()
     /// zuletzt fokussierte Fenster (Fokus zurück nach dem Schließen)
     var focusHistory = FocusHistory()
+    /// schon im Log genannte Bildschirme (UUID)
+    var seenDisplays: Set<String> = []
+    /// je ausgeschlossenem Bildschirm (UUID): aktueller und vorheriger Space, App je Vollbild-Space
+    struct ExcludedState { var cur: UInt64 = 0; var prev: UInt64?; var fullscreenApp: [UInt64: pid_t] = [:] }
+    var excludedState: [String: ExcludedState] = [:]
+
+    /// neue Bildschirme einmal ins Log; Spaces der ausgeschlossenen mitschreiben (für das Zurückholen des Vollbilds)
+    func noteDisplays(_ snap: Snapshot) {
+        for d in snap.allDisplays where seenDisplays.insert(d.uuid).inserted {
+            log("bildschirm \(d.index): \(d.summary)" + (snap.excluded.contains(d.index) ? " – ignore-display, nicht verwaltet" : ""))
+        }
+        for d in snap.allDisplays where snap.excluded.contains(d.index) {
+            guard let sp = snap.excludedSpaces[d.index] else { continue }
+            var st = excludedState[d.uuid] ?? ExcludedState()
+            if sp.id != st.cur { st.prev = st.cur == 0 ? nil : st.cur; st.cur = sp.id }
+            if sp.fullscreen, let w = snap.windows.first(where: { $0.model.display == d.index && $0.model.nativeFullscreen }) {
+                st.fullscreenApp[sp.id] = w.pid
+            }
+            excludedState[d.uuid] = st
+        }
+    }
+
+    /// Neues Fenster auf einem ausgeschlossenen Bildschirm: herüberholen; zeigte der Bildschirm vorher ein
+    /// Vollbild (Präsentation, Video), dessen App wieder nach vorn holen und dann das Fenster fokussieren
+    func rescueFromExcluded(_ w: LiveWindow, _ snap: Snapshot, action: String) {
+        noteDisplays(snap)
+        guard let o = Planner.rescue(w.model.id, scene: scene(snap, focus: w.model.id), model: model, action: action) else { return }
+        log("neu \(describe(w)) auf ausgeschlossenem Bildschirm \(w.model.display) → herübergeholt")
+        commit(o, snap)
+        guard let d = snap.allDisplays.first(where: { $0.index == w.model.display }), let st = excludedState[d.uuid],
+              snap.excludedSpaces[d.index]?.fullscreen == false, let prev = st.prev, let pid = st.fullscreenApp[prev],
+              let app = NSRunningApplication(processIdentifier: pid) else { return }
+        log("bildschirm \(d.index): Vollbild von \(app.localizedName ?? "\(pid)") wieder nach vorn")
+        app.activate()
+        let id = w.model.id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            if let lw = System.snapshot().live(id) { System.focus(lw) }
+        }
+    }
 
     func noteFocus() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
@@ -95,6 +134,10 @@ final class Daemon {
         func name(_ id: Int) -> String { byID[id].map { "\($0.app)#\(id)" } ?? "#\(id) (ausgeblendet)" }
         var out: [String] = []
         var shown = Set<String>()
+        out.append("Bildschirme:")
+        for d in snap.allDisplays {
+            out.append("  \(d.index): \(d.summary)" + (snap.excluded.contains(d.index) ? " – ignore-display, nicht verwaltet" : ""))
+        }
         for d in snap.displays {
             let sp = snap.spaces.first { $0.display == d.index }
             let sk = sp?.layoutKey ?? "0"
@@ -197,8 +240,9 @@ final class Daemon {
         if config.minWidths.isEmpty { config.minWidths = ["Calendar": 680] }
         for e in config.errors { log("config FEHLER \(e)") }
         System.floatingApps = config.manageFloating
+        System.ignoreDisplays = config.ignoreDisplays
         session.configMinWidths = config.minWidths
-        log("config geladen: \(config.hotkeys.count) Hotkeys, minw \(config.minWidths), ignore \(config.ignore.sorted()), ignore-new \(config.ignoreNew.sorted()), manage-floating \(config.manageFloating.sorted())")
+        log("config geladen: \(config.hotkeys.count) Hotkeys, minw \(config.minWidths), ignore \(config.ignore.sorted()), ignore-new \(config.ignoreNew.sorted()), manage-floating \(config.manageFloating.sorted()), ignore-display \(config.ignoreDisplays.count)")
     }
 
     var configFileSource: DispatchSourceFileSystemObject?
@@ -490,6 +534,7 @@ final class Daemon {
         dragRejected = nil
         let snap = System.snapshot()
         refreshWatches(snap)
+        noteDisplays(snap)
         unlearnNarrower(snap)
         var p = planner(snap)
         let input = session.reconcileInput(now: now)
@@ -646,6 +691,10 @@ final class Daemon {
             let others = snap.windows.contains { $0.model.app == w.model.app && $0.model.id != id && $0.model.standard && $0.model.closable }
             let external = snap.displays.contains { $0.uuid != snap.builtinUUID }
             let action = self.config.placement(for: w.model.app, otherWindowsOpen: others, externalScreen: external)
+            if snap.excluded.contains(w.model.display) {
+                self.rescueFromExcluded(w, snap, action: action)
+                return
+            }
             var p = self.planner(snap, focus: id)
             p.placing = action != "new"
             let o = p.decide(action)

@@ -17,10 +17,14 @@ if args.count >= 2 && args[1] == "--default-config" { print(Config.defaultText);
 
 if args.count >= 2 && args[1] == "--dump" {   // nur lesen: Momentaufnahme ausgeben
     let rc = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/stapelwart/stapelwartrc")
-    System.floatingApps = Config.parse((try? String(contentsOf: rc, encoding: .utf8)) ?? "").manageFloating
+    let cfg = Config.parse((try? String(contentsOf: rc, encoding: .utf8)) ?? "")
+    System.floatingApps = cfg.manageFloating
+    System.ignoreDisplays = cfg.ignoreDisplays
     let s = System.snapshot()
     print("eingebaut: \(s.builtinUUID)  fokus: \(s.focusID.map(String.init) ?? "–")  bedienungshilfen: \(AXIsProcessTrusted())")
-    for d in s.displays { print("display \(d.index) \(d.uuid) \(d.frame)") }
+    for d in s.allDisplays {
+        print("display \(d.index) \(d.summary) frame=\(d.frame)" + (s.excluded.contains(d.index) ? " – ignore-display" : ""))
+    }
     for sp in s.spaces { print("space \(sp.id) display=\(sp.display) key=\(sp.key ?? "–")") }
     for w in s.windows {
         let f = w.model.frame

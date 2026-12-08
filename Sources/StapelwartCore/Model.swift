@@ -13,7 +13,23 @@ public struct Display: Equatable, Sendable {
     public var uuid: String
     /// Nutzbare Fläche (ohne Menüleiste/Dock), Ursprung oben links
     public var frame: Rect
-    public init(index: Int, uuid: String, frame: Rect) { self.index = index; self.uuid = uuid; self.frame = frame }
+    /// Name (NSScreen.localizedName), Diagonale in Zoll, Pixel je Zoll (0 = unbekannt)
+    public var name = "", inches = 0.0, dpi = 0.0
+    /// kein physischer Anschluss: AirPlay (oder Sidecar)
+    public var airplay = false
+    public init(index: Int, uuid: String, frame: Rect, name: String = "", inches: Double = 0, dpi: Double = 0, airplay: Bool = false) {
+        self.index = index; self.uuid = uuid; self.frame = frame
+        self.name = name; self.inches = inches; self.dpi = dpi; self.airplay = airplay
+    }
+    /// fürs Log und --status
+    public var summary: String {
+        var p = ["\"\(name)\""]
+        if inches > 0 { p.append(String(format: "%.0f″", inches)) }
+        if dpi > 0 { p.append(String(format: "%.0f dpi", dpi)) }
+        p.append("\(Int(frame.w))×\(Int(frame.h))")
+        if airplay { p.append("AirPlay") }
+        return p.joined(separator: ", ") + " [\(uuid)]"
+    }
 }
 
 public struct Space: Equatable, Sendable {

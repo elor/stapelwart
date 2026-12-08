@@ -43,6 +43,12 @@ struct Snapshot {
     var builtinUUID: String
     /// alle existierenden Fenster-IDs (auch ausgeblendete, minimierte, andere Spaces)
     var existing: Set<Int>
+    /// alle Bildschirme, auch die ausgeschlossenen (ignore-display); `displays` enthält nur die verwalteten
+    var allDisplays: [Display] = []
+    /// Indizes der ausgeschlossenen Bildschirme (ihre Fenster behalten diesen Index, liegen also „nirgends“)
+    var excluded: Set<Int> = []
+    /// aktueller Space je ausgeschlossenem Bildschirm: ID und ob er ein Vollbild-Space ist
+    var excludedSpaces: [Int: (id: UInt64, fullscreen: Bool)] = [:]
 
     func live(_ id: Int) -> LiveWindow? { windows.first { $0.model.id == id } }
 
@@ -59,6 +65,36 @@ enum System {
     static let ownPID = ProcessInfo.processInfo.processIdentifier
     /// Apps aus `manage-floating`: auch ihre schwebenden Fenster (Ebene 1–3) gehören in die Momentaufnahme
     static var floatingApps: Set<String> = []
+    /// `ignore-display`: diese Bildschirme kommen nicht in die Momentaufnahme fürs Layout
+    static var ignoreDisplays: [DisplayRule] = []
+    /// AirPlay-Erkennung je UUID (IORegistry nur einmal je Bildschirm lesen)
+    static var airplayCache: [String: Bool] = [:]
+
+    /// Physisch angeschlossene Bildschirme stehen in der IORegistry mit Hersteller- und Produktnummer
+    /// (DisplayAttributes/ProductAttributes, Apple Silicon); ein externer Bildschirm ohne solchen Eintrag ist virtuell
+    /// (AirPlay, Sidecar). Findet sich gar kein Eintrag (Intel), gilt nichts als AirPlay.
+    static func isAirPlay(_ did: CGDirectDisplayID, uuid u: String) -> Bool {
+        if let v = airplayCache[u] { return v }
+        var physical: [(Int, Int)] = []
+        var it: io_iterator_t = 0
+        if IORegistryCreateIterator(kIOMainPortDefault, kIOServicePlane, IOOptionBits(kIORegistryIterateRecursively), &it) == KERN_SUCCESS {
+            defer { IOObjectRelease(it) }
+            var e = IOIteratorNext(it)
+            while e != 0 {
+                if let attrs = IORegistryEntryCreateCFProperty(e, "DisplayAttributes" as CFString, kCFAllocatorDefault, 0)?
+                    .takeRetainedValue() as? [String: Any], let pa = attrs["ProductAttributes"] as? [String: Any],
+                   let v = (pa["LegacyManufacturerID"] as? NSNumber)?.intValue, let m = (pa["ProductID"] as? NSNumber)?.intValue {
+                    physical.append((v, m))
+                }
+                IOObjectRelease(e)
+                e = IOIteratorNext(it)
+            }
+        }
+        let v = Int(CGDisplayVendorNumber(did)), m = Int(CGDisplayModelNumber(did))
+        let result = !physical.isEmpty && !physical.contains { $0.0 == v && $0.1 == m }
+        airplayCache[u] = result
+        return result
+    }
 
     static func axAttr<T>(_ el: AXUIElement, _ name: String) -> T? {
         var v: CFTypeRef?
@@ -84,11 +120,14 @@ enum System {
 
     static func snapshot() -> Snapshot {
         // stabile Space-Schlüssel: Bildschirm-UUID + Nummer des Schreibtischs (Vollbild-Spaces zählen nicht mit)
-        var stable: [UInt64: String] = [:]
+        var stable: [UInt64: String] = [:], fullscreenSpaces: Set<UInt64> = []
         if let arr = SLSCopyManagedDisplaySpaces(cid)?.takeRetainedValue() as? [[String: Any]] {
             for d in arr {
                 guard let uuid = d["Display Identifier"] as? String, uuid != "Main", let sps = d["Spaces"] as? [[String: Any]] else { continue }
                 var n = 0
+                for s in sps where (s["type"] as? Int ?? 0) == 4 {
+                    if let id = (s["id64"] as? NSNumber)?.uint64Value ?? (s["ManagedSpaceID"] as? NSNumber)?.uint64Value { fullscreenSpaces.insert(id) }
+                }
                 for s in sps where (s["type"] as? Int ?? 0) == 0 {
                     n += 1
                     if let id = (s["id64"] as? NSNumber)?.uint64Value ?? (s["ManagedSpaceID"] as? NSNumber)?.uint64Value {
@@ -109,7 +148,13 @@ enum System {
             if CGDisplayIsBuiltin(did) != 0 { builtin = u }
             let vf = s.visibleFrame
             let usable = Rect(x: vf.minX, y: mainH - vf.maxY, w: vf.width, h: vf.height)
-            displays.append(Display(index: i + 1, uuid: u, frame: usable))
+            let builtinHere = CGDisplayIsBuiltin(did) != 0
+            let mm = CGDisplayScreenSize(did)
+            let inches = mm.width > 0 ? (mm.width * mm.width + mm.height * mm.height).squareRoot() / 25.4 : 0
+            let px = Double(CGDisplayCopyDisplayMode(did)?.pixelWidth ?? Int(CGDisplayPixelsWide(did)))
+            let dpi = mm.width > 0 ? px / (mm.width / 25.4) : 0
+            displays.append(Display(index: i + 1, uuid: u, frame: usable, name: s.localizedName, inches: inches, dpi: dpi,
+                                    airplay: !builtinHere && isAirPlay(did, uuid: u)))
             fulls.append((i + 1, CGDisplayBounds(did)))
             let sid = SLSManagedDisplayGetCurrentSpace(cid, u as CFString)
             spaces.append(Space(id: sid, display: i + 1, visible: true, key: stable[sid]))
@@ -162,8 +207,13 @@ enum System {
         }
         let all = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
         let existing = Set(all.compactMap { $0[kCGWindowNumber as String] as? Int })
-        return Snapshot(displays: displays, spaces: spaces, windows: windows, focusID: focusedWindowID(), builtinUUID: builtin,
-                        existing: existing)
+        // ignore-display: Bildschirm und seine Spaces fallen weg; seine Fenster bleiben mit ihrem Index (liegen „nirgends“)
+        let excluded = DisplayRule.excluded(displays, by: ignoreDisplays)
+        var exSpaces: [Int: (id: UInt64, fullscreen: Bool)] = [:]
+        for sp in spaces where excluded.contains(sp.display) { exSpaces[sp.display] = (sp.id, fullscreenSpaces.contains(sp.id)) }
+        return Snapshot(displays: displays.filter { !excluded.contains($0.index) }, spaces: spaces.filter { !excluded.contains($0.display) },
+                        windows: windows, focusID: focusedWindowID(), builtinUUID: builtin, existing: existing,
+                        allDisplays: displays, excluded: excluded, excludedSpaces: exSpaces)
     }
 
     /// Fokus frisch: vorderste App → ihr fokussiertes Fenster (nicht yabais „has-focus“)
