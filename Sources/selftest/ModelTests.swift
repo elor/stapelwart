@@ -81,4 +81,14 @@ struct ModelTests {
         q.adoptExisting(legacy: Data(#"{"11":[4,4]}"#.utf8))
         expect(q.model.layouts["11"]?.columns[1] == [[2], [3]])
     }
+
+    func testRowsNeverBelowMinimum() {
+        // zwei Zeilen auf 8% | 92% gezogen, ein drittes Fenster kommt dazu (Gewicht 1): die schmale bleibt bei 8%
+        var L = ScreenLayout(bounds: [0.5], columns: [[[1], [2], [3]], []])
+        L.weights = ["1": 1.84, "2": 0.16]
+        let e = L.rowEdges([[1], [3], [2]])
+        expect(abs((e[3] - e[2]) - 0.08) < 1e-9 && e.last == 1 && abs(e[1] - 1.84 / 2.84 * 0.92) < 1e-9)
+        // ohne Gewichte: gleich hoch
+        expect(ScreenLayout(bounds: [0.5], columns: [[[1], [2]], []]).rowEdges([[1], [2]]) == [0, 0.5, 1])
+    }
 }

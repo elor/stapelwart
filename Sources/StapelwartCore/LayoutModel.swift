@@ -83,10 +83,25 @@ public struct ScreenLayout: Codable, Equatable, Sendable {
     /// waagrechte Grenzen der gegebenen (sichtbaren) Plätze als Anteile 0 … 1, n + 1 Werte
     public func rowEdges(_ slots: [Slot]) -> [Double] {
         let w = slots.map(weight), t = w.reduce(0, +)
+        guard t > 0 else { return [0.0] + w.map { _ in 0 } }
+        // jede Zeile mindestens minRow hoch: Gewichte gelten für die Spalte, wie sie gezogen wurde – kommt ein
+        // ausgeblendetes Fenster zurück, würde eine schmal gezogene Zeile sonst noch schmaler
+        let m = min(Self.minRow, 1 / Double(w.count))
+        var f = w.map { $0 / t }, fixed = Set<Int>()
+        while let i = f.indices.first(where: { !fixed.contains($0) && f[$0] < m - 1e-9 }) {
+            fixed.insert(i)
+            let rest = f.indices.filter { !fixed.contains($0) }, restW = rest.map { w[$0] }.reduce(0, +)
+            let left = 1 - Double(fixed.count) * m
+            for k in fixed { f[k] = m }
+            for k in rest { f[k] = restW > 0 ? w[k] / restW * left : left / Double(rest.count) }
+        }
         var e = [0.0], acc = 0.0
-        for x in w { acc += x; e.append(t > 0 ? acc / t : 0) }
+        for x in f { acc += x; e.append(acc) }
+        e[e.count - 1] = 1
         return e
     }
+    /// Zeilen werden nie niedriger als dieser Anteil der Spaltenhöhe
+    public static let minRow = 0.08
 
     /// Gewichte der Plätze so setzen, dass sie die Höhenanteile `fractions` bekommen; die Summe der
     /// Gewichte bleibt, damit unsichtbare Plätze (ausgeblendete Fenster) im Verhältnis bleiben

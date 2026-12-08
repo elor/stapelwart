@@ -120,7 +120,7 @@ extension Planner {
     }
 
     /// Mindesthöhe eines Platzes als Anteil der Bildschirmhöhe
-    public static let minRow = 0.08
+    public static let minRow = ScreenLayout.minRow
 
     /// obere (top) oder untere Kante von Fenster id auf y gezogen: Grenze zum Nachbarplatz in der Spalte
     /// setzen, nur diese beiden Plätze ändern ihre Höhe. Kanten am Bildschirmrand zählen nicht.
