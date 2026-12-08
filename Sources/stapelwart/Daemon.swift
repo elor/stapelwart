@@ -76,6 +76,12 @@ final class Daemon {
     func windowsGone(_ gone: Set<Int>) {
         guard config.focusReturn, let id = focusHistory.ids.first, gone.contains(id) else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            // ins Vollbild gewechselt (das Fenster verschwindet kurz und zieht auf einen eigenen Space): nicht
+            // zurückholen, sonst springt macOS auf den Schreibtisch zurück
+            if System.focusedIsFullscreen() || self.now - self.lastSpaceChange < 2 {
+                self.log("fokus bleibt: \(id) verschwunden beim Wechsel ins Vollbild/auf einen anderen Space")
+                return
+            }
             let snap = System.snapshot()
             let alive = Set(snap.windows.filter { $0.model.standard && $0.model.closable }.map(\.model.id))
             guard let t = self.focusHistory.closed(id, current: snap.focusID, alive: alive), let w = snap.live(t) else { return }
@@ -85,6 +91,8 @@ final class Daemon {
         }
     }
     var now: Double { CFAbsoluteTimeGetCurrent() }
+    /// letzter Space-Wechsel (auch Wechsel ins/aus dem Vollbild)
+    var lastSpaceChange = 0.0
     var reconcileNeedsRerun = false
     var configSource: DispatchSourceFileSystemObject?
 
@@ -790,6 +798,7 @@ final class Daemon {
                 // sonst werden Zwischenlagen zu Basisrahmen
                 if name == NSWorkspace.didActivateApplicationNotification { self.noteFocus() }
                 if name == NSWorkspace.activeSpaceDidChangeNotification {
+                    self.lastSpaceChange = self.now
                     self.session.spaceChanged(now: self.now)
                 }
                 self.scheduleReconcile(name.rawValue)

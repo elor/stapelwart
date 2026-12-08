@@ -246,6 +246,13 @@ enum System {
         return ok ? !on : nil
     }
 
+    /// fokussiertes Fenster der vordersten App ist im nativen Vollbild (auch schon während des Übergangs)
+    static func focusedIsFullscreen() -> Bool {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+              let el: AXUIElement = axAttr(appElement(app.processIdentifier), kAXFocusedWindowAttribute) else { return false }
+        return axAttr(el, "AXFullScreen") ?? false
+    }
+
     /// Fenster nach vorn holen und fokussieren: App vorn (AXFrontmost), Fenster Hauptfenster und angehoben
     static func focus(_ w: LiveWindow) {
         AXUIElementSetAttributeValue(appElement(w.pid), kAXFrontmostAttribute as CFString, kCFBooleanTrue)
