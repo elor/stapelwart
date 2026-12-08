@@ -29,7 +29,7 @@ column below 8%: the other boundary gives way.
 | State | Result |
 | --- | --- |
 | at the pressed end of that column, column fully stacked | width cycles: sides ¼ ↔ ⅓ (else → ¼), center ½ → ⅓ → ⅔ (sides follow ⅓ / ⅙ / ¼) |
-| anything else | leaves its place, goes on top (`t…`) / below (`b…`) of that column; a free half at that end is filled |
+| anything else | leaves its place, goes on top (`t…`) / below (`b…`) of that column; a free half at that end is filled, one at the other end disappears (the half window there slides over) |
 | … and the side column is otherwise empty | takes only its half (`tl` top, `bl` bottom), the other half stays free |
 | … and no other window is in the layout | boundaries reset to ¼ \| ½ \| ¼ first |
 | … on the center column while `center-shared` | the shared area is stacked again (one slot each) |
@@ -108,6 +108,7 @@ column below 8%: the other boundary gives way.
 | new window, `place <App> <key>` | only the app's first window and only with an external monitor |
 | new window that can't be resized | never placed |
 | closed / hidden | column closes the gap; hidden windows return to their place |
+| a second window joins a column with a free half (key, drop, new window, shown again) | the free half disappears, the windows share the height |
 | focused window closed, macOS focuses no other window (app stays in front without windows: Spotify, Calendar …) | focus returns to the previously focused visible window (`focus-return off` disables) |
 | MacBook column emptied | the other column fills the screen, its windows leave the layout |
 | column edge / row edge dragged | boundary follows (≥ 8% each), live |

@@ -195,6 +195,18 @@ public struct Planner {
 
     /// Spalten, deren Belegung sich gegenüber `before` geändert hat (Fenster dazu, weg, umsortiert), teilen
     /// ihre Höhe wieder gleich – nach Tasten und nach dem Ablegen eines gezogenen Fensters
+    /// Eine freie Hälfte gibt es nur neben genau einem sichtbaren Fenster: stehen zwei oder mehr in der Spalte
+    /// (dazugelegt, wieder eingeblendet, abgelegt), verschwindet sie und die Fenster teilen die Höhe
+    mutating func closeFreeHalves(_ vis: (Int, Int) -> Bool) {
+        for key in visibleKeys {
+            guard let D = displayOf(key: key), let L = model.layouts[key] else { continue }
+            for c in L.columns.indices where L.columns[c].contains(where: \.isEmpty)
+                && visibleSlots(L, c, D.index, vis).filter({ !$0.isEmpty }).count > 1 {
+                model.layouts[key]!.columns[c] = L.columns[c].filter { !$0.isEmpty }
+            }
+        }
+    }
+
     mutating func resetChangedHeights(from before: LayoutModel) {
         for key in model.layouts.keys {
             guard let L0 = before.layouts[key], L0.columns.count == model.layouts[key]!.columns.count else { continue }

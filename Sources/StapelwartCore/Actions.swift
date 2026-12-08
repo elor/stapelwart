@@ -19,6 +19,8 @@ extension Planner {
         }
         guard let f = fw else { return Outcome(model: model) }
         perform(action, f)
+        let acted = self
+        closeFreeHalves { acted.after($0, $1) }
         resetChangedHeights(from: before)
         keepColumnsWide(from: before)
         let after = self

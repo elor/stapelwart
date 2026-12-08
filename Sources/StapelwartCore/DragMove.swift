@@ -24,7 +24,11 @@ extension Planner {
         // gezogenen Fenster dort, wo das verglichene Modell es führt
         let visBefore = visible(in: base), visShown = visible(in: shown ?? base)
         let placed = dropInto(id, x, y)
-        if placed { resetChangedHeights(from: base) }
+        if placed {
+            let dropped = self
+            closeFreeHalves { dropped.after($0, $1) }
+            resetChangedHeights(from: base)
+        }
         let after = self
         let visAfter: (Int, Int) -> Bool = { after.after($0, $1) }
         if placed { laptopFill(base, visBefore, visAfter) }

@@ -79,6 +79,9 @@ extension Planner {
         // 3. Laptop: Spalte durch Weggang leer → die andere füllt den Bildschirm
         laptopFill(before, visBefore, visNow)
 
+        // 4. taucht ein ausgeblendetes Fenster neben einer freien Hälfte wieder auf, verschwindet sie
+        closeFreeHalves(visNow)
+
         var moves = relayout(from: before, visBefore, visNow)
         moves += free
         return Outcome(moves: moves, model: model, notes: notes, cleared: cleared)

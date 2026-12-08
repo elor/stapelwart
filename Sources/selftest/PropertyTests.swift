@@ -477,7 +477,7 @@ struct PropertyTests {
         return checkInvariants(&world)
     }
 
-    /// Regeln 1–4, 10
+    /// Regeln 1–4, 10, 12, 13, 15
     static func checkInvariants(_ world: inout World) -> String? {
         // 1. jede ID höchstens einmal
         var seen = Set<Int>()
@@ -522,6 +522,14 @@ struct PropertyTests {
         for (app, l) in world.session.learned {
             let b = behaviour[app] ?? App()
             if l > b.minW + (b.quantum?.0 ?? 0) + 2 { return "13 \(app): Mindestbreite \(Int(l)) gelernt, echt \(Int(b.minW))" }
+        }
+        // 15. eine freie Hälfte gibt es nur neben genau einem sichtbaren Fenster
+        let visible = Set(world.windows.map(\.id))
+        for (k, L) in world.model.layouts {
+            for (c, col) in L.columns.enumerated() where col.contains(where: \.isEmpty) {
+                let n = col.filter { $0.contains { visible.contains($0) } }.count
+                if n > 1 { return "15 freier Platz in \(k) Spalte \(c) neben \(n) Fenstern: \(col)" }
+            }
         }
         // 4. Abgleich ist idempotent (nach Ruhe, nichts unterwegs)
         var s = world.session

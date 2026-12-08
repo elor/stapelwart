@@ -253,6 +253,13 @@ struct PlannerTests {
         // br auf ein anderes Fenster: füllt die freie untere Hälfte
         let o3 = run([ws[0], w(9, 2, 3630, 0, 640, 720), w(8, 2, 2000, 300, 900, 700)], o.model, focus: 8, "br")
         expect(o3.moves == [Move(8, 2, bottom(right))] && o3.model.layouts["11"]?.columns[2] == [[9], [8]])
+        // tr auf ein anderes Fenster: oben dazu, die freie untere Hälfte verschwindet, 9 rutscht nach unten
+        let o3b = run([ws[0], w(9, 2, 3630, 0, 640, 720), w(8, 2, 2000, 300, 900, 700)], o.model, focus: 8, "tr")
+        expect(o3b.model.layouts["11"]?.columns[2] == [[8], [9]] && o3b.moves.contains(Move(9, 2, bottom(right))))
+        // br auf ein anderes Fenster neben einem unteren Halbfenster: 9 rutscht nach oben
+        let lowHalf = ext3([[], [[4]], [[], [9]]])
+        let o3c = run([ws[0], w(9, 2, 3630, 720, 640, 720), w(8, 2, 2000, 300, 900, 700)], lowHalf, focus: 8, "br")
+        expect(o3c.model.layouts["11"]?.columns[2] == [[9], [8]] && o3c.moves.contains(Move(9, 2, top(right))))
         // br auf das obere Fenster selbst: wechselt in die untere Hälfte
         let o4 = run([ws[0], w(9, 2, 3630, 0, 640, 720)], o.model, focus: 9, "br")
         expect(o4.moves == [Move(9, 2, bottom(right))] && o4.model.layouts["11"]?.columns[2] == [[], [9]])
