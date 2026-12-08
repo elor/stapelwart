@@ -444,4 +444,32 @@ struct PlannerTests {
         let o3 = p.reconcile(previous: [4: 2, 9: 2])
         expect(!o3.model.contains(9) && o3.moves == [Move(4, 2, mid)])
     }
+
+    func testSwap() {
+        func swap(_ ws: [Window], _ m: LayoutModel, _ f: Int, _ partner: Int?) -> Outcome {
+            var p = Planner(Scene(displays: [laptop, ext], spaces: spaces, windows: ws, focusID: f, builtinUUID: "BUILTIN"), m)
+            p.partner = partner
+            return p.decide("swap")
+        }
+        // links 1 (¼), Mitte 2 oben / 3 unten mit eigenen Höhen: 1 ↔ 3 tauschen nur die Fenster, Höhen bleiben
+        var m = ext3([[[1]], [[2], [3]], []])
+        m.layouts["11"]!.weights = ["2": 1.5, "3": 0.5]
+        let ws = [w(1, 2, 1710, 0, 640, 1440), w(2, 2, 2350, 0, 1280, 1080), w(3, 2, 2350, 1080, 1280, 360)]
+        let o = swap(ws, m, 1, 3)
+        expect(o.model.layouts["11"]?.columns == [[[3]], [[2], [1]], []] && o.model.layouts["11"]?.bounds == [0.25, 0.75])
+        expect(o.model.layouts["11"]?.weights == ["2": 1.5, "1": 0.5])
+        expect(o.moves.count == 2 && o.moves.contains(Move(3, 2, left)) && o.moves.contains(Move(1, 2, Rect(x: 2350, y: 1080, w: 1280, h: 360))))
+        // Partner frei: es nimmt den Spaltenplatz, das Spaltenfenster seinen Rahmen
+        let fr = Rect(x: 2000, y: 200, w: 900, h: 700)
+        let o2 = swap(ws + [w(9, 2, 2000, 200, 900, 700)], m, 1, 9)
+        expect(o2.model.layouts["11"]?.columns[0] == [[9]] && !o2.model.contains(1))
+        expect(o2.moves.contains(Move(9, 2, left)) && o2.moves.contains(Move(1, 2, fr)))
+        // über Bildschirme: Laptop-Spalte ↔ externe Spalte
+        let lap = LayoutModel(layouts: ["11": m.layouts["11"]!, "L10": ScreenLayout(bounds: [0.5], columns: [[[5]], [[6]]])])
+        let o3 = swap(ws + [w(5, 1, 0, 0, 855, 1112), w(6, 1, 855, 0, 855, 1112)], lap, 5, 1)
+        expect(o3.model.layouts["L10"]?.columns[0] == [[1]] && o3.model.layouts["11"]?.columns[0] == [[5]])
+        expect(o3.moves.contains(Move(1, 1, lhalf)) && o3.moves.contains(Move(5, 2, left)))
+        // kein Partner: nichts
+        expect(swap(ws, m, 1, nil).moves == [] && swap(ws, m, 1, 1).moves == [])
+    }
 }

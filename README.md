@@ -64,6 +64,7 @@ ctrl + alt + shift - s : wide-right  # ⌃⌥⇧ S (center + right column)
 # move within the stack (swap with the window above / below)
 ctrl + alt - up    : move-up     # ⌃⌥ ↑
 ctrl + alt - down  : move-down   # ⌃⌥ ↓
+ctrl + alt - tab   : swap        # ⌃⌥ Tab (swap places with the previously focused window)
 
 # focus the next window in that direction (also on the other screen)
 ctrl + cmd - left  : focus-left   # ⌃⌘ ←
@@ -129,6 +130,7 @@ ignore System Settings
 | `float-center`               | center on the window's screen, size kept; the window floats (no column) until another key places it                                                                                          | same                                                                                    |
 | `fullscreen`                 | native full screen, like the green window button (own space); again: back. The window leaves its column                                                                                      | same                                                                                    |
 | `to-macbook` `to-external`   | `to-external`: from the MacBook back to its old place, else the bottom of the center stack                                                                                                                            | `to-macbook`: back to its old place, else into the free column, else maximized                                      |
+| `swap` (⌃⌥ Tab)              | swap places with the previously focused window (any column, any screen); widths and heights stay, a free window swaps frames | same |
 | `move-up` `move-down`        | swap with the window above / below in its column (a free half counts as a slot)<br>shared area, wide or free window: nothing | same in MacBook columns |
 | `focus-left` … `focus-down`  | focus the next visible window in that direction, also on the other screen; windows side by side first; nothing moves | same |
 | `q1`–`q4`                    | quarter of the window's screen                                                                                                                                                               | top/bottom half of the left/right column;<br>other windows there move to the other half |

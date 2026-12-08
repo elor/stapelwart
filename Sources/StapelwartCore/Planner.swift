@@ -31,6 +31,8 @@ public struct Planner {
     public var model: LayoutModel
     /// automatisches Platzieren (place <App> <Aktion>): nur einsortieren, nie Breiten durchwechseln
     public var placing = false
+    /// zuvor fokussiertes Fenster (für `swap`)
+    public var partner: Int?
 
     /// Bildschirm nach der Aktion für Fenster, die die Aktion auf einen anderen Bildschirm holt
     var override: [Int: Int] = [:]

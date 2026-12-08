@@ -295,15 +295,25 @@ struct PropertyTests {
         case .key:
             guard let f = rng.pick(world.windows), let a = rng.pick(keys) else { return nil }
             var p = world.planner(focus: f.id)
+            if a == "swap" { p.partner = rng.pick(world.windows.filter { $0.id != f.id })?.id }
+            let before = world.model
             let o = p.decide(a)
-            log.append("\(a) auf \(f.app)#\(f.id)")
+            log.append("\(a) auf \(f.app)#\(f.id)" + (a == "swap" ? " ↔ \(p.partner.map(String.init) ?? "–")" : ""))
             world.commit(o)
             let decided = world.model
+            // 18. Tauschen ändert das Layout nicht: gleiche Layouts, Grenzen, Plätze je Spalte und Höhen
+            if a == "swap" {
+                for (k, L) in decided.layouts {
+                    guard let B = before.layouts[k], B.bounds == L.bounds, B.columns.map({ $0.map(\.count) }) == L.columns.map({ $0.map(\.count) }),
+                          (B.wide ?? []).count == (L.wide ?? []).count,
+                          (B.weights ?? [:]).values.sorted() == (L.weights ?? [:]).values.sorted() else { return "18 Tauschen ändert Layout \(k)" }
+                }
+            }
             world.scheduleReconcile()   // Fokuswechsel o. ä. löst ohnehin einen Abgleich aus
             if let e = world.drain() { return e }
             // Regel 9: was die Apps danach treiben (Raster, Verzögerung, Retries, Mindestbreiten), ändert das Modell nicht
             // Taste auf einem eingerasteten (gesperrten) Fenster: es bleibt, wo es ist – der Abgleich trägt es korrekt aus
-            if world.model != decided && !world.tiled.contains(f.id) {
+            if world.model != decided && !world.tiled.contains(f.id) && !(a == "swap" && !world.tiled.isEmpty) {
                 if ProcessInfo.processInfo.environment["SELFTEST_TRACE"] != nil {
                     print("  nach Taste: \(String(data: decided.encoded(), encoding: .utf8)!)")
                     print("  nach Ruhe:  \(String(data: world.model.encoded(), encoding: .utf8)!)")

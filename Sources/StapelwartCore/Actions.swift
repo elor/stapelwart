@@ -6,7 +6,7 @@ extension Planner {
                                              "first-fourth", "last-fourth", "float-center",
                                              "to-macbook", "to-external", "wide-left", "wide-right", "fullscreen",
                                              "move-up", "move-down", "focus-left", "focus-right", "focus-up", "focus-down",
-                                             "restack", "new"]
+                                             "swap", "restack", "new"]
 
     /// Aktion auf das Fokusfenster (für "new": das neue Fenster). "restack" setzt alle Spalten neu.
     /// "fullscreen" (natives Vollbild, grüner Knopf) erledigt der Dienst selbst – hier ändert sie nichts.
@@ -21,7 +21,7 @@ extension Planner {
         perform(action, f)
         let acted = self
         closeFreeHalves { acted.after($0, $1) }
-        resetChangedHeights(from: before)
+        if action != "swap" { resetChangedHeights(from: before) }   // Tauschen nimmt die Höhen mit
         keepColumnsWide(from: before)
         let after = self
         let visAfter: (Int, Int) -> Bool = { id, d in after.after(id, d) }
@@ -36,12 +36,13 @@ extension Planner {
 
     mutating func perform(_ action: String, _ f: Window) {
         // jede andere Taste auf einem breiten Fenster behandelt es wie ein freies (←/→ ändern seine Breite)
-        if !action.hasPrefix("wide-"), action != "left", action != "right", model.locate(f.id).map({ model.layouts[$0.key]?.wideOf(f.id) != nil }) == true {
+        if !action.hasPrefix("wide-"), action != "left", action != "right", action != "swap", model.locate(f.id).map({ model.layouts[$0.key]?.wideOf(f.id) != nil }) == true {
             model.remove(f.id)
         }
         switch action {
         case "wide-left", "wide-right": wideCols(f, action == "wide-left" ? 0 : 1)
         case "move-up", "move-down": stackShift(f, action == "move-up" ? -1 : 1)
+        case "swap": swapWithPartner(f)
         case "new": placeNew(f)
         case "center":
             if land { stackpos(f, 1, top: false) } else { freeBand(f, ext, "c", vertical: true) }
@@ -68,6 +69,20 @@ extension Planner {
     }
 
     // MARK: Im Stapel verschieben, Fokus
+
+    /// ⌃⌥Tab: Fokusfenster und zuvor fokussiertes Fenster tauschen ihre Plätze; das Layout (Spalten, Breiten,
+    /// Höhen) bleibt. Ein freies Fenster tauscht seinen Rahmen. Natives Vollbild oder kein Partner: nichts
+    mutating func swapWithPartner(_ f: Window) {
+        guard let pid = partner, pid != f.id, let p = win(pid), !f.nativeFullscreen, !p.nativeFullscreen,
+              let Df = display(f.display), let Dp = display(p.display) else { return }
+        let fIn = model.contains(f.id), pIn = model.contains(p.id)
+        guard fIn || pIn || f.frame != p.frame else { return }
+        model.swap(f.id, p.id)
+        override[f.id] = Dp.index
+        override[p.id] = Df.index
+        if !pIn { free.append(Move(f.id, Dp.index, p.frame)) }
+        if !fIn { free.append(Move(p.id, Df.index, f.frame)) }
+    }
 
     /// ⌃⌥↑/↓: Platz mit dem Nachbarn darüber/darunter tauschen (eine freie Hälfte zählt als Platz);
     /// geteilte Fläche, breite oder freie Fenster: nichts

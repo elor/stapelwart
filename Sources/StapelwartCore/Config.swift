@@ -189,6 +189,7 @@ public struct Config: Equatable, Sendable {
     # move within the stack (swap with the window above / below)
     ctrl + alt - up    : move-up     # ⌃⌥ ↑
     ctrl + alt - down  : move-down   # ⌃⌥ ↓
+    ctrl + alt - tab   : swap        # ⌃⌥ Tab (swap places with the previously focused window)
 
     # focus the next window in that direction (also on the other screen)
     ctrl + cmd - left  : focus-left   # ⌃⌘ ←

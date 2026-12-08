@@ -85,8 +85,9 @@
 <text x="516.0" y="301.0" font-size="15" text-anchor="middle" fill="#333333">=</text>
 <rect x="538.0" y="277.8" width="56.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
 <text x="566.0" y="299.2" font-size="10" text-anchor="middle" fill="#333333">delete</text>
-<rect x="18.0" y="317.8" width="56.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
-<text x="46.0" y="339.2" font-size="10" text-anchor="middle" fill="#333333">tab</text>
+<rect x="18.0" y="317.8" width="56.0" height="36.0" rx="5" fill="#2a9d8f" stroke="#c8cad0" stroke-width="0.8"/>
+<text x="46.0" y="334.2" font-size="10" text-anchor="middle" fill="#ffffff">tab</text>
+<text x="46.0" y="347.8" font-size="9" text-anchor="middle" fill="#ffffff" font-family="Menlo, monospace">swap</text>
 <rect x="78.0" y="317.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
 <text x="96.0" y="341.0" font-size="15" text-anchor="middle" fill="#333333">Q</text>
 <rect x="118.0" y="317.8" width="36.0" height="36.0" rx="5" fill="#ffffff" stroke="#c8cad0" stroke-width="0.8"/>
@@ -216,7 +217,7 @@
 <rect x="210" y="503.75" width="12" height="12" rx="3" fill="#4a90d9"/>
 <text x="228" y="513.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">left</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">right</tspan> <tspan font-family="Menlo, monospace" font-weight="bold">max</tspan>imize <tspan font-family="Menlo, monospace" font-weight="bold">1/4</tspan> first/last fourth (external: <tspan font-family="Menlo, monospace" font-weight="bold">1/6</tspan>), <tspan font-family="Menlo, monospace" font-weight="bold">float</tspan></text>
 <rect x="20" y="521.75" width="12" height="12" rx="3" fill="#2a9d8f"/>
-<text x="38" y="531.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">↑</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">↓</tspan> move within the stack, <tspan font-family="Menlo, monospace" font-weight="bold">⌃⌘</tspan>+arrows focus</text>
+<text x="38" y="531.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">↑</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">↓</tspan> move within the stack, <tspan font-family="Menlo, monospace" font-weight="bold">swap</tspan> with last window, <tspan font-family="Menlo, monospace" font-weight="bold">⌃⌘</tspan>+arrows focus</text>
 <rect x="20" y="539.75" width="12" height="12" rx="3" fill="#e76f51"/>
 <text x="38" y="549.75" font-size="11" fill="#333333" xml:space="preserve"><tspan font-family="Menlo, monospace" font-weight="bold">mac</tspan>/<tspan font-family="Menlo, monospace" font-weight="bold">ext</tspan> move to screen</text>
 <rect x="210" y="539.75" width="12" height="12" rx="3" fill="#4a90d9"/>

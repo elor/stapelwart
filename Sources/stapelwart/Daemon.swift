@@ -416,8 +416,13 @@ final class Daemon {
             return
         }
         var p = planner(snap, focus: focus)
+        if action == "swap" {   // Partner: das zuletzt fokussierte andere sichtbare Fenster
+            let cur = focus ?? snap.focusID
+            p.partner = focusHistory.ids.first { $0 != cur && snap.live($0) != nil }
+        }
         let o = p.decide(action)
-        log("\(action) \(describe((focus ?? snap.focusID).flatMap { snap.live($0) }))")
+        log("\(action) \(describe((focus ?? snap.focusID).flatMap { snap.live($0) }))"
+            + (p.partner.map { " ↔ \(describe(snap.live($0)))" } ?? ""))
         commit(o, snap)
         if !o.moves.isEmpty { log("  ↳ \(o.moves.count) Befehle in \(Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)) ms") }
     }

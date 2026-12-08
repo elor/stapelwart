@@ -158,6 +158,16 @@ public struct LayoutModel: Codable, Equatable, Sendable {
 
     public init(layouts: [String: ScreenLayout] = [:]) { self.layouts = layouts }
 
+    /// zwei Fenster tauschen ihre Plätze (Spalte, Platz, Breite, Höhe) – auch über Layouts hinweg; steht nur eins
+    /// im Modell, nimmt das andere seinen Platz ein
+    public mutating func swap(_ a: Int, _ b: Int) {
+        for k in layouts.keys {
+            layouts[k]!.replace(a, with: -1)
+            layouts[k]!.replace(b, with: a)
+            layouts[k]!.replace(-1, with: b)
+        }
+    }
+
     public func locate(_ id: Int) -> (key: String, col: Int, slot: Int)? {
         for key in layouts.keys.sorted() {
             if let (c, k) = layouts[key]!.locate(id) { return (key, c, k) }
