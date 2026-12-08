@@ -39,8 +39,10 @@ public struct Space: Equatable, Sendable {
     /// stabiler Schlüssel „<Bildschirm-UUID>#<n>“ (n-ter Schreibtisch dieses Bildschirms): überlebt Abstecken und
     /// Neustarts, anders als die Space-ID; nil = unbekannt (dann gilt die ID)
     public var key: String?
-    public init(id: UInt64, display: Int, visible: Bool, key: String? = nil) {
-        self.id = id; self.display = display; self.visible = visible; self.key = key
+    /// Space eines Fensters im nativen Vollbild
+    public var fullscreen = false
+    public init(id: UInt64, display: Int, visible: Bool, key: String? = nil, fullscreen: Bool = false) {
+        self.id = id; self.display = display; self.visible = visible; self.key = key; self.fullscreen = fullscreen
     }
     /// Schlüssel für Layouts
     public var layoutKey: String { key ?? String(id) }

@@ -199,4 +199,24 @@ struct ReconcileTests {
         let o = p.reconcile(previous: [1: 2, 4: 2], touched: [1, 4])
         expect(o.model == m)
     }
+
+    func testFullscreenSpaceKeepsTheLayout() {
+        // extern drei Spalten; 3 geht ins native Vollbild: der Bildschirm zeigt den Vollbild-Space, die anderen
+        // Fenster sind während der Animation noch zu sehen – niemand verlässt seine Spalte
+        let m = LayoutModel(layouts: ["EXT#1": ScreenLayout(bounds: [0.25, 0.75], columns: [[[1]], [[2]], [[3]]])])
+        let desk = [w(1, 2, 1710, 0, 640, 1440), w(2, 2, 2350, 0, 1280, 1440)]
+        var full = Window(id: 3, app: "A", display: 2, frame: ext.frame)
+        full.nativeFullscreen = true
+        let fsSpaces = [Space(id: 99, display: 2, visible: true, fullscreen: true), Space(id: 10, display: 1, visible: true, key: "BUILTIN#1")]
+        var p = Planner(Scene(displays: [laptop, ext], spaces: fsSpaces, windows: desk + [full], focusID: 3, builtinUUID: "BUILTIN",
+                              existing: [1, 2, 3]), m)
+        let o = p.reconcile(previous: [1: 2, 2: 2, 3: 2])
+        expect(o.model == m && o.moves == [])
+        // zurück auf dem Schreibtisch: alles an seinem Platz
+        let back = [Space(id: 11, display: 2, visible: true, key: "EXT#1"), Space(id: 10, display: 1, visible: true, key: "BUILTIN#1")]
+        var q = Planner(Scene(displays: [laptop, ext], spaces: back, windows: desk + [w(3, 2, 3630, 0, 640, 1440)], focusID: 3,
+                              builtinUUID: "BUILTIN", existing: [1, 2, 3]), o.model)
+        let o2 = q.reconcile(previous: [1: 2, 2: 2])
+        expect(o2.model == m && o2.moves == [])
+    }
 }

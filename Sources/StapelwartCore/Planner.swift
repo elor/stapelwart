@@ -92,6 +92,17 @@ public struct Planner {
     }
 
     /// Layout gehört zu einem Bildschirm, der gerade gar nicht angeschlossen ist (stabiler Schlüssel mit UUID)
+    /// Bildschirm d zeigt gerade ein Vollbild-Space (oder wechselt dorthin)
+    func showsFullscreen(_ d: Int) -> Bool { scene.spaces.contains { $0.display == d && $0.visible && $0.fullscreen } }
+
+    /// der Bildschirm eines Layout-Schlüssels zeigt gerade ein Vollbild-Space: sein Schreibtisch ist nur verdeckt
+    func coveredByFullscreen(_ key: String) -> Bool {
+        let raw = key.hasPrefix("L") ? String(key.dropFirst()) : key
+        guard let hash = raw.firstIndex(of: "#") else { return false }
+        let uuid = String(raw[..<hash])
+        return scene.displays.first { $0.uuid == uuid }.map { showsFullscreen($0.index) } ?? false
+    }
+
     func detached(_ key: String) -> Bool {
         let raw = key.hasPrefix("L") ? String(key.dropFirst()) : key
         guard let hash = raw.firstIndex(of: "#") else { return false }

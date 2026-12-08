@@ -157,7 +157,7 @@ enum System {
                                     airplay: !builtinHere && isAirPlay(did, uuid: u)))
             fulls.append((i + 1, CGDisplayBounds(did)))
             let sid = SLSManagedDisplayGetCurrentSpace(cid, u as CFString)
-            spaces.append(Space(id: sid, display: i + 1, visible: true, key: stable[sid]))
+            spaces.append(Space(id: sid, display: i + 1, visible: true, key: stable[sid], fullscreen: fullscreenSpaces.contains(sid)))
         }
 
         func displayOf(_ r: CGRect) -> Int {

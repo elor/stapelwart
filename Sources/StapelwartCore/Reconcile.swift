@@ -42,13 +42,15 @@ extension Planner {
         migrateSpaceKeys()
 
         // 1. Austragen: geschlossen, oder sichtbar auf einem anderen Bildschirm/Space als sein Layout
-        //    (nicht, wenn der Bildschirm des Layouts abgesteckt ist: macOS hat seine Fenster nur geparkt)
+        //    (nicht, wenn der Bildschirm des Layouts abgesteckt ist: macOS hat seine Fenster nur geparkt; nicht,
+        //    solange ein Vollbild-Space den Schreibtisch verdeckt: beim Wechsel sind seine Fenster noch zu sehen)
         for key in model.layouts.keys.sorted() {
             let D = displayOf(key: key)
+            let covered = coveredByFullscreen(key)
             for id in model.layouts[key]!.ids {
                 if let ex = scene.existing, !ex.contains(id) {
                     model.layouts[key]!.remove(id)
-                } else if let w = win(id), w.visible, !detached(key), D == nil || w.display != D!.index || w.nativeFullscreen {
+                } else if let w = win(id), w.visible, !detached(key), !covered, !showsFullscreen(w.display), D == nil || w.display != D!.index || w.nativeFullscreen {
                     model.layouts[key]!.remove(id)
                     notes.append("\(id) \(w.app): anderer Bildschirm/Space → aus der Spalte")
                 }
