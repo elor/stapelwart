@@ -34,6 +34,7 @@ column below 8%: the other boundary gives way.
 | … and no other window is in the layout | boundaries reset to ¼ \| ½ \| ¼ first |
 | … on the center column while `center-shared` | the shared area is stacked again (one slot each) |
 | window is on the MacBook | moves to the external monitor, same rules |
+| window is on a screen matched by `ignore-display` | same: comes over to the external monitor (keys that act on their own screen do nothing there) |
 | no external monitor | same rules on a three-column layout on the MacBook (see gap 1) |
 | external monitor in portrait | free eighths, not in the layout |
 
@@ -107,6 +108,8 @@ column below 8%: the other boundary gives way.
 | new window, MacBook | alone → stays; exactly in a column → taken there; else into a free column (left first), the other window to the other side |
 | new window, `place <App> <key>` | only the app's first window and only with an external monitor |
 | new window that can't be resized | never placed |
+| new window on a screen matched by `ignore-display` | fetched like a new window to the other screens (external first, MacBook rule; free → centered); a full-screen app shown there before comes back to the front |
+| window moved onto such a screen | leaves its column; that screen never has a layout |
 | closed / hidden | column closes the gap; hidden windows return to their place |
 | a second window joins a column with a free half (key, drop, new window, shown again) | the free half disappears, the windows share the height |
 | focused window closed, macOS focuses no other window (app stays in front without windows: Spotify, Calendar …) | focus returns to the previously focused visible window (`focus-return off` disables) |
@@ -124,6 +127,7 @@ column below 8%: the other boundary gives way.
 - **A/S pressed again** step to the next larger split (was: nothing) – handy when the arrow keys are out of reach.
 - **Portrait external monitor:** postponed until one is in use (TODO).
 - **⌃⌥1/2 and back** return a window to the place it left (was: always free column / bottom of the center).
+- **`ignore-display`:** such screens don't exist for the layout (TVs, AirPlay); macOS can't be stopped from opening windows there, so new ones are fetched afterwards.
 - **`left`/`right` on a wide window** resize it against the remaining column (was: dropped into a side column); it stays logically in both columns.
 
 ## Open

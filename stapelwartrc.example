@@ -67,3 +67,9 @@ ignore System Settings
 
 # closing the focused window returns focus to the previously focused one, unless macOS focused another (default on)
 # focus-return off
+
+# screens Stapelwart leaves alone (TVs, projectors, AirPlay); all conditions of a line must hold.
+# Conditions: airplay | inches>=N | inches<N | dpi>=N | dpi<N | name <text> | uuid <UUID>
+# (names, sizes and UUIDs: `make status` or `stapelwart --dump`)
+# ignore-display airplay
+# ignore-display inches>=50
