@@ -5,7 +5,7 @@ struct ConfigTests {
     func testDefaultConfigParsesCleanly() {
         let c = Config.parse(Config.defaultText)
         expect(c.errors == [])
-        expect(c.hotkeys.count == 31)
+        expect(c.hotkeys.count == 32)
         expect(c.ignore == ["System Settings"])
         expect(c.minWidths["Calendar"] == 680)
     }

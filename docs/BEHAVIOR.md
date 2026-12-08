@@ -92,7 +92,7 @@ column below 8%: the other boundary gives way.
 | Key | Result |
 | --- | --- |
 | `float-center` (C) | centered on its screen, size kept, leaves the layout (forgets its place) |
-| `fullscreen` (F) | native full screen (own space) and back; the layout is not touched |
+| `fullscreen` (F, also ⌃⌘F) | native full screen (own space) and back; the layout is not touched |
 | `move-up` `move-down` (⌃⌥ ↑ ↓) | swap with the slot above / below in its column; a free half counts as a slot (half window changes half); top/bottom end, shared area, `wide` or `free`: nothing. Heights reset to equal |
 | `swap` (⌃⌥ Tab) | swaps places with the previously focused visible window: column, slot, width and heights stay, only the two windows change (also across columns and screens, also a wide window). One of them free: the other takes its frame, it takes the column place; both free: frames swap. Native full screen or no other window: nothing. Focus stays on the window |
 | `focus-left` … `focus-down` (⌃⌘ arrows) | focus the next visible window in that direction (any screen): side by side with overlapping height (width) first, then nearest; hidden windows of a shared area are skipped. Nothing moves, the layout is not touched |

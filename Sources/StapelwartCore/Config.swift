@@ -196,6 +196,7 @@ public struct Config: Equatable, Sendable {
     ctrl + cmd - right : focus-right  # ⌃⌘ →
     ctrl + cmd - up    : focus-up     # ⌃⌘ ↑
     ctrl + cmd - down  : focus-down   # ⌃⌘ ↓
+    ctrl + cmd - f     : fullscreen   # ⌃⌘ F (macOS's full-screen shortcut, now for every app, also Zoom)
 
     # move to the other screen (two keys each, for either hand)
     ctrl + alt - 1     : to-macbook    # ⌃⌥ 1 (free column, else maximized)

@@ -241,9 +241,12 @@ enum System {
 
     /// natives Vollbild umschalten (wie der grüne Knopf); liefert den neuen Zustand, nil = Fenster kann es nicht
     static func toggleFullscreen(_ el: AXUIElement) -> Bool? {
-        guard let on: Bool = axAttr(el, "AXFullScreen") else { return nil }
-        let ok = AXUIElementSetAttributeValue(el, "AXFullScreen" as CFString, (!on) as CFBoolean) == .success
-        return ok ? !on : nil
+        let on: Bool? = axAttr(el, "AXFullScreen")
+        if let on, AXUIElementSetAttributeValue(el, "AXFullScreen" as CFString, (!on) as CFBoolean) == .success { return !on }
+        // App ohne setzbares AXFullScreen: den grünen Knopf drücken
+        guard let button: AXUIElement = axAttr(el, kAXFullScreenButtonAttribute),
+              AXUIElementPerformAction(button, kAXPressAction as CFString) == .success else { return nil }
+        return !(on ?? false)
     }
 
     /// fokussiertes Fenster der vordersten App ist im nativen Vollbild (auch schon während des Übergangs)
