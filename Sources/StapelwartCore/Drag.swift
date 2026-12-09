@@ -45,7 +45,7 @@ public struct Drag {
     /// Größe weicht von der Basis ab (eine links/oben gezogene Kante verschiebt das Fenster auch)
     public static func move(_ id: Int, scene: Scene, model: LayoutModel, baseline: Rect?) -> Drag? {
         guard model.contains(id), let w = scene.windows.first(where: { $0.id == id }), let b = baseline,
-              abs(w.frame.w - b.w) <= 2, abs(w.frame.h - b.h) <= 2 else { return nil }
+              abs(w.frame.w - b.w) <= Tol.atTarget, abs(w.frame.h - b.h) <= Tol.atTarget else { return nil }
         return Drag(id: id, kind: .move, scene: scene, size: (w.frame.w, w.frame.h))
     }
 
@@ -77,7 +77,7 @@ public struct Drag {
         case .move:
             if let f, let o = frame(id) {
                 // doch eine Größenänderung? Nur prüfen, solange Stapelwart selbst noch keine Größe gesetzt hat
-                if setSize == nil && (abs(f.w - o.w) > 2 || abs(f.h - o.h) > 2) {
+                if setSize == nil && (abs(f.w - o.w) > Tol.atTarget || abs(f.h - o.h) > Tol.atTarget) {
                     step.cancelled = true
                     if let shown {
                         let snap = scene
@@ -93,7 +93,7 @@ public struct Drag {
             if dragResize, let cur = frame(id) {
                 let want = target.map { ($0.frame.w, $0.frame.h) } ?? startSize
                 let asked = setSize ?? (cur.w, cur.h)
-                if abs(asked.0 - want.0) > 2 || abs(asked.1 - want.1) > 2 {
+                if abs(asked.0 - want.0) > Tol.atTarget || abs(asked.1 - want.1) > Tol.atTarget {
                     // nur die Größe – die Lage bestimmt weiter die Maus; was macOS daraus macht, gilt als unser Ergebnis
                     setSize = want
                     if let got = resize(Rect(x: cur.x, y: cur.y, w: want.0, h: want.1)) { setFrame(id, got) }

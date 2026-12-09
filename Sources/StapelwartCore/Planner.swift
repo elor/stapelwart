@@ -42,21 +42,13 @@ public struct Planner {
     /// absichtlich geleerte Layouts (Laptop füllt)
     var cleared: Set<String> = []
 
+    /// Toleranz im Anteil-Bereich: Breiten-Stufen (¼, ⅓ …) zählen als „schon auf dieser Breite“ –
+    /// das Pendant zu Tol.atTarget, gemessen an Anteilen statt Pixeln
     let eps = 0.01
     /// Spalten werden nie schmaler als dieser Anteil
     public static let minColumn = 0.08
 
     public init(_ scene: Scene, _ model: LayoutModel) { self.scene = scene; self.model = model }
-
-    /// Toleranzen (px) an einer Stelle
-    enum Tol {
-        /// Rahmen gilt als „am Soll“ – darunter wird nichts nachgesetzt
-        static let same = 2.0
-        /// Kante gilt als vom Nutzer verschoben (Kantenziehen, Tab an gleicher Stelle)
-        static let edge = 16.0
-        /// Fenster gilt als in einer Spalte liegend (Erschließen aus der Geometrie, freie Bänder)
-        static let column = 30.0
-    }
 
     // MARK: Grundgrößen
 
@@ -255,7 +247,7 @@ public struct Planner {
     /// gleich bis auf Rundung (für Vergleiche von außen)
     public static func near(_ a: Rect, _ b: Rect) -> Bool { close(a, b) }
 
-    static func close(_ a: Rect, _ b: Rect, _ tol: Double = Tol.same) -> Bool {
+    static func close(_ a: Rect, _ b: Rect, _ tol: Double = Tol.atTarget) -> Bool {
         abs(a.x - b.x) <= tol && abs(a.y - b.y) <= tol && abs(a.w - b.w) <= tol && abs(a.h - b.h) <= tol
     }
 
@@ -335,13 +327,22 @@ public struct Planner {
         return Outcome(moves: model == before ? [] : relayout(from: before, vis, vis), model: model, notes: notes)
     }
 
+    /// Fenster liegt in Spalte c von L auf D: x deckt sich mit der Spalte, die Breite weicht um höchstens
+    /// einen 24stel Bildschirm ab (breiter gehört die nächste Spalte oder spannt über zwei). Übernahme und
+    /// Erschließen aus der Geometrie.
+    func matchesColumn(_ frame: Rect, _ L: ScreenLayout, _ D: Display, _ c: Int, minWidth: Double) -> Bool {
+        let e = L.rect(col: c, slot: 0, of: 1, in: D.frame, minWidth: minWidth)
+        return abs(frame.x - e.x) < Tol.inColumn && frame.w - e.w > -Tol.inColumn && frame.w - e.w < D.frame.w / 24
+    }
+
     /// Layout `key` aus freien Fenstern erschließen: Grenzen aus den Kanten der Fenster am linken/rechten Rand
-    /// (sonst gespeichert bzw. Standard), Spalte aus der Lage (30 px Toleranz), Plätze von oben nach unten,
-    /// gleich liegende Fenster teilen einen Platz, Höhen wie vorgefunden. true = mindestens ein Fenster aufgenommen.
+    /// (sonst gespeichert bzw. Standard), Spalte aus der Lage (Toleranz `Tol.inColumn`), Plätze von oben nach
+    /// unten, gleich liegende Fenster teilen einen Platz, Höhen wie vorgefunden. true = mindestens ein Fenster
+    /// aufgenommen.
     @discardableResult
     mutating func recover(_ key: String, stackCenter: Bool) -> Bool {
         guard let D = displayOf(key: key) else { return false }
-        let F = D.frame, tol = Tol.column, m = Planner.minColumn
+        let F = D.frame, tol = Tol.inColumn, m = Planner.minColumn
         var L = model.layouts[key] ?? (key.hasPrefix("L") ? .two() : .three())
         let free = scene.windows.filter {
             eligible($0) && $0.resizable && !$0.nativeFullscreen && $0.display == D.index && !model.contains($0.id)
@@ -350,7 +351,7 @@ public struct Planner {
         // Grenzen aus Fensterkanten; Fenster mit Mindestbreite verraten ihre Spalte nicht
         func median(_ a: [Double]) -> Double? { a.isEmpty ? nil : a.sorted()[a.count / 2] }
         let maxW = L.isTwo ? 0.9 : 0.5
-        let plain = free.filter { $0.frame.w < maxW * F.w && !(minw($0.id) > 0 && $0.frame.w <= minw($0.id) + 2) }
+        let plain = free.filter { $0.frame.w < maxW * F.w && !(minw($0.id) > 0 && $0.frame.w <= minw($0.id) + Tol.atTarget) }
         let atLeft = plain.filter { abs($0.frame.x - F.x) < tol }.map { ($0.frame.x + $0.frame.w - F.x) / F.w }
         let atRight = plain.filter { abs($0.frame.x + $0.frame.w - F.x - F.w) < tol }.map { ($0.frame.x - F.x) / F.w }
         var b = L.bounds
@@ -366,8 +367,7 @@ public struct Planner {
         for c in L.columns.indices {
             var ws = free.filter { w in
                 guard !taken.contains(w.id) else { return false }
-                let e = L.rect(col: c, slot: 0, of: 1, in: F, minWidth: minw(w.id))
-                return abs(w.frame.x - e.x) < tol && w.frame.w - e.w > -tol && w.frame.w - e.w < F.w / 24
+                return matchesColumn(w.frame, L, D, c, minWidth: minw(w.id))
             }
             ws.sort { $0.frame.y < $1.frame.y }
             var last: Rect?

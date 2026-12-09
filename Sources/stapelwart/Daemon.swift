@@ -79,7 +79,7 @@ final class Daemon {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             // ins Vollbild gewechselt (das Fenster verschwindet kurz und zieht auf einen eigenen Space): nicht
             // zurückholen, sonst springt macOS auf den Schreibtisch zurück
-            if System.focusedIsFullscreen() || self.now - self.lastSpaceChange < 2 {
+            if System.focusedIsFullscreen() || self.now - self.lastSpaceChange < Daemon.spaceChangeGuard {
                 self.log("fokus bleibt: \(id) verschwunden beim Wechsel ins Vollbild/auf einen anderen Space")
                 return
             }
@@ -99,6 +99,9 @@ final class Daemon {
     var now: Double { CFAbsoluteTimeGetCurrent() }
     /// letzter Space-Wechsel (auch Wechsel ins/aus dem Vollbild)
     var lastSpaceChange = 0.0
+    /// so lange (s) nach einem Space-Wechsel gilt der Wechsel als noch im Gange: der Fokus bleibt,
+    /// wo macOS ihn lässt (es kehrt nicht in die alte Lage zurück)
+    static let spaceChangeGuard = 2.0
     var reconcileNeedsRerun = false
     var configSource: DispatchSourceFileSystemObject?
 
@@ -477,7 +480,7 @@ final class Daemon {
             }
             return
         }
-        let resized = targets.filter { abs($0.0.model.frame.w - $0.2.w) > 1 || abs($0.0.model.frame.h - $0.2.h) > 1 }
+        let resized = targets.filter { abs($0.0.model.frame.w - $0.2.w) > Tol.minChange || abs($0.0.model.frame.h - $0.2.h) > Tol.minChange }
         if !resized.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
                 for (w, el, r) in resized where self.session.isCurrent(w.model.id, gen: gens[w.model.id] ?? -1) {

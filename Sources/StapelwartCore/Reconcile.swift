@@ -103,16 +103,16 @@ extension Planner {
         return Outcome(moves: relayout(from: before, vis, vis).filter { $0.id != id }, model: model)
     }
 
-    /// gleiche Lage und Größe (Toleranz wie beim Kantenziehen)
+    /// gleiche Lage und Größe: das eine Fenster ist der Tab des anderen (Toleranz `Tol.samePlace`)
     func sameFrame(_ a: Rect, _ b: Rect) -> Bool {
-        max(abs(a.x - b.x), abs(a.y - b.y), abs(a.w - b.w), abs(a.h - b.h)) <= Tol.edge
+        max(abs(a.x - b.x), abs(a.y - b.y), abs(a.w - b.w), abs(a.h - b.h)) <= Tol.samePlace
     }
 
     /// Rahmen a gegenüber Basis base: je eine gezogene senkrechte Kante verschiebt die Spaltengrenze, je eine
     /// gezogene waagrechte Kante die Grenze zum Nachbarplatz (Ecke: beides). false = verschoben (beide
     /// senkrechten Kanten anders) – der Aufrufer gibt das Fenster frei.
     mutating func userEdges(_ key: String, _ id: Int, _ D: Display, _ a: Rect, _ base: Rect) -> Bool {
-        let tol = Tol.edge
+        let tol = Tol.edgeDragged
         let dl = abs(a.x - base.x), dr = abs(a.x + a.w - base.x - base.w)
         let dt = abs(a.y - base.y), db = abs(a.y + a.h - base.y - base.h)
         if dl > tol && dr > tol { return false }
@@ -135,7 +135,7 @@ extension Planner {
         let F = D.frame, m = Planner.minRow
         var e = L.rowEdges(vs)
         let v = min(max((y - F.y) / F.h, e[j - 1] + m), e[j + 1] - m)
-        guard abs(v - e[j]) * F.h >= 1 else { return }
+        guard abs(v - e[j]) * F.h >= Tol.minChange else { return }
         notes.append("\(id) \(win(id)?.app ?? ""): Kante gezogen → Zeile \(j) \(String(format: "%.3f", e[j])) → \(String(format: "%.3f", v))")
         e[j] = v
         // ganze Plätze (inkl. unsichtbarer IDs) gewichten, damit das Gewicht am Platz hängt
@@ -163,7 +163,7 @@ extension Planner {
         let hi = (bi == L.bounds.count - 1 ? 1 : L.bounds[bi + 1]) - need(bi + 1)
         guard lo <= hi else { return }
         let v = min(max((x - F.x) / F.w, lo), hi)
-        guard abs(v - L.bounds[bi]) * F.w >= 1 else { return }
+        guard abs(v - L.bounds[bi]) * F.w >= Tol.minChange else { return }
         notes.append("\(id) \(win(id)?.app ?? ""): Kante gezogen → Grenze \(bi + 1) \(String(format: "%.3f", L.bounds[bi])) → \(String(format: "%.3f", v))")
         L.bounds[bi] = v
         model.layouts[key] = L

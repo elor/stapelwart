@@ -107,7 +107,7 @@ extension Planner {
         var best: (score: Double, id: Int)?
         for w in scene.windows where w.id != f.id && w.visible && w.standard && !w.nativeFullscreen {
             let b = w.frame
-            if front.contains(where: { Planner.close($0, b, Tol.edge) }) { continue }
+            if front.contains(where: { Planner.close($0, b, Tol.samePlace) }) { continue }
             front.append(b)
             let dx = b.midX - a.midX, dy = b.midY - a.midY
             let along: Double, across: Double, overlap: Bool
@@ -117,7 +117,7 @@ extension Planner {
             case "up": (along, across, overlap) = (-dy, dx, b.x < a.x + a.w && b.x + b.w > a.x)
             default: (along, across, overlap) = (dy, dx, b.x < a.x + a.w && b.x + b.w > a.x)
             }
-            guard along > Tol.edge else { continue }
+            guard along > Tol.inDirection else { continue }
             let score = along + 2 * abs(across) - (overlap ? 1_000_000 : 0)
             if best == nil || score < best!.score { best = (score, w.id) }
         }
@@ -267,7 +267,7 @@ extension Planner {
     mutating func freeBand(_ f: Window, _ D: Display, _ a: Character, vertical: Bool) {
         func swap(_ r: Rect) -> Rect { Rect(x: r.y, y: r.x, w: r.h, h: r.w) }
         let G = vertical ? swap(D.frame) : D.frame, fr = vertical ? swap(f.frame) : f.frame
-        let tol = Tol.column
+        let tol = Tol.inColumn
         var cur: Double?
         if f.display == D.index && fr.h >= 0.75 * G.h {
             for n in [0.5, 1.0 / 3, 2.0 / 3] where abs(fr.w - n * G.w) < tol {
@@ -311,7 +311,7 @@ extension Planner {
             return
         }
         let G = D.frame
-        if abs(f.frame.x - G.x) < Tol.column && abs(f.frame.w - G.w) < Tol.column && f.frame.h > 0.9 * G.h {
+        if abs(f.frame.x - G.x) < Tol.coversScreen && abs(f.frame.w - G.w) < Tol.coversScreen && f.frame.h > 0.9 * G.h {
             restorePlace(f)   // erneutes ↩ auf dem Vollbild: zurück an den alten Platz
             return
         }
@@ -532,10 +532,9 @@ extension Planner {
     /// Platz nach seiner Höhe in der Spalte
     mutating func adoptInPlace(_ f: Window, _ key: String, _ D: Display) -> Bool {
         guard var L = model.layouts[key] else { return false }
-        let F = D.frame, tol = Tol.column
+        let F = D.frame
         for c in L.columns.indices {
-            let e = L.rect(col: c, slot: 0, of: 1, in: F, minWidth: minw(f.id))
-            guard abs(f.frame.x - e.x) < tol, f.frame.w - e.w > -tol, f.frame.w - e.w < F.w / 24 else { continue }
+            guard matchesColumn(f.frame, L, D, c, minWidth: minw(f.id)) else { continue }
             let vs = visibleSlots(L, c, D.index, seen)
             if L.isTwo && (vs.count <= 1 || f.frame.h > 0.75 * F.h) {
                 L.columns[c] = joinFront(f.id, L.columns[c])

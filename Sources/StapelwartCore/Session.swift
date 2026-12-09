@@ -114,7 +114,7 @@ public struct Session: Sendable {
             // knapp zu breit (App verweigert < 40 px): kein Retry nötig, aber Mindestbreite lernen – sonst
             // überlappt das Fenster dauerhaft seinen Nachbarn
             // nur bei exakter Lage und Höhe – sonst ist es ein Zeichenraster (Ghostty), keine Mindestbreite
-            if !locked, abs(f.x - r.x) <= 2, abs(f.h - r.h) <= 2, let l = adapt(id, app, f, r) { return .deviates(off: off, learned: l) }
+            if !locked, abs(f.x - r.x) <= Tol.atTarget, abs(f.h - r.h) <= Tol.atTarget, let l = adapt(id, app, f, r) { return .deviates(off: off, learned: l) }
             return .ok
         }
         if retry {
@@ -124,13 +124,13 @@ public struct Session: Sendable {
         return .deviates(off: off, learned: locked ? nil : adapt(id, app, f, r))
     }
 
-    /// Rahmen ist eine macOS-Kachel auf der nutzbaren Fläche F: Hälfte, Viertel oder ganz (±2 px)
+    /// Rahmen ist eine macOS-Kachel auf der nutzbaren Fläche F: Hälfte, Viertel oder ganz (Toleranz `Tol.atTarget`)
     public static func isTiled(_ f: Rect, _ F: Rect) -> Bool {
         let xs = [F.x, F.x + F.w / 2], ys = [F.y, F.y + F.h / 2]
         let ws = [F.w, F.w / 2], hs = [F.h, F.h / 2]
-        func near(_ a: Double, _ b: [Double]) -> Bool { b.contains { abs(a - $0) <= 2 } }
+        func near(_ a: Double, _ b: [Double]) -> Bool { b.contains { abs(a - $0) <= Tol.atTarget } }
         guard near(f.w, ws), near(f.h, hs), near(f.x, xs), near(f.y, ys) else { return false }
-        return f.x + f.w <= F.x + F.w + 2 && f.y + f.h <= F.y + F.h + 2
+        return f.x + f.w <= F.x + F.w + Tol.atTarget && f.y + f.h <= F.y + F.h + Tol.atTarget
     }
 
     /// Fenster blieb breiter als verlangt: Mindestbreite der App lernen; eine von Hand gesetzte Ausnahme dieses
@@ -145,7 +145,7 @@ public struct Session: Sendable {
         let learnedNow = learn(app, f.w)
         // Mindestbreite ist (inzwischen) bekannt, das Ziel war mit einem älteren Stand gerechnet – z. B. hat ein
         // anderes Fenster derselben App im selben Durchgang gelernt: ebenfalls neu setzen
-        let stale = (minWidths[app] ?? 0) >= f.w - 1
+        let stale = (minWidths[app] ?? 0) >= f.w - Tol.minChange
         return learnedNow || dropped || stale ? minWidths[app] ?? f.w : nil
     }
 
@@ -154,7 +154,7 @@ public struct Session: Sendable {
     /// Fenster blieb trotz zweitem Setzen breiter als verlangt → Mindestbreite der App merken
     @discardableResult
     public mutating func learn(_ app: String, _ w: Double) -> Bool {
-        guard configMinWidths[app] == nil, w > (learned[app] ?? 0) + 1 else { return false }
+        guard configMinWidths[app] == nil, w > (learned[app] ?? 0) + Tol.minChange else { return false }
         learned[app] = w.rounded()
         return true
     }
@@ -165,7 +165,7 @@ public struct Session: Sendable {
     public mutating func unlearnNarrower(_ windows: [Window]) -> [(id: Int, app: String, from: Double, to: Double)] {
         var out: [(id: Int, app: String, from: Double, to: Double)] = []
         for w in windows where touched.contains(w.id) {
-            guard configMinWidths[w.app] == nil, let l = windowMin[w.id] ?? learned[w.app], w.frame.w < l - 1 else { continue }
+            guard configMinWidths[w.app] == nil, let l = windowMin[w.id] ?? learned[w.app], w.frame.w < l - Tol.minChange else { continue }
             windowMin[w.id] = w.frame.w.rounded()
             out.append((w.id, w.app, l, w.frame.w))
         }
