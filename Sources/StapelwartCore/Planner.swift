@@ -244,10 +244,16 @@ public struct Planner {
         return b
     }
 
-    /// gleich bis auf Rundung (für Vergleiche von außen)
-    public static func near(_ a: Rect, _ b: Rect) -> Bool { close(a, b) }
+    /// Gleich bis auf Rundung: jede Größe weicht um höchstens einen Pixel ab. Zwei gültige
+    /// Rundungen derselben Exaktgeometrie streuen höchstens so weit (floor/round/ceil), und AX
+    /// meldet ganze Punkte – ein Rahmen, der hierher passt, steht an seinem Soll.
+    public static func near(_ a: Rect, _ b: Rect) -> Bool {
+        abs(a.x - b.x) <= 1 && abs(a.y - b.y) <= 1 && abs(a.w - b.w) <= 1 && abs(a.h - b.h) <= 1
+    }
 
-    static func close(_ a: Rect, _ b: Rect, _ tol: Double = Tol.atTarget) -> Bool {
+    /// Gleich mit benannter Toleranz – für Vergleiche, die eine andere Entscheidung beantworten
+    /// (z. B. Tol.samePlace). Der Soll-Vergleich von Rechtecken heißt `near` und kennt die Rundung.
+    static func close(_ a: Rect, _ b: Rect, _ tol: Double) -> Bool {
         abs(a.x - b.x) <= tol && abs(a.y - b.y) <= tol && abs(a.w - b.w) <= tol && abs(a.h - b.h) <= tol
     }
 
@@ -267,7 +273,7 @@ public struct Planner {
                 for (k, slot) in s1.slots.enumerated() {
                     for id in slot where !freeIDs.contains(id) {
                         let r = L1.rect(col: c, rows: rows, slot: k, in: D.frame, minWidth: minw(id))
-                        if let w = win(id), override[id] == nil, Planner.close(w.frame, r) { continue }
+                        if let w = win(id), override[id] == nil, Planner.near(w.frame, r) { continue }
                         out.append(Move(id, D.index, r))
                     }
                 }
@@ -275,7 +281,7 @@ public struct Planner {
             let w1 = wideRects(L1, D, visAfter)
             if force || L0.map({ wideRects($0, D, visBefore) }) != w1 {
                 for (id, r) in w1.sorted(by: { $0.key < $1.key }) where !freeIDs.contains(id) {
-                    if let w = win(id), override[id] == nil, Planner.close(w.frame, r) { continue }
+                    if let w = win(id), override[id] == nil, Planner.near(w.frame, r) { continue }
                     out.append(Move(id, D.index, r))
                 }
             }

@@ -44,6 +44,16 @@ struct PlannerTests {
         expect(o3.moves == [] && !o3.model.contains(9))
     }
 
+    func testNearKnowsTheRounding() {
+        // gleich bis auf Rundung: ein Pixel Abweichung je Größe gilt noch als am Soll (zwei gültige
+        // Rundungen derselben Geometrie streuen höchstens so weit), zwei Pixel sind echte Abweichung
+        let t = Rect(x: 100, y: 50, w: 640, h: 720)
+        expect(Planner.near(t, t))
+        expect(Planner.near(t, Rect(x: 101, y: 49, w: 639, h: 721)))
+        expect(!Planner.near(t, Rect(x: 102, y: 50, w: 640, h: 720)))
+        expect(!Planner.near(t, Rect(x: 100, y: 50, w: 642, h: 720)))
+    }
+
     func testKeysKeepEveryColumnWide() {
         // linke Grenze auf 0,616 gezogen, rechte Spalte ¼; → auf das rechte Fenster will ⅓ → die Mitte behält 8%,
         // die linke Grenze gibt nach

@@ -4,9 +4,10 @@
 /// („wie weit darf etwas abweichen, bevor neu gesetzt oder eine Mindestbreite gelernt wird?")
 /// stehen benannt in `Session`.
 public enum Tol {
-    /// Rahmen gilt als an seinem Soll bzw. an der erwarteten Geometrie – darunter wird nicht
-    /// nachgesetzt und nicht gekämpft: Rundung von Anteilen auf ganze Pixel, Apps, die verzögert
-    /// übernehmen, Zeichenraster
+    /// Skalarer Vergleich mit zwei Pixeln Spielraum: Kachel-Erkennung (isTiled), „Lage und Höhe
+    /// übernommen“ vor dem Mindestbreiten-Lernen, Größenänderung oder Verschiebung beim Ziehen.
+    /// Rechtecke gegen ihr Soll vergibt `Planner.near` – der kennt die Rundung (ein Pixel) und
+    /// braucht diesen Wert nicht
     public static let atTarget = 2.0
     /// Kleinste Differenz, die als Änderung zählt: eine Kante, die sich mindestens so weit bewegt
     /// hat, eine Breite, die mindestens so viel abweicht
