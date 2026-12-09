@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Carbon
+import Darwin
 import StapelwartCore
 
 /// Hält alles zusammen: Hotkeys → Modell → Verschieben; Ereignisse → Abgleich.
@@ -110,8 +111,15 @@ final class Daemon {
     lazy var logHandle: FileHandle? = {
         try? FileManager.default.createDirectory(at: logURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         if !FileManager.default.fileExists(atPath: logURL.path) { FileManager.default.createFile(atPath: logURL.path, contents: nil) }
-        let h = try? FileHandle(forWritingTo: logURL); h?.seekToEndOfFile(); return h
+        return openLogAppend()
     }()
+
+    /// O_APPEND: Der Kernel setzt den Offset bei jedem Schreiben ans Ende der Datei – auch eine
+    /// zweite Instanz (Überbleibsel eines launchd-Retrys) hängt Zeilen an, statt andere zu überschreiben
+    func openLogAppend() -> FileHandle? {
+        let fd = open(logURL.path, O_WRONLY | O_CREAT | O_APPEND, 0o644)
+        return fd >= 0 ? FileHandle(fileDescriptor: fd, closeOnDealloc: true) : nil
+    }
     let timeFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm:ss.SSS"; return f }()
 
     var logWrites = 0
@@ -131,7 +139,7 @@ final class Daemon {
         try? FileManager.default.removeItem(at: old)
         try? FileManager.default.moveItem(at: logURL, to: old)
         FileManager.default.createFile(atPath: logURL.path, contents: nil)
-        logHandle = try? FileHandle(forWritingTo: logURL)
+        logHandle = openLogAppend()
         log("log rotiert (vorheriges: \(old.lastPathComponent))")
     }
 
@@ -191,6 +199,23 @@ final class Daemon {
             out.append("  von Hand schmaler: " + session.windowMin.sorted { $0.key < $1.key }.map { "\(name($0.key)) \(Int($0.value))" }.joined(separator: ", "))
         }
         return out.joined(separator: "\n") + "\n"
+    }
+
+    // MARK: Einzelinstanz
+
+    /// Lock-Datei für „nur ein Dienst”: flock auf dem offenen Dateideskriptor, beim Beenden oder
+    /// Absturz automatisch gelöst. false = eine andere Instanz verwaltet bereits.
+    var instanceLock: Int32 = -1
+
+    @discardableResult
+    func takeInstanceLock() -> Bool {
+        let dir = home.appendingPathComponent(".cache")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let fd = open(dir.appendingPathComponent("stapelwart.lock").path, O_RDWR | O_CREAT, 0o644)
+        guard fd >= 0 else { return true }   // Lock unbenutzbar – deshalb den Dienst nicht blockieren
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { close(fd); return false }
+        instanceLock = fd
+        return true
     }
 
     // MARK: Start

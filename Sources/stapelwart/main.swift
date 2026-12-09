@@ -83,5 +83,9 @@ if args.count >= 3 && args[1] == "--action" {
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)   // kein Dock-Symbol, kein Fokus
+guard Daemon.shared.takeInstanceLock() else {
+    FileHandle.standardError.write(Data("stapelwart läuft schon als Dienst – zweites Exemplar startet nicht\n".utf8))
+    exit(1)
+}
 Daemon.shared.start()
 app.run()
