@@ -73,8 +73,9 @@ final class Daemon {
     /// Vom Abgleich gemeldet: diese Fenster sind seit dem letzten Abgleich verschwunden (geschlossen, versteckt,
     /// unsichtbar – dieselben Signale wie der Reflow). War das zuletzt fokussierte darunter und hat macOS kein
     /// anderes fokussiert, zum vorherigen zurück
-    func windowsGone(_ gone: Set<Int>) {
+    func windowsGone(_ gone: Set<Int>, lastFrames: [Int: Rect]) {
         guard config.focusReturn, let id = focusHistory.ids.first, gone.contains(id) else { return }
+        let last = lastFrames[id]
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             // ins Vollbild gewechselt (das Fenster verschwindet kurz und zieht auf einen eigenen Space): nicht
             // zurückholen, sonst springt macOS auf den Schreibtisch zurück
@@ -84,8 +85,13 @@ final class Daemon {
             }
             let snap = System.snapshot()
             let alive = Set(snap.windows.filter { $0.model.standard && $0.model.closable }.map(\.model.id))
-            guard let t = self.focusHistory.closed(id, current: snap.focusID, alive: alive), let w = snap.live(t) else { return }
-            self.log("fokus zurück nach dem Schließen von \(id) → \(w.model.app)#\(t)")
+            // an Ort und Stelle: das Fenster, das jetzt dort liegt (meist der Nachbar, der die Lücke geschlossen hat)
+            let p = self.planner(snap)
+            let targets = Dictionary(snap.windows.compactMap { w in p.target(of: w.model.id).map { (w.model.id, $0.frame) } },
+                                     uniquingKeysWith: { a, _ in a })
+            let here = last.flatMap { FocusHistory.windowInPlace(of: $0, windows: snap.windows.map(\.model), targets: targets, alive: alive) }
+            guard let t = self.focusHistory.closed(id, current: snap.focusID, alive: alive, inPlace: here), let w = snap.live(t) else { return }
+            self.log("fokus nach dem Schließen von \(id) → \(w.model.app)#\(t)" + (t == here ? " (an seiner Stelle)" : " (vorheriges)"))
             System.focus(w)
             self.focusHistory.focused(t)
         }
@@ -562,7 +568,7 @@ final class Daemon {
             if !fix.isEmpty { apply(fix, snap) }
         }
         // verschwundene Fenster: Fokus ggf. zurück (hört damit auf dieselben Signale wie der Reflow)
-        windowsGone(Set(input.previous.keys).subtracting(snap.windows.map(\.model.id)))
+        windowsGone(Set(input.previous.keys).subtracting(snap.windows.map(\.model.id)), lastFrames: input.baseline)
         session.reconciled(snap.windows.map(\.model), moves: o.moves, settling: input.settling)
         reconcilePending = false
         if reconcileNeedsRerun { scheduleReconcile(reason + "+") }

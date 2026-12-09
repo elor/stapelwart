@@ -113,7 +113,7 @@ column below 8%: the other boundary gives way.
 | window moved onto such a screen | leaves its column; that screen never has a layout |
 | closed / hidden | column closes the gap; hidden windows return to their place |
 | a second window joins a column with a free half (key, drop, new window, shown again) | the free half disappears, the windows share the height |
-| focused window closed, macOS focuses no other window (app stays in front without windows: Spotify, Calendar …) | focus returns to the previously focused visible window (`focus-return off` disables); not when the window went to native full screen or another space |
+| focused window closed, macOS focuses no other window (app stays in front without windows: Spotify, Calendar …) | focus goes to the window that now lies where the closed one was (usually the neighbour closing the gap), else to the previously focused visible window (`focus-return off` disables); not when the window went to native full screen or another space |
 | MacBook column emptied | the other column fills the screen, its windows leave the layout |
 | column edge / row edge dragged | boundary follows (≥ 8% each), live |
 | dragged by the title bar | lands in the slot under the pointer as it will be after placing (n + 1 equal slots); a free half under the pointer is filled, a shared area joined in front; placeholder while dragging; MacBook alone in its column → columns swap |

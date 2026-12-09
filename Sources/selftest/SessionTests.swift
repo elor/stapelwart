@@ -97,6 +97,19 @@ struct SessionTests {
         expect(k.closed(3, current: nil, alive: []) == nil)
         var j = FocusHistory(); for id in [1, 2, 3] { j.focused(id) }
         expect(j.closed(3, current: 3, alive: [1]) == 1)
+        // an Ort und Stelle: Mail (3) unten in der Mitte zu, Ghostty (4) darüber schließt die Lücke → Ghostty,
+        // nicht das zuvor fokussierte Obsidian (2)
+        var m = FocusHistory(); for id in [4, 2, 3] { m.focused(id) }
+        let mailLast = Rect(x: 0, y: 720, w: 1280, h: 720)
+        let ws = [Window(id: 2, app: "Obsidian", display: 1, frame: Rect(x: 1280, y: 0, w: 640, h: 1440)),
+                  Window(id: 4, app: "Ghostty", display: 1, frame: Rect(x: 0, y: 0, w: 1280, h: 720))]
+        // Ghostty steht noch oben, sein Soll ist schon die volle Höhe
+        let here = FocusHistory.windowInPlace(of: mailLast, windows: ws, targets: [4: Rect(x: 0, y: 0, w: 1280, h: 1440)], alive: [2, 4])
+        expect(here == 4 && m.closed(3, current: nil, alive: [2, 4], inPlace: here) == 4)
+        // dort liegt nichts → wie bisher das vorherige
+        let none = FocusHistory.windowInPlace(of: mailLast, windows: ws, targets: [:], alive: [2, 4])
+        var n = FocusHistory(); for id in [4, 2, 3] { n.focused(id) }
+        expect(none == nil && n.closed(3, current: nil, alive: [2, 4], inPlace: none) == 2)
         // Schalter
         expect(Config.parse("").focusReturn && !Config.parse("focus-return off\n").focusReturn)
     }
