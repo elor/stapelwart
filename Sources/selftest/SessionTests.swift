@@ -81,6 +81,8 @@ struct SessionTests {
         expect(input.touched == [7] && s.touched.isEmpty)
         s.reconciled([narrow], moves: [], settling: [])
         expect(s.baseline[7] == narrow.frame && s.previous == [7: 1])
+        // App-Merkzettel: die zuletzt gesehene App steht je Fenster bereit, auch wenn es später weg ist
+        expect(s.apps[7] == "Finder" && s.reconcileInput(now: 6).apps[7] == "Finder")
     }
 
     func testFocusHistory() {

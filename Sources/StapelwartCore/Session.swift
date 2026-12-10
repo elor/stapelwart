@@ -7,6 +7,8 @@ public struct Session: Sendable {
     public var baseline: [Int: Rect] = [:]
     /// beim letzten Abgleich sichtbare Fenster → Bildschirm
     public var previous: [Int: Int] = [:]
+    /// zuletzt bekannte App je Fenster – auch wenn es nicht mehr in der Szene steht (für Ereignisse)
+    public var apps: [Int: String] = [:]
     /// Fenster mit gemeldeter Rahmenänderung (nicht von uns) seit dem letzten Abgleich
     public var touched: Set<Int> = []
     /// eigene Verschiebungen: Fenster → Zeitpunkt (deren Meldungen eine Weile nicht als Nutzeränderung zählen)
@@ -50,6 +52,7 @@ public struct Session: Sendable {
 
     public mutating func remember(_ windows: [Window]) {
         previous = Dictionary(windows.map { ($0.id, $0.display) }, uniquingKeysWith: { a, _ in a })
+        for w in windows { apps[w.id] = w.app }
     }
 
     // MARK: eigene Befehle
@@ -181,9 +184,9 @@ public struct Session: Sendable {
     public mutating func spaceChanged(now: Double) { lastApply = max(lastApply, now + 0.3) }
 
     /// Eingaben für `Planner.reconcile`; leert die gemeldeten Fenster
-    public mutating func reconcileInput(now: Double) -> (previous: [Int: Int], settling: Set<Int>, baseline: [Int: Rect], touched: Set<Int>) {
+    public mutating func reconcileInput(now: Double) -> (previous: [Int: Int], settling: Set<Int>, baseline: [Int: Rect], touched: Set<Int>, apps: [Int: String]) {
         defer { touched = [] }
-        return (previous, settling(now: now), baseline, touched)
+        return (previous, settling(now: now), baseline, touched, apps)
     }
 
     /// nach dem Abgleich: was nicht bewegt wurde und nicht unterwegs ist, gilt so, wie es jetzt liegt

@@ -23,6 +23,12 @@ struct ReconcileTests {
         let o = p.reconcile(previous: [4: 2, 5: 2, 6: 2])
         expect(o.moves == [Move(5, 2, Rect(x: 3630, y: 0, w: 640, h: 1440))])
         expect(o.model.layouts["11"]?.columns[2] == [[5]])
+        // das geschlossene Fenster steht nicht mehr in der Szene: ohne App-Buchführung bleibt "?"
+        expect(o.events.contains(.closed(id: 6, app: "?")))
+        // mit dem App-Merkzettel der Buchführung steht der Name im Ereignis
+        var q = Planner(scene(ws), m)
+        let o2 = q.reconcile(previous: [4: 2, 5: 2, 6: 2], apps: [6: "Mail"])
+        expect(o2.events.contains(.closed(id: 6, app: "Mail")))
     }
 
     func testHiddenWindowReturnsToItsSlot() {

@@ -219,7 +219,7 @@ struct PropertyTests {
                 let input = session.reconcileInput(now: now)
                 var p = planner()
                 let wasOccupied = p.occupiedLayouts(previous: input.previous)
-                let o = p.reconcile(previous: input.previous, settling: input.settling, baseline: input.baseline, touched: input.touched)
+                let o = p.reconcile(previous: input.previous, settling: input.settling, baseline: input.baseline, touched: input.touched, apps: input.apps)
                 commit(o)
                 var r = planner()
                 let ro = r.recoverLost(only: wasOccupied.subtracting(r.occupiedLayouts()).subtracting(o.cleared))
@@ -398,7 +398,7 @@ struct PropertyTests {
             var s = world.session
             let input = s.reconcileInput(now: world.now)
             var p = world.planner()
-            let o = p.reconcile(previous: input.previous, settling: input.settling, baseline: input.baseline, touched: input.touched)
+            let o = p.reconcile(previous: input.previous, settling: input.settling, baseline: input.baseline, touched: input.touched, apps: input.apps)
             // Regel 7: dabei wird kein Fenster freigegeben
             if Set(o.model.layouts.values.flatMap(\.ids)) != before { return "7 Space-Wechsel hat Fenster ausgetragen" }
             world.windows = saved
@@ -559,7 +559,7 @@ struct PropertyTests {
         var s = world.session
         let input = s.reconcileInput(now: world.now + 5)
         var q = world.planner()
-        let o = q.reconcile(previous: input.previous, settling: input.settling, baseline: input.baseline, touched: input.touched)
+        let o = q.reconcile(previous: input.previous, settling: input.settling, baseline: input.baseline, touched: input.touched, apps: input.apps)
         if !o.moves.isEmpty { return "4 zweiter Abgleich bewegt \(o.moves.map(\.id))" }
         if o.model != world.model { return "4 zweiter Abgleich ändert das Modell" }
         return nil

@@ -8,8 +8,10 @@ extension Planner {
     /// - touched: Fenster, für die macOS seit dem letzten Abgleich „verschoben/Größe geändert“ gemeldet hat;
     ///   nur sie können vom Nutzer verändert sein (nil = alle prüfen). Fenster, die beim Space-Wechsel
     ///   hereingleiten, melden nichts und werden so nicht fälschlich frei.
+    /// - apps: zuletzt bekannte App je Fenster (aus der Buchführung); geschlossen ist, kommt die Szene nicht mehr
+    ///   nach, das Ereignis braucht aber den Namen
     public mutating func reconcile(previous: [Int: Int], settling: Set<Int> = [], baseline: [Int: Rect] = [:],
-                                   touched: Set<Int>? = nil) -> Outcome {
+                                   touched: Set<Int>? = nil, apps: [Int: String] = [:]) -> Outcome {
         let before = model
         let visBefore: (Int, Int) -> Bool = { id, d in previous[id] == d }
         let snap = self   // Kopie: Sichtbarkeit hängt nur an der Szene
@@ -51,7 +53,7 @@ extension Planner {
             for id in model.layouts[key]!.ids {
                 if let ex = scene.existing, !ex.contains(id) {
                     model.layouts[key]!.remove(id)
-                    events.append(.closed(id: id, app: win(id)?.app ?? "?"))
+                    events.append(.closed(id: id, app: win(id)?.app ?? apps[id] ?? "?"))
                 } else if let w = win(id), w.visible, !detached(key), !covered, !showsFullscreen(w.display), D == nil || w.display != D!.index || w.nativeFullscreen {
                     model.layouts[key]!.remove(id)
                     notes.append("\(id) \(w.app): anderer Bildschirm/Space → aus der Spalte")

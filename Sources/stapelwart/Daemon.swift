@@ -588,7 +588,7 @@ final class Daemon {
         var p = planner(snap)
         let input = session.reconcileInput(now: now)
         let wasOccupied = p.occupiedLayouts(previous: input.previous)
-        let o = p.reconcile(previous: input.previous, settling: input.settling, baseline: input.baseline, touched: input.touched)
+        let o = p.reconcile(previous: input.previous, settling: input.settling, baseline: input.baseline, touched: input.touched, apps: input.apps)
         if !o.moves.isEmpty || o.model != model { log("abgleich (\(reason))") }
         commit(o, snap)
         // Sicherheitsnetz nur für Layouts, die gerade alle sichtbaren Fenster verloren haben
