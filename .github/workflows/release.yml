@@ -1,11 +1,13 @@
-# Ein Tag v* pushen → GitHub-Release: die Tag-Meldung wird zu den Notizen,
-# GitHub hängt das Quellcode-Archiv automatisch an. Ohne Build und ohne Zertifikat –
-# installiert wird stapelwart per make install aus dem Quellcode.
+# Ein Tag v* pushen → GitHub-Release: die Tag-Meldung wird zu den Notizen (als
+# Markdown – Aufzählungen mit „- “ werden als Liste gerendert), GitHub hängt das
+# Quellcode-Archiv automatisch an. Ohne Build und ohne Zertifikat – installiert wird
+# stapelwart per make install aus dem Quellcode.
 #
-# Tags, die vor diesem Workflow angelegt wurden, lösen beim (Neu-)Pushen nichts aus –
-# für sie: actions → Release → Run workflow. Das Feld tag leer lassen zieht alle Tags
-# ohne Release nach, einen Tag nennen zieht nur diesen nach. Vorhandene Releases
-# bleiben unangetastet; ein erneuter Lauf ist ungefährlich.
+# Die Tag-Meldung ist die einzige Quelle: existiert für einen Tag schon ein Release,
+# werden dessen Notizen aus der (ggf. geänderten) Tag-Meldung neu gesetzt. Tags, die
+# vor diesem Workflow angelegt wurden, lösen beim (Neu-)Pushen nichts aus – für sie:
+# actions → Release → Run workflow. Das Feld tag leer lassen zieht alle Tags nach
+# (fehlende anlegen, bestehende neu beschreiben), einen Tag nennen nur diesen.
 
 name: Release
 
@@ -15,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag zum Nachziehen (leer = alle Tags ohne Release)"
+        description: "Tag zum Nachziehen (leer = alle Tags: fehlende anlegen, bestehende neu beschreiben)"
         required: false
         default: ""
 
@@ -37,14 +39,16 @@ jobs:
           set -euo pipefail
           release_one() {
             local tag="$1"
-            if gh release view "$tag" >/dev/null 2>&1; then
-              echo "$tag hat schon einen Release – überspringen"
-              return
-            fi
             git fetch --force origin "refs/tags/$tag:refs/tags/$tag"
             git tag -l --format='%(contents)' "$tag" > notes.md
             local title="Stapelwart ${tag#v}"
-            if [ -s notes.md ]; then
+            if gh release view "$tag" >/dev/null 2>&1; then
+              # Release existiert: Notizen aus der (ggf. geänderten) Tag-Meldung neu setzen
+              if [ -s notes.md ]; then
+                echo "$tag: bestehenden Release aus der Tag-Meldung neu beschrieben"
+                gh release edit "$tag" --title "$title" --notes-file notes.md
+              fi
+            elif [ -s notes.md ]; then
               gh release create "$tag" --title "$title" --notes-file notes.md
             else
               gh release create "$tag" --title "$title" --generate-notes
