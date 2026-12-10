@@ -70,6 +70,12 @@ sessionTests.testOwnMovesAreNotUserChanges()
 sessionTests.testCheckRetriesThenLearns()
 sessionTests.testUnlearnAndReconcileBookkeeping()
 sessionTests.testFocusHistory()
+let eventTests = EventTests()
+eventTests.testLogLineRoundTrip()
+eventTests.testParseRealLogLines()
+reconcileTests.testLoggedEdgeDragThenCloseReplay()
+reconcileTests.testLoggedTabPingPongReplay()
+ReplayTests().testLoggedEvents()   // live-Log, wenn STAPELWART_LOG gesetzt
 // Umfang: SELFTEST_SEEDS / SELFTEST_STEPS (Standard 200 × 40, wenige Sekunden)
 let env = ProcessInfo.processInfo.environment
 PropertyTests().testRandomSequences(seeds: env["SELFTEST_SEEDS"].flatMap { Int($0) } ?? 200,

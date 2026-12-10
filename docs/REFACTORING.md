@@ -43,8 +43,14 @@ Source of truth: `Tol.swift`; the table only records what phase 2 produced.
     `edgeDragged`, `tabSwitched`, `systemShift`) in `Event.swift`; `reconcile` emits the events
     beside its notes, the daemon logs them as `event <typ> …` lines. Zero behavior change
     (549 selftests, deep run 2349/2349). `hidden` and space-switch capture deferred to Stufe 2.
-  - Open — Stufe 2: replay harness — logged event sequences become regression tests; decide
-    together from the accumulated logs.
+  - Done — Stufe 2: replay harness. `Event.parse` is the counterpart of `logLine` (round-trip
+    tested, including real log lines); the selftest reads the live daemon log when
+    `STAPELWART_LOG` is set and checks the format contract plus sequence invariants (each window
+    appears once, tab switches stay continuous). Two logged stories are fixtures: Mail#739
+    (appeared → edgeDragged → closed) and the Ghostty tab ping-pong (2492 ↔ 8726, seven switches).
+    `hidden` is now captured from precise signals only — AX window miniaturization and
+    workspace app-hide; the frequent SLS-816 «unsichtbar» stays out because it is mostly tab and
+    space noise. Space-switch capture remains open.
   - Open — Stufe 3: extract the pure `classify(prev, cur, bookkeeping) → [Event]` from the
     reconcile diff; a full `model × event → model` reducer remains a later, log-informed choice.
 - Open — **learned minimum-width quantization**: snap and stabilize the minimum widths learned from

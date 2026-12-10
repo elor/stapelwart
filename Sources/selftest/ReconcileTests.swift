@@ -228,4 +228,48 @@ struct ReconcileTests {
         let o2 = q.reconcile(previous: [1: 2, 2: 2])
         expect(o2.model == m && o2.moves == [])
     }
+
+    // MARK: Replay echter Log-Sequenzen (Stufe 2)
+
+    func testLoggedEdgeDragThenCloseReplay() {
+        // Aus dem echten Log (2026-12-10, Mail#739): Fenster am Laptop, rechte Kante gezogen (Grenze
+        // 0.500 → 0.649), kurz darauf geschlossen. Die Sequenz muss dieselben Ereignisse erzeugen.
+        let m = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[739]], []])])
+        let dragged = w(739, 1, 0, 0, 1110, 1112, app: "Mail")   // rechte Kante 255 px weiter rechts als vorher
+        var p = Planner(scene([dragged]), m)
+        let o = p.reconcile(previous: [739: 1], baseline: [739: Rect(x: 0, y: 0, w: 855, h: 1112)], touched: [739])
+        expect(o.events == [.edgeDragged(id: 739, app: "Mail")])
+        expect(o.model.contains(739) && o.moves == [])
+        expect(approx(o.model.layouts["L10"]?.bounds, [1110.0 / 1710]))
+        // Geschlossen: die Buchführung kennt den App-Namen, das Ereignis fragt nicht mehr die (leere) Szene
+        var q = Planner(scene([], existing: []), o.model)
+        let o2 = q.reconcile(previous: [739: 1], apps: [739: "Mail"])
+        expect(o2.events.contains(.closed(id: 739, app: "Mail")))
+    }
+
+    func testLoggedTabPingPongReplay() {
+        // Aus dem echten Log: Ghostty-Tab siebenfach hin und her (2492 ↔ 8726). Jeder Wechsel muss den
+        // Platz vom vorher sichtbaren Fenster übernehmen und das Ereignis in die richtige Richtung melden.
+        let m = LayoutModel(layouts: ["L10": ScreenLayout(bounds: [0.5], columns: [[[2492]], []])])
+        let place = Rect(x: 0, y: 0, w: 855, h: 1112)
+        let otherFrame = Rect(x: 855, y: 0, w: 855, h: 1112)
+        var model = m
+        var previous: [Int: Int] = [2492: 1]
+        var baselines = [2492: place, 2: otherFrame]
+        var prevTab = 2492, newTab = 8726
+        for _ in 0..<7 {
+            var outgoing = w(prevTab, 1, 0, 0, 855, 1112, app: "Ghostty"); outgoing.visible = false
+            let incoming = w(newTab, 1, 0, 0, 855, 1112, app: "Ghostty")
+            let other = w(2, 1, 855, 0, 855, 1112, app: "B")
+            var p = Planner(scene([incoming, outgoing, other]), model)
+            let o = p.reconcile(previous: previous, baseline: baselines)
+            expect(o.events == [.tabSwitched(from: prevTab, to: newTab, app: "Ghostty")])
+            expect(o.model.layouts["L10"]?.columns[0] == [[newTab]] && o.moves == [])
+            previous = [newTab: 1, 2: 1]
+            baselines = [newTab: place, 2: otherFrame]
+            model = o.model
+            (prevTab, newTab) = (newTab, prevTab)
+        }
+        expect(model.layouts["L10"]?.columns == [[[8726]], []])   // sieben Wechsel: beim zweiten Tab gelandet
+    }
 }

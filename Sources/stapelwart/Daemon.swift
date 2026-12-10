@@ -803,6 +803,9 @@ final class Daemon {
             scheduleReconcile("neu")
         case kAXUIElementDestroyedNotification:
             scheduleReconcile("zu")
+        case kAXWindowMiniaturizedNotification:
+            if let id = System.windowID(el) { emitHidden(id) }
+            scheduleReconcile(note.replacingOccurrences(of: "AX", with: ""))
         case kAXWindowMovedNotification, kAXWindowResizedNotification:
             guard let id = System.windowID(el) else { scheduleReconcile("Rahmen"); return }
             guard session.reported(id, now: now) else { return }   // eigene Verschiebung
@@ -830,7 +833,13 @@ final class Daemon {
         }
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didHideApplicationNotification,
                      NSWorkspace.didUnhideApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
-            nc.addObserver(forName: name, object: nil, queue: .main) { _ in
+            nc.addObserver(forName: name, object: nil, queue: .main) { n in
+                // App versteckt (Cmd+H): jedes sichtbare Fenster der App als ausgeblendet protokollieren
+                if name == NSWorkspace.didHideApplicationNotification,
+                   let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
+                    let snap = System.snapshot()
+                    for w in snap.windows where w.pid == app.processIdentifier { self.emitHidden(w.model.id, app: w.model.app) }
+                }
                 // Space-Wechsel (auch Sperren/Entsperren): Fenster gleiten noch herein – erst danach abgleichen,
                 // sonst werden Zwischenlagen zu Basisrahmen
                 if name == NSWorkspace.didActivateApplicationNotification { self.noteFocus() }
@@ -868,5 +877,13 @@ final class Daemon {
         case 811: handleNewWindow(Int(wid))
         default: break
         }
+    }
+
+    /// Fenster als ausgeblendet protokolliert (minimiert oder App versteckt): reines Ereignis fürs Log,
+    /// die Abgleich-Logik lässt es unberührt. Nur precise Signale (AX-Miniaturisierung, Workspace-Hide) –
+    /// der häufige SLS-816 «unsichtbar» ist zu verrauscht (Tab-Wechsel, Space-Wechsel, Verdeckung).
+    func emitHidden(_ id: Int, app: String? = nil) {
+        let name = app ?? System.snapshot().live(id)?.model.app ?? session.apps[id] ?? "?"
+        log("event \(Event.hidden(id: id, app: name).logLine)")
     }
 }
