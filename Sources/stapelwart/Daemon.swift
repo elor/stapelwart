@@ -834,11 +834,16 @@ final class Daemon {
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didHideApplicationNotification,
                      NSWorkspace.didUnhideApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
             nc.addObserver(forName: name, object: nil, queue: .main) { n in
-                // App versteckt (Cmd+H): jedes sichtbare Fenster der App als ausgeblendet protokollieren
+                // App versteckt (Cmd+H): die Momentaufnahme enthält die Fenster nicht mehr (nur On-Screen),
+                // deshalb zählt die Buchführung – zuletzt bekannte App je Fenster plus Sichtbarkeit beim
+                // letzten Abgleich. Ein Fenster, das schon unsichtbar war (anderer Space, minimiert), zählt
+                // nicht mit: es war nicht auf dem Bildschirm, als die App versteckt wurde.
                 if name == NSWorkspace.didHideApplicationNotification,
-                   let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
-                    let snap = System.snapshot()
-                    for w in snap.windows where w.pid == app.processIdentifier { self.emitHidden(w.model.id, app: w.model.app) }
+                   let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                   let visibleName = app.localizedName {
+                    for (id, appName) in self.session.apps where appName == visibleName && self.session.previous[id] != nil {
+                        self.emitHidden(id, app: appName)
+                    }
                 }
                 // Space-Wechsel (auch Sperren/Entsperren): Fenster gleiten noch herein – erst danach abgleichen,
                 // sonst werden Zwischenlagen zu Basisrahmen
