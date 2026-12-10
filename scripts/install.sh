@@ -1,12 +1,21 @@
 #!/bin/bash
 # Baut Stapelwart, legt ~/Applications/Stapelwart.app an, signiert stabil und (re)startet den LaunchAgent.
-# Signatur mit "Stapelwart lokal" (scripts/make-cert.sh), sonst ad hoc – dann verliert jeder Neubau
-# die Bedienungshilfen-Freigabe.
+# Signiert wird nur mit dem Zertifikat "Stapelwart lokal"; fehlt es, legt das Skript es an (einmaliger
+# Passwortdialog). Eine ad-hoc-Signatur ist ausgeschlossen: sie ändert mit jedem Neubau die Signatur
+# und kostet die Bedienungshilfen-Freigabe.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 APP=$HOME/Applications/Stapelwart.app
 PLIST=$HOME/Library/LaunchAgents/local.stapelwart.plist
 LABEL=local.stapelwart
+
+if ! security find-identity -v -p codesigning 2>/dev/null | grep -q '"Stapelwart lokal"'; then
+  scripts/make-cert.sh
+fi
+if ! security find-identity -v -p codesigning 2>/dev/null | grep -q '"Stapelwart lokal"'; then
+  echo "FEHLER: Zertifikat 'Stapelwart lokal' ließe sich nicht anlegen – Installation abgebrochen." >&2
+  exit 1
+fi
 
 swift build -c release --product stapelwart
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -28,12 +37,7 @@ cat >"$APP/Contents/Info.plist" <<PL
 </dict></plist>
 PL
 
-if security find-identity -v -p codesigning 2>/dev/null | grep -q "\"Stapelwart lokal\""; then
-  codesign --force --identifier "$LABEL" -s "Stapelwart lokal" "$APP"
-else
-  echo "WARNUNG: Zertifikat 'Stapelwart lokal' fehlt (scripts/make-cert.sh) – signiere ad hoc." >&2
-  codesign --force --identifier "$LABEL" -s - "$APP"
-fi
+codesign --force --identifier "$LABEL" -s "Stapelwart lokal" "$APP"
 codesign -dvv "$APP" 2>&1 | grep -E 'Identifier|Authority|Signature=' || true
 
 mkdir -p "$(dirname "$PLIST")"
