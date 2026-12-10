@@ -36,9 +36,17 @@ Source of truth: `Tol.swift`; the table only records what phase 2 produced.
 - Done — a window that comes to rest alone in a column takes the column's full height; a stale free
   half left behind by a hidden window dissolves. Regression tests replay the logged window
   sequence. Released as v1.2.
-- Open — **intent via events**: classify each incoming event first (key, edge dragged, moved,
-  closed, hidden, appeared, tab switched, system shift), then reduce `model × event → model` as a
-  pure step; log the classified events and replay real logs as regression tests.
+- **Intent via events** — in Stufen, decided 2026-12-10: the snapshot reconciliation stays the
+  robustness basis (it corrects missed, duplicated and reordered events); the event layer is
+  protocol beside it, not a replacement.
+  - Done — Stufe 1: typed `Event` enum (`key`, `appeared`, `closed`, `hidden`, `moved`,
+    `edgeDragged`, `tabSwitched`, `systemShift`) in `Event.swift`; `reconcile` emits the events
+    beside its notes, the daemon logs them as `event <typ> …` lines. Zero behavior change
+    (549 selftests, deep run 2349/2349). `hidden` and space-switch capture deferred to Stufe 2.
+  - Open — Stufe 2: replay harness — logged event sequences become regression tests; decide
+    together from the accumulated logs.
+  - Open — Stufe 3: extract the pure `classify(prev, cur, bookkeeping) → [Event]` from the
+    reconcile diff; a full `model × event → model` reducer remains a later, log-informed choice.
 - Open — **learned minimum-width quantization**: snap and stabilize the minimum widths learned from
   apps so they stop jittering between runs.
 
