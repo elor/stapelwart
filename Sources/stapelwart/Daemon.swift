@@ -443,6 +443,7 @@ final class Daemon {
     /// Hotkey-Aktion: frische Momentaufnahme, auf dem Modell entscheiden, anwenden
     func run(_ action: String, focus: Int? = nil) {
         let t0 = CFAbsoluteTimeGetCurrent()
+        log("event \(Event.key(action).logLine)")
         let snap = System.snapshot()
         if action.hasPrefix("focus-") {   // Fokus wechseln: das Modell bleibt, Fenster werden nicht bewegt
             let p = planner(snap, focus: focus)
@@ -472,6 +473,7 @@ final class Daemon {
     /// Ergebnis übernehmen: Modell speichern (bei Änderung), Notizen loggen, Fenster setzen
     func commit(_ o: Outcome, _ snap: Snapshot) {
         for n in o.notes { log("  · \(n)") }
+        for e in o.events { log("event \(e.logLine)") }
         if o.model != model {
             model = o.model
             saveModel()
@@ -728,6 +730,7 @@ final class Daemon {
             // ignore/ignore-new haben Vorrang; Fenster im Modell (wieder eingeblendet) regelt der Abgleich
             guard !self.handledNew.contains(id), !self.model.contains(id), let w = snap.live(id), w.model.standard, w.model.closable,
                   !self.config.ignoreNew.contains(w.model.app), !self.config.ignore.contains(w.model.app) else { return }
+            self.log("event \(Event.appeared(id: id, app: w.model.app).logLine)")
             guard w.model.resizable else {   // Kopier-/Fortschrittsfenster: bleibt frei, auch bei place
                 self.handledNew.insert(id)
                 self.log("neu \(self.describe(w)) – Größe nicht änderbar, bleibt frei")

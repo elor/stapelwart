@@ -50,11 +50,13 @@ struct ReconcileTests {
         let o = p.reconcile(previous: [5: 2, 6: 2])
         expect(!o.model.contains(5))
         expect(o.moves == [Move(6, 2, Rect(x: 3630, y: 0, w: 640, h: 1440))])
+        expect(o.events.contains(.moved(id: 5, app: "A")))
         // nur senkrecht per Titelleiste verschoben (beide waagrechten Kanten): bleibt im Modell, nichts erzwingen
         let ws2 = [w(5, 2, 3630, 100, 640, 720), w(6, 2, 3630, 720, 640, 720)]
         var q = Planner(scene(ws2), m)
         let o2 = q.reconcile(previous: [5: 2, 6: 2])
         expect(o2.moves == [] && o2.model == m)
+        expect(o2.events.isEmpty)   // reine Senkrechtverschiebung: kein Kantenziehen, nicht frei → kein Ereignis
     }
 
     func testOtherDisplayLeavesColumn() {
@@ -77,6 +79,7 @@ struct ReconcileTests {
         let o = p.reconcile(previous: [1: 1, 2: 1], baseline: base)
         expect(o.moves == [])
         expect(o.model.layouts["L10"]?.columns == [[[7]], [[2]]])
+        expect(o.events.contains(.tabSwitched(from: 1, to: 7, app: "T")))
         // Tab geschlossen: 7 existiert nicht mehr, 1 ist wieder da
         var q = Planner(scene([w(1, 1, 0, 0, 855, 1112, app: "T"), w(2, 1, 855, 0, 855, 1112, app: "B")], existing: [1, 2]), o.model)
         let o2 = q.reconcile(previous: [7: 1, 2: 1], baseline: [7: base[1]!, 2: base[2]!])

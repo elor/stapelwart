@@ -18,8 +18,10 @@ public struct Outcome: Equatable, Sendable {
     public var notes: [String] = []
     /// Layouts, die absichtlich geleert wurden (Laptop füllt den Bildschirm) – kein Fall für die Wiederherstellung
     public var cleared: Set<String> = []
-    public init(moves: [Move] = [], model: LayoutModel, notes: [String] = [], cleared: Set<String> = []) {
-        self.moves = moves; self.model = model; self.notes = notes; self.cleared = cleared
+    /// Klassifizierte Absichten dieses Laufs (fürs strukturierte Log – Stufe 1 des Event-Refactors)
+    public var events: [Event] = []
+    public init(moves: [Move] = [], model: LayoutModel, notes: [String] = [], cleared: Set<String> = [], events: [Event] = []) {
+        self.moves = moves; self.model = model; self.notes = notes; self.cleared = cleared; self.events = events
     }
 }
 
@@ -39,6 +41,8 @@ public struct Planner {
     /// Rahmen außerhalb des Modells (Vollbild, Viertel, schwebend, Laptop füllt)
     var free: [Move] = []
     var notes: [String] = []
+    /// klassifizierte Absichten dieses Laufs (parallel zu notes, fürs strukturierte Log)
+    var events: [Event] = []
     /// absichtlich geleerte Layouts (Laptop füllt)
     var cleared: Set<String> = []
 

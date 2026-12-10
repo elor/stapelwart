@@ -34,6 +34,7 @@ extension Planner {
                 }) else { continue }
                 model.layouts[key]!.replace(id, with: tab.id)
                 notes.append("\(id) \(app): Tab gewechselt → \(tab.id) übernimmt den Platz")
+                events.append(.tabSwitched(from: id, to: tab.id, app: app))
             }
         }
 
@@ -50,6 +51,7 @@ extension Planner {
             for id in model.layouts[key]!.ids {
                 if let ex = scene.existing, !ex.contains(id) {
                     model.layouts[key]!.remove(id)
+                    events.append(.closed(id: id, app: win(id)?.app ?? "?"))
                 } else if let w = win(id), w.visible, !detached(key), !covered, !showsFullscreen(w.display), D == nil || w.display != D!.index || w.nativeFullscreen {
                     model.layouts[key]!.remove(id)
                     notes.append("\(id) \(w.app): anderer Bildschirm/Space → aus der Spalte")
@@ -74,8 +76,10 @@ extension Planner {
         if toFree.count == 1, let (key, id, app) = toFree.first {
             model.layouts[key]!.remove(id)
             notes.append("\(id) \(app): verschoben → frei")
+            events.append(.moved(id: id, app: app))
         } else if toFree.count > 1 {
             notes.append("\(toFree.count) Fenster gleichzeitig verschoben (\(toFree.map(\.2).joined(separator: ", "))) – System, nicht freigegeben")
+            events.append(.systemShift(count: toFree.count))
         }
 
         // 3. Laptop: Spalte durch Weggang leer → die andere füllt den Bildschirm
@@ -86,7 +90,7 @@ extension Planner {
 
         var moves = relayout(from: before, visBefore, visNow)
         moves += free
-        return Outcome(moves: moves, model: model, notes: notes, cleared: cleared)
+        return Outcome(moves: moves, model: model, notes: notes, cleared: cleared, events: events)
     }
 
     /// Vorschau während des Ziehens (Maustaste gedrückt): weicht von Fenster id genau eine senkrechte Kante
@@ -136,6 +140,7 @@ extension Planner {
         var e = L.rowEdges(vs)
         let v = min(max((y - F.y) / F.h, e[j - 1] + m), e[j + 1] - m)
         guard abs(v - e[j]) * F.h >= Tol.minChange else { return }
+        events.append(.edgeDragged(id: id, app: win(id)?.app ?? ""))
         notes.append("\(id) \(win(id)?.app ?? ""): Kante gezogen → Zeile \(j) \(String(format: "%.3f", e[j])) → \(String(format: "%.3f", v))")
         e[j] = v
         // ganze Plätze (inkl. unsichtbarer IDs) gewichten, damit das Gewicht am Platz hängt
@@ -164,6 +169,7 @@ extension Planner {
         guard lo <= hi else { return }
         let v = min(max((x - F.x) / F.w, lo), hi)
         guard abs(v - L.bounds[bi]) * F.w >= Tol.minChange else { return }
+        events.append(.edgeDragged(id: id, app: win(id)?.app ?? ""))
         notes.append("\(id) \(win(id)?.app ?? ""): Kante gezogen → Grenze \(bi + 1) \(String(format: "%.3f", L.bounds[bi])) → \(String(format: "%.3f", v))")
         L.bounds[bi] = v
         model.layouts[key] = L
