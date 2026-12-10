@@ -61,20 +61,27 @@ else
 fi
 
 # Nach dem Neubau ist die Signatur eine neue: Die Code-Signatur-Prüfung kann den ersten Start
-# abweisen („Launch Constraint Violation“, zu sehen in ~/Library/Logs/DiagnosticReports),
+# abweisen („Launch Constraint Violation", zu sehen in ~/Library/Logs/DiagnosticReports),
 # launchd versucht es mit immer längeren Pausen wieder. Ein Prozess, der 3 Sekunden überlebt,
-# hat die Prüfung hinter sich – sonst hilft hier ein kickstart; mehrere Instanzen (nicht
-# beobachtete Überbleibsel von launchd-Retrys) werden abgeräumt, damit genau einer verwaltet.
+# hat die Prüfung hinter sich – sonst hilft hier ein Neuaufbau des Jobs; mehrere Instanzen
+# (nicht beobachtete Überbleibsel von launchd-Retrys) werden abgeräumt, damit genau einer verwaltet.
+# Kickstart allein hat einen festgefahrenen Job dabei nicht immer gelöst – bootout verwirft
+# die Zustands cache von launchd gleich mit (2026-12-10: der Dienst startete erst danach wieder).
 BIN=$APP/Contents/MacOS/stapelwart
+rebuild_job() {
+  launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+  sleep 1
+  launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null || true
+}
 for _ in {1..10}; do
   sleep 3
   pids=$(pgrep -f "$BIN" || true)
   n=$(printf '%s\n' "$pids" | grep -c . || true)
   case $n in
     1) echo "läuft (PID $pids)"; exit 0 ;;
-    0) launchctl kickstart -k "gui/$(id -u)/$LABEL" 2>/dev/null || true ;;
+    0) rebuild_job ;;
     *) kill $pids 2>/dev/null || true; sleep 1
-       launchctl kickstart -k "gui/$(id -u)/$LABEL" 2>/dev/null || true ;;
+       rebuild_job ;;
   esac
 done
 echo "WARNUNG: Der Dienst startet nicht – die Signaturprüfung nach dem Neubau braucht" >&2
