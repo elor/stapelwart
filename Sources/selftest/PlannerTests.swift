@@ -71,6 +71,41 @@ struct PlannerTests {
         expect(approx(o2.model.layouts["11"]?.bounds, [1.0 / 3, 0.75]))
     }
 
+    func testRightIntoVisuallyEmptyColumnTakesFullHeight() {
+        // Log 2026-12-10 08:47: center → br → center → right. br hat in der (visuell leeren) rechten
+        // Spalte eine freie Hälfte angelegt; sie überlebt den Weg zurück in die Mitte, weil ausgeblendete
+        // Fenster (6, 7) ihren Eintrag behalten. Beim rechten Pfeil füllte das Fenster nur die Hälfte –
+        // obwohl es allein in der Spalte steht. Es soll die ganze Spalte einnehmen.
+        let hidden = { (id: Int, y: Double) in Window(id: id, app: "G", display: 2, frame: Rect(x: 3630, y: y, w: 640, h: 720), visible: false) }
+        var ws = [w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 1440), hidden(6, 0), hidden(7, 720)]
+        // wie beim Dienst: die Rahmen der Fenster folgen ihren Verschiebungen
+        func step(_ m: LayoutModel, focus: Int, _ a: String) -> Outcome {
+            let o = run(ws, m, focus: focus, a)
+            ws = ws.map { v in o.moves.first(where: { $0.id == v.id }).map { Window(id: v.id, app: v.app, display: $0.display, frame: $0.frame, visible: v.visible) } ?? v }
+            return o
+        }
+        let c1 = step(ext3([[], [[4]], [[5], [6], [7]]]), focus: 5, "center")   // 5 in die Mitte
+        expect(c1.model.layouts["11"]?.columns == [[], [[4], [5]], [[6], [7]]])
+        let c2 = step(c1.model, focus: 5, "br")                                 // Hälfte der leeren Spalte
+        expect(c2.model.layouts["11"]?.columns[2] == [[], [5], [6], [7]])
+        let c3 = step(c2.model, focus: 5, "center")                             // zurück in die Mitte
+        expect(c3.model.layouts["11"]?.columns[2] == [[], [6], [7]])
+        let c4 = step(c3.model, focus: 5, "right")                              // → ganze Spalte
+        expect(c4.model.layouts["11"]?.columns[2] == [[5], [6], [7]])
+        expect(c4.moves.contains(Move(5, 2, right)))
+    }
+
+    func testNewWindowIntoVisuallyEmptyColumnTakesFullHeight() {
+        // derselbe Grundfall über „new“: ein neues Fenster erscheint genau in der (visuell leeren)
+        // rechten Spalte – ausgeblendete Fenster und eine alte freie Hälfte – und soll die volle Höhe
+        // einnehmen, nicht unter die freien Hälfte eingereiht werden
+        let hidden = { (id: Int, y: Double) in Window(id: id, app: "G", display: 2, frame: Rect(x: 3630, y: y, w: 640, h: 720), visible: false) }
+        let ws = [w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 1440), hidden(6, 0), hidden(7, 720)]
+        let o = run(ws, ext3([[], [[4]], [[], [6], [7]]]), focus: 5, "new")
+        expect(o.model.layouts["11"]?.columns[2] == [[5], [6], [7]])
+        expect(!o.moves.contains { $0.id == 5 })   // steht schon in voller Höhe – kein Versatz
+    }
+
     func testMaximizeAndBack() {
         // Mitte: 4 oben, 5 unten; ↩ auf 5 löst auf; ↩ → Vollbild; ↩ → zurück unten in die Mitte (eigener Platz)
         let ws = [w(4, 2, 2350, 0, 1280, 720), w(5, 2, 2350, 720, 1280, 720)]

@@ -151,7 +151,9 @@ extension Planner {
     /// Liegt das Fenster schon an diesem Ende der gestapelten Spalte: Breite umschalten.
     /// fresh: ohne andere Spaltenfenster mit Standardbreiten beginnen.
     /// half: Fenster in einer sonst leeren Spalte nimmt nur seine Hälfte ein, die andere bleibt frei
-    /// (Seitentasten tl/tr/bl/br); ein freier Platz am Einfügeende wird gefüllt statt ein neuer angelegt
+    /// (Seitentasten tl/tr/bl/br); ein freier Platz am Einfügeende wird gefüllt statt ein neuer angelegt.
+    /// Steht das Fenster allein in der Spalte (keine sichtbaren Fenster darin), nimmt es ohne `half` die
+    /// volle Höhe – eine dort übrig gebliebene freie Hälfte zählt nicht mit
     mutating func stackpos(_ f: Window, _ c: Int, top: Bool, fresh: Bool = true, half: Bool = false) {
         let key = key3, E = ext
         var L = model.layouts[key] ?? .three()
@@ -171,9 +173,13 @@ extension Planner {
         L = model.layouts[key]!
         L.columns[c] = L.columns[c].flatMap { $0.count > 1 ? $0.map { [$0] } : [$0] }   // aufgelöste Mitte neu stapeln
         let alone = !occupied(L, c, E.index, seen)
-        if half && alone {
+        if alone {
             let ghosts = L.columns[c].filter { !$0.isEmpty }   // ausgeblendete Fenster behalten ihren Eintrag
-            L.columns[c] = (top ? [[f.id], []] : [[], [f.id]]) + ghosts
+            if half {
+                L.columns[c] = (top ? [[f.id], []] : [[], [f.id]]) + ghosts
+            } else {
+                L.columns[c] = [[f.id]] + ghosts   // visuell leere Spalte: volle Höhe, alte freie Hälfte entfällt
+            }
         } else if top {
             if L.columns[c].first?.isEmpty == true { L.columns[c][0] = [f.id] } else { L.columns[c].insert([f.id], at: 0) }
         } else {
@@ -536,7 +542,11 @@ extension Planner {
         for c in L.columns.indices {
             guard matchesColumn(f.frame, L, D, c, minWidth: minw(f.id)) else { continue }
             let vs = visibleSlots(L, c, D.index, seen)
-            if L.isTwo && (vs.count <= 1 || f.frame.h > 0.75 * F.h) {
+            if vs.isEmpty {
+                // Spalte visuell leer (ausgeblendete Fenster behalten ihren Eintrag): das neue Fenster
+                // nimmt die volle Höhe, eine alte freie Hälfte entfällt
+                L.columns[c] = [[f.id]] + L.columns[c].filter { !$0.isEmpty }
+            } else if L.isTwo && (vs.count <= 1 || f.frame.h > 0.75 * F.h) {
                 L.columns[c] = joinFront(f.id, L.columns[c])
             } else {
                 // vor den ersten sichtbaren Platz, dessen Mitte tiefer liegt
