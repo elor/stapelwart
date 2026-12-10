@@ -1,0 +1,60 @@
+# Ein Tag v* pushen → GitHub-Release: die Tag-Meldung wird zu den Notizen,
+# GitHub hängt das Quellcode-Archiv automatisch an. Ohne Build und ohne Zertifikat –
+# installiert wird stapelwart per make install aus dem Quellcode.
+#
+# Tags, die vor diesem Workflow angelegt wurden, lösen beim (Neu-)Pushen nichts aus –
+# für sie: actions → Release → Run workflow. Das Feld tag leer lassen zieht alle Tags
+# ohne Release nach, einen Tag nennen zieht nur diesen nach. Vorhandene Releases
+# bleiben unangetastet; ein erneuter Lauf ist ungefährlich.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag zum Nachziehen (leer = alle Tags ohne Release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Release(s) anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          release_one() {
+            local tag="$1"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "$tag hat schon einen Release – überspringen"
+              return
+            fi
+            git fetch --force origin "refs/tags/$tag:refs/tags/$tag"
+            git tag -l --format='%(contents)' "$tag" > notes.md
+            local title="Stapelwart ${tag#v}"
+            if [ -s notes.md ]; then
+              gh release create "$tag" --title "$title" --notes-file notes.md
+            else
+              gh release create "$tag" --title "$title" --generate-notes
+            fi
+          }
+          if [ -n "$PUSH_TAG" ]; then
+            release_one "$PUSH_TAG"
+          elif [ -n "$INPUT_TAG" ]; then
+            release_one "$INPUT_TAG"
+          else
+            git ls-remote --tags origin 'refs/tags/v*' | awk '{print $2}' | sed 's|refs/tags/||' | grep -v '{}' | sort |
+              while read -r tag; do release_one "$tag"; done
+          fi
