@@ -115,9 +115,19 @@ column below 8%: the other boundary gives way.
 | a second window joins a column with a free half (key, drop, new window, shown again) | the free half disappears, the windows share the height |
 | focused window closed, macOS focuses no other window (app stays in front without windows: Spotify, Calendar …) | focus goes to the window that now lies where the closed one was (usually the neighbour closing the gap), else to the previously focused visible window (`focus-return off` disables); not when the window went to native full screen or another space |
 | MacBook column emptied | the other column fills the screen, its windows leave the layout |
-| column edge / row edge dragged | boundary follows (≥ 8% each), live |
-| dragged by the title bar | lands in the slot under the pointer as it will be after placing (n + 1 equal slots); a free half under the pointer is filled, a shared area joined in front; placeholder while dragging; MacBook alone in its column → columns swap |
+| column edge / row edge dragged | boundary follows (≥ 8% each), live; stacked siblings and the neighbouring column follow while dragging; row heights survive hiding and showing |
+| dragged by the title bar | lands in the slot under the pointer as it will be after placing (n + 1 equal slots); a free half under the pointer is filled, a shared area joined in front; placeholder while dragging; MacBook alone in its column → columns swap and widths travel along; floating windows stay floating (`float-center` floats a column window) |
+| several windows moved at once (space switch, screen lock, display change) | not the user: nothing is released |
+| layout lost (no window in it) but windows sit exactly in column positions (Mac restarted) | layout rebuilt from where the windows are: boundaries, slots and heights |
+| app refuses to get narrower | its minimum width is learned and treated like `minw`; dragging one window narrower by hand lets only that window stay that narrow |
 | moved by something else | leaves the layout |
+
+> Tip: `defaults write -g NSWindowShouldDragOnGesture -bool true` lets macOS move a window when you hold ⌃⌘ and drag anywhere inside it – no need to aim for the title bar. Takes effect after restarting the app (or logging out and in); most apps support it, not all.
+
+## Persistence
+
+- The layout (column boundaries, which window sits where) lives in `~/.cache/stapelwart-layout.json`, so a restart keeps it.
+- Learned minimum widths live in `~/.cache/stapelwart-minw.json`.
 
 ## Decided
 

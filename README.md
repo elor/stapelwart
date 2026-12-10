@@ -119,41 +119,11 @@ ignore System Settings
 
 ## Actions
 
-| Action                       | External monitor                                                                                                                                                                             | Laptop screen                                                                           |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `tl` `tc` `tr`               | on top of the left / center / right stack; alone in a side column: top half only, the bottom stays free for the next window<br>again: column width ¼ ↔ ⅓ (center ½ → ⅓ → ⅔)               | same, if there is no external monitor                                                   |
-| `bl` `bc` `br`               | below the left / center / right stack; alone in a side column: bottom half only<br>again: as above                                                                                            | same, if there is no external monitor                                                   |
-| `center`                     | bottom of the center stack<br>again: center ½ → ⅓ → ⅔, sides follow ¼ / ⅓ / ⅙                                                                                                                 | same, if there is no external monitor                                                   |
-| `left` `right`               | not in a side column: bottom of that column<br>in a side column: toward its own edge first takes the whole column height (if half of it is free), then shrinks (¼ ↔ ⅓, small → large), toward the other side grows, already large → into the other side column | same rule with ⅓ / ½ / ⅔ (half-height window: whole column first); the other side follows; other side empty → moves over |
-| `maximize`                   | in the center stack: unstack, all full height, focused window in front; side column or floating: into the center at full height<br>again (full-height center window): full screen; again: back to its old place            | toggle maximize                                                                         |
-| `first-fourth` `last-fourth` | into the left / right column, which becomes ⅙ wide; neighbours follow<br>again: next larger split ⅙ → ¼ → ⅓                                                                                 | left / right column at ¼, the other side gets ¾<br>again: ¼ → ⅓ → ½ → ⅔                 |
-| `wide-left` `wide-right`     | one window across the left + center (or center + right) columns at full height; their windows stay behind it. Drag its inner edge or press ←/→ to resize against the remaining column (⅙ / ¼ / ⅓)<br>again: remaining column ¼ ↔ ⅓ | same, if there is no external monitor |
-| `float-center`               | center on the window's screen, size kept; the window floats (no column) until another key places it                                                                                          | same                                                                                    |
-| `fullscreen`                 | native full screen, like the green window button (own space); again: back. The window leaves its column                                                                                      | same                                                                                    |
-| `to-macbook` `to-external`   | `to-external`: from the MacBook back to its old place, else the bottom of the center stack                                                                                                                            | `to-macbook`: back to its old place, else into the free column, else maximized                                      |
-| `swap` (⌃⌥ Tab)              | swap places with the previously focused window (any column, any screen); widths and heights stay, a free window swaps frames | same |
-| `move-up` `move-down`        | swap with the window above / below in its column (a free half counts as a slot)<br>shared area, wide or free window: nothing | same in MacBook columns |
-| `focus-left` … `focus-down`  | focus the next visible window in that direction, also on the other screen; windows side by side first; nothing moves | same |
-| `q1`–`q4`                    | quarter of the window's screen                                                                                                                                                               | top/bottom half of the left/right column;<br>other windows there move to the other half |
-
-Automatic, no key needed:
-
-- column edge dragged with the mouse → the column boundary follows (any width; each column stays ≥ 8%); stacked siblings and the neighbouring column follow live while you drag. Keys cycle on from there to the nearest preset in the pressed direction
-- top/bottom edge of a stacked window dragged → the window above/below follows (each keeps ≥ 8% of the height); heights survive hiding and showing, and reset to equal when a key adds, removes or reorders windows of that column
-- closed or hidden windows → the rest of the column moves up; hidden windows return to their place when shown again
-- focused window closed and macOS focuses no other window (Spotify, Calendar …) → focus stays in place: it goes to the window that now lies where the closed one was (usually the neighbour that closes the gap), else to the previously focused window (`focus-return off` disables)
-- column window dragged by its title bar → it lands in the column where you drop it: into the slot that lies under the pointer once it is placed (with three windows: upper, middle or lower third), on a free half into that half; windows sharing one area (unstacked center, MacBook column) take it in front. While you drag, the target column already opens the slot, a translucent placeholder shows where the window will land (also in empty columns) and the window keeps its size until it lands (`drag-resize on` gives it the target size already while dragging). MacBook: a window alone in its column swaps sides with the other column, widths travel along. Floating windows stay floating when dragged; to float a column window use `float-center`
-  - tip: `defaults write -g NSWindowShouldDragOnGesture -bool true` makes macOS itself move a window when you hold ⌃⌘ and drag anywhere inside it – no need to aim for the title bar. Takes effect after restarting the app (or logging out and in); most apps support it, not all
-- windows moved by something else (Raycast, the app itself) or dropped on a screen without columns → leave their column and float freely, the old column closes the gap; the next key press places them again
-- new windows on the external monitor → bottom of the center stack, unless they already sit in a column
-- new windows on the MacBook → a free column; the other window moves to the other side
-- screens matched by `ignore-display` (TV, projector, AirPlay) don't take part: no columns there, keys treat the setup as if they were absent, a column window moved there leaves its column. A new window that opens there is fetched to the other screens like any new window; if the screen showed a full-screen app (presentation, video) before, that app is brought back to the front. The log and `make status` list every screen with name, size, dpi and UUID
-- windows that can't be resized (Finder's copy progress and similar) are never placed automatically and never pulled in as "the other window"; a key still places them
-- MacBook column emptied by closing, hiding, minimizing or moving its window to the other screen → the other column fills the screen
-- the layout (column boundaries, which window sits where) lives in `~/.cache/stapelwart-layout.json`, so a restart keeps it
-- several windows "moved" at once (space switch, screen lock, display change) → not the user: nothing is released
-- a screen without any window in the layout, but windows sitting exactly in column positions (lost layout, Mac restarted) → the layout is rebuilt from where the windows are: boundaries, slots and heights
-- apps that refuse to get narrower → their minimum width is learned (`~/.cache/stapelwart-minw.json`) and treated like `minw`; drag a single window narrower by hand (Finder without its sidebar) and only that window may stay that narrow
+Keys place the focused window relative to the screen layout — on the external monitor a three-column
+layout with the main column in the center and other windows stacked left and right, on the MacBook
+two columns. What every key does in every window state, and what happens without any key (new,
+closed, hidden or dragged windows), is specified in [docs/BEHAVIOR.md](docs/BEHAVIOR.md): the
+source of truth for the code, one test per row.
 
 ## Diagnostics
 
