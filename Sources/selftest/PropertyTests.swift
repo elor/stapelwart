@@ -98,6 +98,8 @@ struct PropertyTests {
         var endedEdge: Drag?
         /// per macOS-Kacheln eingerastet: verweigert jede Größe und Lage von außen, bis der Nutzer es wegzieht
         var tiled: Set<Int> = []
+        /// von reconciles committete Ereignisse – für den Characterization-Dump (SELFTEST_DUMP_EVENTS)
+        var eventLog: [Event] = []
 
         var existing: Set<Int> { Set(windows.map(\.id) + hidden.map(\.id)) }
 
@@ -185,6 +187,7 @@ struct PropertyTests {
         }
 
         mutating func commit(_ o: Outcome) {
+            eventLog.append(contentsOf: o.events)
             model = o.model
             send(o.moves)
         }
@@ -588,6 +591,9 @@ struct PropertyTests {
     /// Abdeckung (SELFTEST_STATS=1): wie viel Modell die Folgen tatsächlich erzeugen
     static var stats = (steps: 0, inModel: 0, maxInModel: 0, withStacks: 0, withWide: 0, events: 0, learned: 0)
 
+    /// Characterization (SELFTEST_DUMP_EVENTS=<Datei>): Event-Folge je Startwert, für den Vorher/Nachher-Vergleich
+    static var eventDump: [(seed: UInt64, events: [Event])] = []
+
     /// Folge ab leerer Welt abspielen; liefert (Schrittindex, Regel, Protokoll) des ersten Fehlers
     static func play(_ steps: [Step], seed: UInt64, count: Bool = false, verbose: Bool = false) -> (Int, String, [String])? {
         var world = World()
@@ -617,6 +623,7 @@ struct PropertyTests {
             if world.model.layouts.values.contains(where: { $0.wide != nil }) { stats.withWide += 1 }
         }
         if count { stats.events += world.processed; stats.learned += world.session.learned.count }
+        if count, ProcessInfo.processInfo.environment["SELFTEST_DUMP_EVENTS"] != nil { eventDump.append((seed, world.eventLog)) }
         return nil
     }
 
@@ -640,6 +647,7 @@ struct PropertyTests {
     }
 
     func testRandomSequences(seeds: Int = 200, length: Int = 40) {
+        PropertyTests.eventDump = []
         var failing = 0
         var rules: [String: Int] = [:]
         var shownFocus = false   // kürzeste Folge nur einmal ausgeben (SELFTEST_FOCUS=<Regel>: für diese Regel)
@@ -669,6 +677,12 @@ struct PropertyTests {
         if ProcessInfo.processInfo.environment["SELFTEST_STATS"] != nil {
             let s = PropertyTests.stats
             print("Zufallstest: \(s.steps) Schritte, \(s.events) Ereignisse, Ø \(String(format: "%.1f", Double(s.inModel) / Double(max(s.steps, 1)))) Fenster im Modell (max \(s.maxInModel)), Stapel in \(s.withStacks), breit in \(s.withWide) Schritten, \(s.learned) gelernte Mindestbreiten")
+        }
+        if let path = ProcessInfo.processInfo.environment["SELFTEST_DUMP_EVENTS"] {
+            let lines = PropertyTests.eventDump.map { "\($0.seed): \($0.events.map(\.logLine).joined(separator: " | "))" }
+            try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
+            let n = PropertyTests.eventDump.reduce(0) { $0 + $1.events.count }
+            print("Characterization: \(n) Ereignisse über \(PropertyTests.eventDump.count) Startwerte nach \(path)")
         }
     }
 }
