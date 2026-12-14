@@ -117,6 +117,7 @@ column below 8%: the other boundary gives way.
 | MacBook column emptied | the other column fills the screen, its windows leave the layout |
 | column edge / row edge dragged | boundary follows (≥ 8% each), live; stacked siblings and the neighbouring column follow while dragging; row heights survive hiding and showing |
 | dragged by the title bar | lands in the slot under the pointer as it will be after placing (n + 1 equal slots); a free half under the pointer is filled, a shared area joined in front; placeholder while dragging; MacBook alone in its column → columns swap and widths travel along; floating windows stay floating (`float-center` floats a column window) |
+| Escape while dragging by the title bar | no drop zones any more: placeholder gone, the old column closes its gap at once, a size taken while dragging goes back; released, the window stays free where it is |
 | several windows moved at once (space switch, screen lock, display change) | not the user: nothing is released |
 | layout lost (no window in it) but windows sit exactly in column positions (Mac restarted) | layout rebuilt from where the windows are: boundaries, slots and heights |
 | app refuses to get narrower | its minimum width is learned and treated like `minw`; dragging one window narrower by hand lets only that window stay that narrow |
