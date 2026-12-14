@@ -676,6 +676,19 @@ final class Daemon {
         let before = withDragFrames(snap, d)
         let el = snap.live(d.id)?.element
         let pt = System.pointer
+        // Escape beim Ziehen an der Titelleiste: Ablagezonen aus, das Fenster wird frei
+        if d.kind == .move, !d.floating, System.escapeDown {
+            let esc = d.escape(model: model) { r in
+                guard let el else { return nil }
+                System.setFrameLight(el, r, moveToo: false)
+                return System.frame(el)
+            }
+            log("gezogen \(describe(snap.live(d.id))): Escape → frei")
+            if !esc.live.isEmpty { apply(esc.live, before, live: true) }
+            overlay.hide()
+            drag = d
+            return
+        }
         let step = d.tick(frame: el.flatMap { System.frame($0) }, pointer: (pt.x, pt.y), model: model,
                           baseline: session.baseline[d.id], dragResize: d.kind == .move && config.dragResize && el != nil) { r in
             guard let el else { return nil }
@@ -715,7 +728,7 @@ final class Daemon {
         let snap = System.snapshot()
         let pt = System.pointer
         guard let (o, placed) = d.drop(scene: scene(snap), model: model, pointer: (pt.x, pt.y)) else { return false }
-        log("gezogen \(describe(snap.live(d.id))) → " + (placed ? "abgelegt" : "kein Spaltenlayout, frei")
+        log("gezogen \(describe(snap.live(d.id))) → " + (placed ? "abgelegt" : d.floating ? "frei (Escape)" : "kein Spaltenlayout, frei")
             + (d.steps > 0 ? " (\(d.steps) Vorschauen)" : ""))
         commit(o, snap)
         if placed { session.touched.remove(d.id) }

@@ -8,9 +8,10 @@ extension Planner {
     ///   true = losgelassen (das Fenster rastet an seinem Platz ein)
     /// - placed: false = unter dem Zeiger liegt kein Spaltenlayout – das Modell bleibt, der Abgleich gibt
     ///   das Fenster frei
+    /// - float: Escape beim Ziehen – keine Ablagezonen, das Fenster verlässt seine Spalte, die schließt ihre Lücke
     /// nil = Fenster nicht im Modell (freie Fenster bleiben beim Ziehen frei).
     public mutating func dragMove(_ id: Int, x: Double, y: Double, shown: LayoutModel? = nil,
-                                  drop: Bool) -> (outcome: Outcome, placed: Bool)? {
+                                  drop: Bool, float: Bool = false) -> (outcome: Outcome, placed: Bool)? {
         guard model.contains(id), win(id) != nil else { return nil }
         let base = model
         let snap = self
@@ -23,7 +24,11 @@ extension Planner {
         // verglichen wird mit der zuletzt gezeigten Vorschau, sonst mit dem Stand vor dem Ziehen – jeweils mit dem
         // gezogenen Fenster dort, wo das verglichene Modell es führt
         let visBefore = visible(in: base), visShown = visible(in: shown ?? base)
-        let placed = dropInto(id, x, y)
+        if float {
+            model.remove(id)
+            notes.append("\(id): Escape beim Ziehen → frei")
+        }
+        let placed = float ? false : dropInto(id, x, y)
         if placed {
             let dropped = self
             closeFreeHalves { dropped.after($0, $1) }

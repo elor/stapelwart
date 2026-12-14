@@ -20,6 +20,8 @@ public struct Drag {
     /// von einer Vorschau bewegte Fenster – beim Ablegen gegen ihr Soll geprüft (eine Vorschau läuft ohne
     /// Nachkontrolle; verschluckt eine App sie, z. B. Ghostty, korrigiert sonst niemand)
     public var previewed: Set<Int> = []
+    /// Escape gedrückt: keine Ablagezonen mehr, das Fenster wird frei abgelegt
+    public private(set) var floating = false
 
     /// Ergebnis eines Takts
     public struct Step {
@@ -75,6 +77,7 @@ public struct Drag {
             }
             steps += 1
         case .move:
+            if floating { if let f { setFrame(id, f) }; return step }
             if let f, let o = frame(id) {
                 // doch eine Größenänderung? Nur prüfen, solange Stapelwart selbst noch keine Größe gesetzt hat
                 if setSize == nil && (abs(f.w - o.w) > Tol.atTarget || abs(f.h - o.h) > Tol.atTarget) {
@@ -111,6 +114,28 @@ public struct Drag {
         return step
     }
 
+    /// Escape beim Ziehen an der Titelleiste: Ablagezonen aus, Platzhalter weg; die Spalte schließt sofort ihre
+    /// Lücke, eine beim Ziehen angenommene Zielgröße geht auf die Startgröße zurück. Beim Loslassen bleibt das
+    /// Fenster frei, wo es ist.
+    public mutating func escape(model: LayoutModel, resize: (Rect) -> Rect? = { _ in nil }) -> Step {
+        var step = Step()
+        guard kind == .move, !floating else { return step }
+        floating = true
+        if setSize != nil, let cur = frame(id) {
+            setSize = startSize
+            if let got = resize(Rect(x: cur.x, y: cur.y, w: startSize.w, h: startSize.h)) { setFrame(id, got) }
+        }
+        var p = Planner(scene, model)
+        if let (o, _) = p.dragMove(id, x: 0, y: 0, shown: shown, drop: false, float: true) {
+            step.live = o.moves
+            previewed.formUnion(o.moves.map(\.id))
+            for m in o.moves { setFrame(m.id, m.frame) }
+            shown = o.model
+            steps += 1
+        }
+        return step
+    }
+
     /// Nach dem Ende eines Kantenzugs (nach dem Abgleich): von der Vorschau bewegte Fenster, die nicht an ihrem
     /// Soll stehen, regulär setzen – etwa wenn der Zug am Ende doch nicht als Kantenzug galt
     public func settle(scene: Scene, model: LayoutModel) -> [Move] {
@@ -125,7 +150,7 @@ public struct Drag {
     public func drop(scene: Scene, model: LayoutModel, pointer: (x: Double, y: Double)) -> (outcome: Outcome, placed: Bool)? {
         guard kind == .move else { return nil }
         var p = Planner(scene, model)
-        guard var (o, placed) = p.dragMove(id, x: pointer.x, y: pointer.y, shown: shown, drop: true) else { return nil }
+        guard var (o, placed) = p.dragMove(id, x: pointer.x, y: pointer.y, shown: shown, drop: true, float: floating) else { return nil }
         // was eine Vorschau bewegt hat und nicht an seinem endgültigen Soll steht, regulär setzen (mit Nachkontrolle)
         let q = Planner(scene, o.model), have = Set(o.moves.map(\.id))
         for i in previewed.subtracting(have).subtracting([id]).sorted() {

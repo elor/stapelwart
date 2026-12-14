@@ -267,6 +267,9 @@ enum System {
     /// Mauszeiger in globalen Koordinaten (Ursprung oben links, wie die Fensterrahmen)
     static var pointer: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
+    /// Escape gerade gedrückt (Zustand abfragen, ohne Tastenereignisse abzufangen)
+    static var escapeDown: Bool { CGEventSource.keyState(.combinedSessionState, key: 0x35) }
+
     static var mouseDown: Bool { CGEventSource.buttonState(.combinedSessionState, button: .left) }
 
     /// Position + Größe so setzen, dass auch Ghostty beides übernimmt (wie yabai):

@@ -214,4 +214,25 @@ extension ReconcileTests {
         var v = Planner(scene(ws), m)
         expect(v.dragPreview(5, baseline: Rect(x: 3630, y: 0, w: 640, h: 480))?.moves == [Move(6, 2, Rect(x: 3630, y: 600, w: 640, h: 360))])
     }
+
+    func testEscapeWhileDraggingFloats() {
+        // ¼|½|¼: links 2, Mitte 4, rechts 5/6; 5 an der Titelleiste über die linke Spalte gezogen
+        let m = LayoutModel(layouts: ["11": ScreenLayout(bounds: [0.25, 0.75], columns: [[[2]], [[4]], [[5], [6]]])])
+        let ws = [w(2, 2, 1710, 0, 640, 1440), w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 3630, 0, 640, 720), w(6, 2, 3630, 720, 640, 720)]
+        var d = Drag.move(5, scene: scene(ws), model: m, baseline: Rect(x: 3630, y: 0, w: 640, h: 720))!
+        let s1 = d.tick(frame: Rect(x: 1800, y: 900, w: 640, h: 720), pointer: (2000, 1000), model: m, baseline: nil)
+        expect(s1.placeholder != nil && s1.live.contains { $0.id == 2 })   // links macht Platz
+        // Escape: links nimmt 2 wieder die volle Höhe (rechts hat 6 die Lücke schon in der Vorschau geschlossen);
+        // kein Platzhalter mehr
+        let e = d.escape(model: m)
+        expect(d.floating && e.placeholder == nil && e.live == [Move(2, 2, Rect(x: 1710, y: 0, w: 640, h: 1440))])
+        // weiter gezogen über eine Spalte: keine Ablagezone
+        let s2 = d.tick(frame: Rect(x: 2400, y: 300, w: 640, h: 720), pointer: (2600, 400), model: m, baseline: nil)
+        expect(s2.placeholder == nil && s2.live.isEmpty)
+        // losgelassen: frei, nicht im Modell, rechts bleibt 6 allein
+        let now = [w(2, 2, 1710, 0, 640, 1440), w(4, 2, 2350, 0, 1280, 1440), w(5, 2, 2400, 300, 640, 720), w(6, 2, 3630, 0, 640, 1440)]
+        let o = d.drop(scene: scene(now), model: m, pointer: (2600, 400))!
+        expect(!o.placed && !o.outcome.model.contains(5) && o.outcome.model.layouts["11"]?.columns[2] == [[6]])
+        expect(!o.outcome.moves.contains { $0.id == 5 })
+    }
 }

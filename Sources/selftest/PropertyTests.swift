@@ -369,16 +369,19 @@ struct PropertyTests {
             guard let w = rng.pick(world.modelWindows) else { return nil }
             let D = world.laptopOnly || rng.int(2) == 0 ? laptop : ext
             let x = D.frame.x + rng.range(5, D.frame.w - 5), y = D.frame.y + rng.range(5, D.frame.h - 5)
-            log.append("gezogen \(w.id) nach \(D.index) \(Int(x)),\(Int(y))")
+            let esc = rng.int(4) == 0   // beim Ziehen Escape gedrückt
+            log.append("gezogen \(w.id) nach \(D.index) \(Int(x)),\(Int(y))" + (esc ? " mit Escape" : ""))
             world.userPlaced.insert(w.id)
             world.tiled.remove(w.id)
             world.frameChanged(w.id, Rect(x: x - w.frame.w / 2, y: y, w: w.frame.w, h: w.frame.h), display: D.index)
             var p = world.planner()
-            if let (o, placed) = p.dragMove(w.id, x: x, y: y, drop: true) {
+            if let (o, placed) = p.dragMove(w.id, x: x, y: y, drop: true, float: esc) {
                 world.commit(o)
                 if placed { world.session.touched.remove(w.id) }
             }
             if let e = world.drain() { return e }
+            // 19. mit Escape abgelegt: frei
+            if esc && world.model.contains(w.id) { return "19 \(w.app)#\(w.id) nach Escape noch im Modell" }
         case .raycast:
             guard let w = rng.pick(world.modelWindows) else { return nil }
             var f = w.frame
