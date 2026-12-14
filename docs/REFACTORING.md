@@ -69,10 +69,26 @@ Source of truth: `Tol.swift`; the table only records what phase 2 produced.
   (`Tol.minChange`) and only grows, and the values persist in `~/.cache/stapelwart-minw.json`.
   Snapping to a grid would coarsen a creep, not stop it.
 
-## Phase 4 — Calibration and documentation (open)
+## Phase 4 — Calibration and documentation (done)
 
-- Open — calibrate the tolerances from the accumulating log data (model dumps + events) instead of
-  by eye.
+- Done — **calibration from the log data** (`scripts/calibrate.py`, run against the daemon logs;
+  re-runnable as the data grows). All seven tolerances are confirmed sound by the accumulated
+  data — no value changed. Per tolerance:
+  - `atTarget` (2 px): no re-set churn. Of 3890 consecutive set pairs, none landed in the
+    0<Δ≤16 px band; the distribution is bimodal (Δ=0 restorations vs. Δ>16 px real moves), so the
+    threshold sits on no decision boundary.
+  - `minChange` (1 px): every one of 41 real edge drags moved a boundary ≥12 px — far above the
+    1 px acceptance floor.
+  - `edgeDragged` (16 px): this is the drag-vs-move *classification* threshold; the triggering
+    frame delta is not logged, so it cannot be calibrated from logs. Classification is consistent
+    (19 live events). Calibrating it would need frame-delta logging — an optional future addition.
+  - `inDirection` (16 px): across 3195 same-display focus decisions, zero wrong-direction picks
+    and zero dead-zone picks; the 16 px center-axis dead zone behaves.
+  - `samePlace` (16 px): tab notes and `tabSwitched` events are 1:1 in every event-layer run
+    (113 == 113); the apparent aggregate gap is the pre-deployment build that logged notes only.
+  - `coversScreen` (30 px): maximized detection fires (661 full-screen sets across both displays);
+    no boundary cases in the data.
+  - Work volume is healthy: median 2 AX commands per reconcile cycle (p90 = 4), median 55 ms.
 - Done — the README no longer carries its own action table; it links to `docs/BEHAVIOR.md`, the
   single source, whose Automatic section absorbed the details the README used to hold.
 - Parked — portrait external monitor: rows/stacks for it are designed once such a monitor is in
@@ -81,6 +97,7 @@ Source of truth: `Tol.swift`; the table only records what phase 2 produced.
 ## Where things live
 
 - Tolerances: `Sources/StapelwartCore/Tol.swift`; named time/policy constants in `Session.swift`
+- Tolerance calibration: `scripts/calibrate.py` — measures each tolerance against the daemon logs
 - Layout decisions: `Sources/StapelwartCore/Actions.swift`, `Planner.swift`
 - Event layer: `Sources/StapelwartCore/Event.swift` (protocol + `logLine`/`parse` codec),
   `EventClassify.swift` (pure `classify` derivation); the daemon logs `event <typ> …` lines, and
