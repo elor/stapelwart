@@ -21,6 +21,11 @@ extension Planner {
         var priorTargets: [Int: Rect] = [:]
         for key in visibleKeys { priorTargets.merge(targets(key, visBefore)) { a, _ in a } }
 
+        // Ereignisse: die reine Ableitung läuft auf dem unveränderten Modell und liefert dieselben
+        // Ereignisse, die die Schritte unten bisher nebenbei anhängten (selftest vergleicht beides,
+        // SELFTEST_CHECK_CLASSIFY). Die Mutationen bleiben unangetastet in den Schritten unten.
+        events = classify(previous: previous, settling: settling, baseline: baseline, touched: touched, apps: apps)
+
         // 0. Tab-Wechsel: native Tabs sind je ein eigenes Fenster, sichtbar ist nur das gewählte. Verschwindet ein
         //    Modellfenster und taucht an genau seiner Stelle ein neues derselben App auf, übernimmt es dessen Platz –
         //    sonst gälte die Spalte als leer (Laptop: die andere füllte den Bildschirm)
@@ -36,7 +41,6 @@ extension Planner {
                 }) else { continue }
                 model.layouts[key]!.replace(id, with: tab.id)
                 notes.append("\(id) \(app): Tab gewechselt → \(tab.id) übernimmt den Platz")
-                events.append(.tabSwitched(from: id, to: tab.id, app: app))
             }
         }
 
@@ -53,7 +57,6 @@ extension Planner {
             for id in model.layouts[key]!.ids {
                 if let ex = scene.existing, !ex.contains(id) {
                     model.layouts[key]!.remove(id)
-                    events.append(.closed(id: id, app: win(id)?.app ?? apps[id] ?? "?"))
                 } else if let w = win(id), w.visible, !detached(key), !covered, !showsFullscreen(w.display), D == nil || w.display != D!.index || w.nativeFullscreen {
                     model.layouts[key]!.remove(id)
                     notes.append("\(id) \(w.app): anderer Bildschirm/Space → aus der Spalte")
@@ -78,10 +81,8 @@ extension Planner {
         if toFree.count == 1, let (key, id, app) = toFree.first {
             model.layouts[key]!.remove(id)
             notes.append("\(id) \(app): verschoben → frei")
-            events.append(.moved(id: id, app: app))
         } else if toFree.count > 1 {
             notes.append("\(toFree.count) Fenster gleichzeitig verschoben (\(toFree.map(\.2).joined(separator: ", "))) – System, nicht freigegeben")
-            events.append(.systemShift(count: toFree.count))
         }
 
         // 3. Laptop: Spalte durch Weggang leer → die andere füllt den Bildschirm
@@ -118,12 +119,10 @@ extension Planner {
     /// gezogene waagrechte Kante die Grenze zum Nachbarplatz (Ecke: beides). false = verschoben (beide
     /// senkrechten Kanten anders) – der Aufrufer gibt das Fenster frei.
     mutating func userEdges(_ key: String, _ id: Int, _ D: Display, _ a: Rect, _ base: Rect) -> Bool {
-        let tol = Tol.edgeDragged
-        let dl = abs(a.x - base.x), dr = abs(a.x + a.w - base.x - base.w)
-        let dt = abs(a.y - base.y), db = abs(a.y + a.h - base.y - base.h)
-        if dl > tol && dr > tol { return false }
-        if (dl > tol) != (dr > tol) { dragEdge(key, id, D, left: dl > tol, to: dl > tol ? a.x : a.x + a.w) }
-        if (dt > tol) != (db > tol) { dragRow(key, id, D, top: dt > tol, to: dt > tol ? a.y : a.y + a.h) }
+        let drags = userEdgeDrags(a, base)
+        if drags.move { return false }
+        if let left = drags.vLeft { dragEdge(key, id, D, left: left, to: left ? a.x : a.x + a.w) }
+        if let top = drags.hTop { dragRow(key, id, D, top: top, to: top ? a.y : a.y + a.h) }
         return true
     }
 
@@ -133,16 +132,8 @@ extension Planner {
     /// obere (top) oder untere Kante von Fenster id auf y gezogen: Grenze zum Nachbarplatz in der Spalte
     /// setzen, nur diese beiden Plätze ändern ihre Höhe. Kanten am Bildschirmrand zählen nicht.
     mutating func dragRow(_ key: String, _ id: Int, _ D: Display, top: Bool, to y: Double) {
-        guard var L = model.layouts[key], let c = L.locate(id)?.col else { return }
-        let vs = visibleSlots(L, c, D.index, seen)
-        guard let k = vs.firstIndex(where: { $0.contains(id) }), !vs.contains(where: \.isEmpty) else { return }
-        let j = top ? k : k + 1
-        guard j > 0, j < vs.count else { return }
-        let F = D.frame, m = Planner.minRow
+        guard let (j, v, vs, c) = rowBoundary(key, id, D, top: top, to: y), var L = model.layouts[key] else { return }
         var e = L.rowEdges(vs)
-        let v = min(max((y - F.y) / F.h, e[j - 1] + m), e[j + 1] - m)
-        guard abs(v - e[j]) * F.h >= Tol.minChange else { return }
-        events.append(.edgeDragged(id: id, app: win(id)?.app ?? ""))
         notes.append("\(id) \(win(id)?.app ?? ""): Kante gezogen → Zeile \(j) \(String(format: "%.3f", e[j])) → \(String(format: "%.3f", v))")
         e[j] = v
         // ganze Plätze (inkl. unsichtbarer IDs) gewichten, damit das Gewicht am Platz hängt
@@ -155,23 +146,7 @@ extension Planner {
     /// Grenzen bleiben mindestens `minColumn` (bzw. die Mindestbreite der Spaltenfenster) voneinander und vom Rand entfernt; Kanten am Bildschirmrand
     /// (ganz links, ganz rechts) gehören zu keiner Grenze und werden nicht übernommen
     mutating func dragEdge(_ key: String, _ id: Int, _ D: Display, left: Bool, to x: Double) {
-        guard var L = model.layouts[key], let c = L.locate(id)?.col else { return }
-        let n = L.wideOf(id)?.cols ?? 1   // breites Fenster: rechte Kante gehört zur Grenze hinter seiner letzten Spalte
-        let bi = left ? c - 1 : c + n - 1
-        guard bi >= 0, bi < L.bounds.count else { return }
-        let F = D.frame
-        // jede Spalte mindestens minColumn breit und so breit wie ihr breitestes Mindestbreiten-Fenster –
-        // außer dem gezogenen selbst: wie schmal es geht, zeigt der Nutzer gerade
-        func need(_ c: Int) -> Double {
-            let ws = L.columns[c].flatMap { $0 }.filter { $0 != id && seen($0, D.index) }.map { minw($0) }
-            return max(Planner.minColumn, (ws.max() ?? 0) / F.w)
-        }
-        let lo = (bi == 0 ? 0 : L.bounds[bi - 1]) + need(bi)
-        let hi = (bi == L.bounds.count - 1 ? 1 : L.bounds[bi + 1]) - need(bi + 1)
-        guard lo <= hi else { return }
-        let v = min(max((x - F.x) / F.w, lo), hi)
-        guard abs(v - L.bounds[bi]) * F.w >= Tol.minChange else { return }
-        events.append(.edgeDragged(id: id, app: win(id)?.app ?? ""))
+        guard let (bi, v) = columnBoundary(key, id, D, left: left, to: x), var L = model.layouts[key] else { return }
         notes.append("\(id) \(win(id)?.app ?? ""): Kante gezogen → Grenze \(bi + 1) \(String(format: "%.3f", L.bounds[bi])) → \(String(format: "%.3f", v))")
         L.bounds[bi] = v
         model.layouts[key] = L

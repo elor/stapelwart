@@ -51,8 +51,15 @@ Source of truth: `Tol.swift`; the table only records what phase 2 produced.
     `hidden` is now captured from precise signals only — AX window miniaturization and
     workspace app-hide; the frequent SLS-816 «unsichtbar» stays out because it is mostly tab and
     space noise. Space-switch capture remains open.
-  - Open — Stufe 3: extract the pure `classify(prev, cur, bookkeeping) → [Event]` from the
-    reconcile diff; a full `model × event → model` reducer remains a later, log-informed choice.
+  - Done — Stufe 3: the reconcile diff's event derivation is now the pure `Planner.classify`
+    (`EventClassify.swift`); `reconcile` calls it once on the unchanged model instead of appending
+    events beside its mutations. The edge predicates (`userEdgeDrags`, `columnBoundary`,
+    `rowBoundary`) are shared by `classify` and `userEdges`/`dragEdge`/`dragRow`, so every decision
+    has one source. Behavior-neutral: the selftest compares `classify` against the events
+    `reconcile` emits over 2000×80 random steps (`SELFTEST_CHECK_CLASSIFY`), and the characterization
+    harness (`SELFTEST_DUMP_EVENTS`) shows the logged event sequence is byte-identical before and
+    after (32307 events, 2000 seeds). A full `model × event → model` reducer remains a later,
+    log-informed choice.
 - Open — **learned minimum-width quantization**: snap and stabilize the minimum widths learned from
   apps so they stop jittering between runs.
 
@@ -69,5 +76,8 @@ Source of truth: `Tol.swift`; the table only records what phase 2 produced.
 
 - Tolerances: `Sources/StapelwartCore/Tol.swift`; named time/policy constants in `Session.swift`
 - Layout decisions: `Sources/StapelwartCore/Actions.swift`, `Planner.swift`
+- Event layer: `Sources/StapelwartCore/Event.swift` (protocol + `logLine`/`parse` codec),
+  `EventClassify.swift` (pure `classify` derivation); the daemon logs `event <typ> …` lines, and
+  the selftest replays the live log via `STAPELWART_LOG`
 - Behavior spec: `docs/BEHAVIOR.md` — source of truth for `Actions.swift`; each row should have a test
 - Open items: `TODO.md`
