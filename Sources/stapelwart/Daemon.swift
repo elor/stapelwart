@@ -156,7 +156,11 @@ final class Daemon {
             let p = (v * 1000).rounded() / 10
             return p == p.rounded() ? "\(Int(p))%" : String(format: "%.1f%%", p)
         }
-        func name(_ id: Int) -> String { byID[id].map { "\($0.app)#\(id)" } ?? "#\(id) (ausgeblendet)" }
+        func name(_ id: Int) -> String {
+            guard let w = byID[id] else { return "#\(id) (ausgeblendet)" }
+            let t = snap.live(id)?.title ?? ""
+            return "\(w.app)#\(id)" + (t.isEmpty ? "" : " „\(Daemon.shortTitle(t))“")
+        }
         var out: [String] = []
         var shown = Set<String>()
         out.append("Bildschirme:")
@@ -188,7 +192,7 @@ final class Daemon {
                 }
                 for w in L.wide ?? [] { out.append("    breit über \(names[w.col]) + \(names[w.col + w.cols - 1]): \(name(w.id))") }
             }
-            let free = snap.windows.filter { $0.model.display == d.index && !model.contains($0.model.id) }.map { "\($0.model.app)#\($0.model.id)" }
+            let free = snap.windows.filter { $0.model.display == d.index && !model.contains($0.model.id) }.map { name($0.model.id) }
             out.append("  frei: " + (free.isEmpty ? "–" : free.joined(separator: ", ")))
         }
         let others = model.layouts.filter { !shown.contains($0.key) && !$0.value.ids.isEmpty }.count
@@ -228,6 +232,14 @@ final class Daemon {
             guard let o = n.object as? String else { return }
             if o == "status" {   // stapelwart --status: Sicht des Dienstes in eine Datei, die der Aufrufer ausgibt
                 try? self.statusText().write(to: self.statusURL, atomically: true, encoding: .utf8)
+                return
+            }
+            if o == "status-json" {   // stapelwart --status --json
+                try? self.statusJSON().write(to: self.home.appendingPathComponent(".cache/stapelwart-status.json"), options: .atomic)
+                return
+            }
+            if o == "send", let u = n.userInfo as? [String: String], let a = u["action"] {   // stapelwart --send … (--wait/--focus/--window)
+                self.remoteSend(action: a, window: u["window"].flatMap { Int($0) }, focus: u["focus"] == "1", token: u["token"])
                 return
             }
             if o == "dump" {   // Diagnose: Momentaufnahme mit den Augen des Dienstes (der hat die Freigabe)

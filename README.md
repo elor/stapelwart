@@ -125,6 +125,22 @@ two columns. What every key does in every window state, and what happens without
 closed, hidden or dragged windows), is specified in [docs/BEHAVIOR.md](docs/BEHAVIOR.md): the
 source of truth for the code, one test per row.
 
+## Scripting
+
+For scripts and assistants (behaviour: [docs/BEHAVIOR.md](docs/BEHAVIOR.md#scripting-stapelwart---send)):
+
+```sh
+stapelwart --status --json                              # screens, columns with slots, all windows with title and place
+stapelwart --send place right 1 --window 8004 --wait    # top of the right column; prints the new place as JSON
+stapelwart --send place mac-left --window 8211 --wait   # MacBook, left column
+stapelwart --send to-macbook --window 7046 --wait       # any hotkey action, on a given window
+stapelwart --send place center --focus                  # focused window to the center stack, then focus it
+```
+
+`--wait` exits 0 and prints one JSON line (`{"ok":true,"action":…,"window":{"id","app","title","display","frame","focused","place":{…}|null}}`),
+or exits 1 with the reason on stderr; 2 if the service does not answer. `place` is idempotent and never cycles widths;
+without `--focus` nothing is focused or raised.
+
 ## Diagnostics
 
 - `make log`: follow `~/.cache/stapelwart.log` (keys, events, commands, corrections `↻`, `≠`; rotated to `stapelwart.log.1` at 2 MB)
