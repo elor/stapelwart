@@ -129,6 +129,13 @@ public struct Planner {
 
     func minw(_ id: Int) -> Double { scene.windowMinWidths[id] ?? win(id).flatMap { scene.minWidths[$0.app] } ?? 0 }
 
+    /// freies Fenster, das beim Ziehen Ablagezonen bekommt: wie beim automatischen Einsortieren (Standardfenster,
+    /// Größe änderbar, nicht ignoriert, kein natives Vollbild)
+    public func adoptable(_ id: Int) -> Bool {
+        guard let w = win(id) else { return false }
+        return eligible(w) && w.resizable && !w.nativeFullscreen
+    }
+
     func eligible(_ w: Window) -> Bool { w.visible && w.standard && w.closable && !scene.ignored.contains(w.app) }
 
     /// sichtbar auf Bildschirm d, so wie die Szene es zeigt

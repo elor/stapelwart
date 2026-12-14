@@ -98,8 +98,6 @@ struct PropertyTests {
         var endedEdge: Drag?
         /// per macOS-Kacheln eingerastet: verweigert jede Größe und Lage von außen, bis der Nutzer es wegzieht
         var tiled: Set<Int> = []
-        /// per Escape frei geworden: beim nächsten Ziehen wieder Ablagezonen
-        var escapedFree: Set<Int> = []
 
         var existing: Set<Int> { Set(windows.map(\.id) + hidden.map(\.id)) }
 
@@ -368,8 +366,10 @@ struct PropertyTests {
             world.frameChanged(w.id, realize(w.app, f, manual: true, anchorRight: leftEdge))
             if let e = world.drain() { return e }
         case .titleDrag:
-            let rearmed = world.windows.filter { world.escapedFree.contains($0.id) && !world.model.contains($0.id) }
-            guard let w = rng.pick(world.modelWindows + rearmed) else { return nil }
+            // Spaltenfenster oder freie, die beim Ziehen Ablagezonen bekommen
+            let pl = world.planner()
+            let free = world.windows.filter { !world.model.contains($0.id) && pl.adoptable($0.id) }
+            guard let w = rng.pick(world.modelWindows + free) else { return nil }
             let adopt = !world.model.contains(w.id)
             let D = world.laptopOnly || rng.int(2) == 0 ? laptop : ext
             let x = D.frame.x + rng.range(5, D.frame.w - 5), y = D.frame.y + rng.range(5, D.frame.h - 5)
@@ -381,9 +381,8 @@ struct PropertyTests {
             var p = world.planner()
             if let (o, placed) = p.dragMove(w.id, x: x, y: y, drop: true, float: esc, adopt: adopt) {
                 world.commit(o)
-                if placed { world.session.touched.remove(w.id); world.escapedFree.remove(w.id) }
+                if placed { world.session.touched.remove(w.id) }
             }
-            if esc { world.escapedFree.insert(w.id) }
             if let e = world.drain() { return e }
             // 19. mit Escape abgelegt: frei
             if esc && world.model.contains(w.id) { return "19 \(w.app)#\(w.id) nach Escape noch im Modell" }
@@ -463,7 +462,8 @@ struct PropertyTests {
         case .liveMove:
             // an der Titelleiste über drei Punkte ziehen: Platzhalter, Zielgröße (macOS begrenzt am Rand), Vorschau;
             // loslassen → Ablegen, dann Abgleich
-            guard let w = rng.pick(world.modelWindows),
+            let lp = world.planner()
+            guard let w = rng.pick(world.modelWindows + world.windows.filter { !world.model.contains($0.id) && lp.adoptable($0.id) }),
                   var d = Drag.move(w.id, scene: world.scene(focus: nil), model: world.model, baseline: world.session.baseline[w.id])
             else { return nil }
             let D = world.laptopOnly || rng.int(2) == 0 ? laptop : ext

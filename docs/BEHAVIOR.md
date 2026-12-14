@@ -116,8 +116,8 @@ column below 8%: the other boundary gives way.
 | focused window closed, macOS focuses no other window (app stays in front without windows: Spotify, Calendar …) | focus goes to the window that now lies where the closed one was (usually the neighbour closing the gap), else to the previously focused visible window (`focus-return off` disables); not when the window went to native full screen or another space |
 | MacBook column emptied | the other column fills the screen, its windows leave the layout |
 | column edge / row edge dragged | boundary follows (≥ 8% each), live; stacked siblings and the neighbouring column follow while dragging; row heights survive hiding and showing |
-| dragged by the title bar | lands in the slot under the pointer as it will be after placing (n + 1 equal slots); a free half under the pointer is filled, a shared area joined in front; placeholder while dragging; MacBook alone in its column → columns swap and widths travel along; floating windows stay floating (`float-center` floats a column window) |
-| Escape while dragging by the title bar | no drop zones any more: placeholder gone, the old column closes its gap at once, a size taken while dragging goes back; released, the window stays free where it is; dragged again later, it gets drop zones again (Escape keeps it free) |
+| dragged by the title bar | lands in the slot under the pointer as it will be after placing (n + 1 equal slots); a free half under the pointer is filled, a shared area joined in front; placeholder while dragging; MacBook alone in its column → columns swap and widths travel along; free windows get drop zones too (standard, resizable, not ignored – dialogs and copy windows stay free) |
+| Escape while dragging by the title bar | no drop zones any more: placeholder gone, the old column closes its gap at once, a size taken while dragging goes back; released, the window stays free where it is; the next drag has drop zones again |
 | several windows moved at once (space switch, screen lock, display change) | not the user: nothing is released |
 | layout lost (no window in it) but windows sit exactly in column positions (Mac restarted) | layout rebuilt from where the windows are: boundaries, slots and heights |
 | app refuses to get narrower | its minimum width is learned and treated like `minw`; dragging one window narrower by hand lets only that window stay that narrow |
@@ -139,6 +139,7 @@ column below 8%: the other boundary gives way.
 - **A/S pressed again** step to the next larger split (was: nothing) – handy when the arrow keys are out of reach.
 - **Portrait external monitor:** postponed until one is in use (TODO).
 - **⌃⌥1/2 and back** return a window to the place it left (was: always free column / bottom of the center).
+- **Free windows dragged by the title bar** get drop zones like column windows (was: stayed floating); Escape keeps a window free.
 - **`ignore-display`:** such screens don't exist for the layout (TVs, AirPlay); macOS can't be stopped from opening windows there, so new ones are fetched afterwards.
 - **`left`/`right` on a wide window** resize it against the remaining column (was: dropped into a side column); it stays logically in both columns.
 

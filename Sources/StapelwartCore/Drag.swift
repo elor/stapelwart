@@ -22,7 +22,7 @@ public struct Drag {
     public var previewed: Set<Int> = []
     /// Escape gedrückt: keine Ablagezonen mehr, das Fenster wird frei abgelegt
     public private(set) var floating = false
-    /// freies Fenster, das wieder Ablagezonen bekommt (vorher per Escape frei geworden)
+    /// freies Fenster: wird beim Ablegen in eine Spalte aufgenommen
     public private(set) var adopt = false
 
     /// Ergebnis eines Takts
@@ -45,13 +45,15 @@ public struct Drag {
         return Drag(id: id, kind: .edge, scene: scene, size: (w.frame.w, w.frame.h))
     }
 
-    /// Titelleiste gezogen (Lage ändert sich bei gedrückter Maus). nil = kein Verschieben: nicht im Modell, oder die
-    /// Größe weicht von der Basis ab (eine links/oben gezogene Kante verschiebt das Fenster auch)
-    public static func move(_ id: Int, scene: Scene, model: LayoutModel, baseline: Rect?, adopt: Bool = false) -> Drag? {
-        guard model.contains(id) || adopt, let w = scene.windows.first(where: { $0.id == id }), let b = baseline,
+    /// Titelleiste gezogen (Lage ändert sich bei gedrückter Maus). nil = kein Verschieben: weder im Modell noch ein
+    /// einsortierbares freies Fenster (Dialog, Kopierfenster, ignorierte App, Vollbild), oder die Größe weicht von
+    /// der Basis ab (eine links/oben gezogene Kante verschiebt das Fenster auch)
+    public static func move(_ id: Int, scene: Scene, model: LayoutModel, baseline: Rect?) -> Drag? {
+        let adopt = !model.contains(id)
+        guard !adopt || Planner(scene, model).adoptable(id), let w = scene.windows.first(where: { $0.id == id }), let b = baseline,
               abs(w.frame.w - b.w) <= Tol.atTarget, abs(w.frame.h - b.h) <= Tol.atTarget else { return nil }
         var d = Drag(id: id, kind: .move, scene: scene, size: (w.frame.w, w.frame.h))
-        d.adopt = adopt && !model.contains(id)
+        d.adopt = adopt
         return d
     }
 
