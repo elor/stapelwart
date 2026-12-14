@@ -100,6 +100,9 @@ struct PropertyTests {
         var tiled: Set<Int> = []
         /// von reconciles committete Ereignisse – für den Characterization-Dump (SELFTEST_DUMP_EVENTS)
         var eventLog: [Event] = []
+        /// erste Abweichung zwischen `classify` und den von `reconcile` emittierten Ereignissen
+        /// (SELTEST_CHECK_CLASSIFY=1); wird als Regel 21 in checkInvariants gemeldet
+        var classifyMismatch: String?
 
         var existing: Set<Int> { Set(windows.map(\.id) + hidden.map(\.id)) }
 
@@ -222,7 +225,13 @@ struct PropertyTests {
                 let input = session.reconcileInput(now: now)
                 var p = planner()
                 let wasOccupied = p.occupiedLayouts(previous: input.previous)
+                let checkClassify = ProcessInfo.processInfo.environment["SELFTEST_CHECK_CLASSIFY"] != nil
+                let predicted = checkClassify ? p.classify(previous: input.previous, settling: input.settling,
+                                                            baseline: input.baseline, touched: input.touched, apps: input.apps) : []
                 let o = p.reconcile(previous: input.previous, settling: input.settling, baseline: input.baseline, touched: input.touched, apps: input.apps)
+                if checkClassify, predicted != o.events, classifyMismatch == nil {
+                    classifyMismatch = "classify \(predicted.map(\.logLine)) ≠ reconcile \(o.events.map(\.logLine))"
+                }
                 commit(o)
                 var r = planner()
                 let ro = r.recoverLost(only: wasOccupied.subtracting(r.occupiedLayouts()).subtracting(o.cleared))
@@ -520,6 +529,8 @@ struct PropertyTests {
 
     /// Regeln 1–4, 10, 12, 13, 15, 16
     static func checkInvariants(_ world: inout World) -> String? {
+        // 21. classify (reine Ereignis-Ableitung) stimmt mit reconcile überein (SELTEST_CHECK_CLASSIFY)
+        if let m = world.classifyMismatch { return "21 \(m)" }
         // 1. jede ID höchstens einmal
         var seen = Set<Int>()
         for L in world.model.layouts.values {
