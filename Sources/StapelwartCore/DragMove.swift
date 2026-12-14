@@ -9,10 +9,12 @@ extension Planner {
     /// - placed: false = unter dem Zeiger liegt kein Spaltenlayout – das Modell bleibt, der Abgleich gibt
     ///   das Fenster frei
     /// - float: Escape beim Ziehen – keine Ablagezonen, das Fenster verlässt seine Spalte, die schließt ihre Lücke
+    /// - adopt: auch ein freies Fenster einsortieren (eines, das per Escape frei wurde, bekommt beim nächsten Ziehen
+    ///   wieder Ablagezonen)
     /// nil = Fenster nicht im Modell (freie Fenster bleiben beim Ziehen frei).
     public mutating func dragMove(_ id: Int, x: Double, y: Double, shown: LayoutModel? = nil,
-                                  drop: Bool, float: Bool = false) -> (outcome: Outcome, placed: Bool)? {
-        guard model.contains(id), win(id) != nil else { return nil }
+                                  drop: Bool, float: Bool = false, adopt: Bool = false) -> (outcome: Outcome, placed: Bool)? {
+        guard model.contains(id) || (adopt && !float), win(id) != nil else { return nil }
         let base = model
         let snap = self
         // vorher stand das gezogene Fenster dort, wo das Modell es führt – auch wenn es jetzt schon über einem
@@ -51,10 +53,10 @@ extension Planner {
 
     /// Wo das gezogene Fenster landen würde, wenn es jetzt am Punkt abgelegt wird (für Platzhalter und Zielgröße
     /// beim Ziehen); nil = dort ist kein Spaltenlayout
-    public func dropTarget(_ id: Int, x: Double, y: Double) -> Move? {
+    public func dropTarget(_ id: Int, x: Double, y: Double, adopt: Bool = false) -> Move? {
         var p = self
         let base = p.model
-        guard base.contains(id), p.dropInto(id, x, y), let loc = p.model.locate(id), let D = p.displayOf(key: loc.key) else { return nil }
+        guard base.contains(id) || adopt, p.dropInto(id, x, y), let loc = p.model.locate(id), let D = p.displayOf(key: loc.key) else { return nil }
         p.resetChangedHeights(from: base)
         let q = p
         return q.targets(loc.key, { q.after($0, $1) })[id].map { Move(id, D.index, $0) }

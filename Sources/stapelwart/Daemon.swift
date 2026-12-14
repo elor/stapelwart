@@ -25,6 +25,8 @@ final class Daemon {
     var session = Session()
     /// zuletzt fokussierte Fenster (Fokus zurück nach dem Schließen)
     var focusHistory = FocusHistory()
+    /// per Escape beim Ziehen frei gewordene Fenster: beim nächsten Ziehen wieder Ablagezonen
+    var escapedFree: Set<Int> = []
     /// schon im Log genannte Bildschirme (UUID)
     var seenDisplays: Set<String> = []
     /// je ausgeschlossenem Bildschirm (UUID): aktueller und vorheriger Space, App je Vollbild-Space
@@ -652,9 +654,10 @@ final class Daemon {
     /// Titelleiste gezogen: alle 30 ms nachsehen, über welcher Spalte der Zeiger steht, und dort schon Platz machen.
     /// Abgelegt wird beim Abgleich nach dem Loslassen.
     func scheduleMoveDrag(_ id: Int) {
-        guard drag == nil, dragRejected != id, model.contains(id) else { return }
+        guard drag == nil, dragRejected != id, model.contains(id) || escapedFree.contains(id) else { return }
         let snap = System.snapshot()
-        guard let d = Drag.move(id, scene: scene(snap), model: model, baseline: session.baseline[id]) else {
+        guard let d = Drag.move(id, scene: scene(snap), model: model, baseline: session.baseline[id],
+                                adopt: escapedFree.contains(id)) else {
             dragRejected = id
             return
         }
@@ -731,7 +734,9 @@ final class Daemon {
         log("gezogen \(describe(snap.live(d.id))) → " + (placed ? "abgelegt" : d.floating ? "frei (Escape)" : "kein Spaltenlayout, frei")
             + (d.steps > 0 ? " (\(d.steps) Vorschauen)" : ""))
         commit(o, snap)
-        if placed { session.touched.remove(d.id) }
+        if placed { session.touched.remove(d.id); escapedFree.remove(d.id) }
+        else if d.floating && !d.adopt { escapedFree.insert(d.id) }
+        escapedFree.formIntersection(snap.existing)
         return true
     }
 

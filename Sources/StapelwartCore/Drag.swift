@@ -22,6 +22,8 @@ public struct Drag {
     public var previewed: Set<Int> = []
     /// Escape gedrückt: keine Ablagezonen mehr, das Fenster wird frei abgelegt
     public private(set) var floating = false
+    /// freies Fenster, das wieder Ablagezonen bekommt (vorher per Escape frei geworden)
+    public private(set) var adopt = false
 
     /// Ergebnis eines Takts
     public struct Step {
@@ -45,10 +47,12 @@ public struct Drag {
 
     /// Titelleiste gezogen (Lage ändert sich bei gedrückter Maus). nil = kein Verschieben: nicht im Modell, oder die
     /// Größe weicht von der Basis ab (eine links/oben gezogene Kante verschiebt das Fenster auch)
-    public static func move(_ id: Int, scene: Scene, model: LayoutModel, baseline: Rect?) -> Drag? {
-        guard model.contains(id), let w = scene.windows.first(where: { $0.id == id }), let b = baseline,
+    public static func move(_ id: Int, scene: Scene, model: LayoutModel, baseline: Rect?, adopt: Bool = false) -> Drag? {
+        guard model.contains(id) || adopt, let w = scene.windows.first(where: { $0.id == id }), let b = baseline,
               abs(w.frame.w - b.w) <= Tol.atTarget, abs(w.frame.h - b.h) <= Tol.atTarget else { return nil }
-        return Drag(id: id, kind: .move, scene: scene, size: (w.frame.w, w.frame.h))
+        var d = Drag(id: id, kind: .move, scene: scene, size: (w.frame.w, w.frame.h))
+        d.adopt = adopt && !model.contains(id)
+        return d
     }
 
     func frame(_ id: Int) -> Rect? { scene.windows.first { $0.id == id }?.frame }
@@ -91,7 +95,7 @@ public struct Drag {
                 }
                 setFrame(id, f)
             }
-            let target = Planner(scene, model).dropTarget(id, x: pointer.x, y: pointer.y)
+            let target = Planner(scene, model).dropTarget(id, x: pointer.x, y: pointer.y, adopt: adopt)
             step.placeholder = target?.frame
             if dragResize, let cur = frame(id) {
                 let want = target.map { ($0.frame.w, $0.frame.h) } ?? startSize
@@ -103,7 +107,7 @@ public struct Drag {
                 }
             }
             var p = Planner(scene, model)
-            if let (o, _) = p.dragMove(id, x: pointer.x, y: pointer.y, shown: shown, drop: false), o.model != (shown ?? model) {
+            if let (o, _) = p.dragMove(id, x: pointer.x, y: pointer.y, shown: shown, drop: false, adopt: adopt), o.model != (shown ?? model) {
                 step.live = o.moves
                 previewed.formUnion(o.moves.map(\.id))
                 for m in o.moves { setFrame(m.id, m.frame) }
@@ -124,6 +128,16 @@ public struct Drag {
         if setSize != nil, let cur = frame(id) {
             setSize = startSize
             if let got = resize(Rect(x: cur.x, y: cur.y, w: startSize.w, h: startSize.h)) { setFrame(id, got) }
+        }
+        if adopt {   // war frei: nur die Vorschau zurücknehmen
+            if let shown {
+                let snap = scene
+                let vis: (Int, Int) -> Bool = { i, d in snap.windows.contains { $0.id == i && $0.display == d } }
+                step.live = Planner(scene, model).restore(from: shown, vis).filter { $0.id != id }
+                for m in step.live { setFrame(m.id, m.frame) }
+                self.shown = model
+            }
+            return step
         }
         var p = Planner(scene, model)
         if let (o, _) = p.dragMove(id, x: 0, y: 0, shown: shown, drop: false, float: true) {
@@ -150,7 +164,7 @@ public struct Drag {
     public func drop(scene: Scene, model: LayoutModel, pointer: (x: Double, y: Double)) -> (outcome: Outcome, placed: Bool)? {
         guard kind == .move else { return nil }
         var p = Planner(scene, model)
-        guard var (o, placed) = p.dragMove(id, x: pointer.x, y: pointer.y, shown: shown, drop: true, float: floating) else { return nil }
+        guard var (o, placed) = p.dragMove(id, x: pointer.x, y: pointer.y, shown: shown, drop: true, float: floating, adopt: adopt) else { return nil }
         // was eine Vorschau bewegt hat und nicht an seinem endgültigen Soll steht, regulär setzen (mit Nachkontrolle)
         let q = Planner(scene, o.model), have = Set(o.moves.map(\.id))
         for i in previewed.subtracting(have).subtracting([id]).sorted() {

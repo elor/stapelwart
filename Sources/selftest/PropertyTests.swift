@@ -98,6 +98,8 @@ struct PropertyTests {
         var endedEdge: Drag?
         /// per macOS-Kacheln eingerastet: verweigert jede Größe und Lage von außen, bis der Nutzer es wegzieht
         var tiled: Set<Int> = []
+        /// per Escape frei geworden: beim nächsten Ziehen wieder Ablagezonen
+        var escapedFree: Set<Int> = []
 
         var existing: Set<Int> { Set(windows.map(\.id) + hidden.map(\.id)) }
 
@@ -366,7 +368,9 @@ struct PropertyTests {
             world.frameChanged(w.id, realize(w.app, f, manual: true, anchorRight: leftEdge))
             if let e = world.drain() { return e }
         case .titleDrag:
-            guard let w = rng.pick(world.modelWindows) else { return nil }
+            let rearmed = world.windows.filter { world.escapedFree.contains($0.id) && !world.model.contains($0.id) }
+            guard let w = rng.pick(world.modelWindows + rearmed) else { return nil }
+            let adopt = !world.model.contains(w.id)
             let D = world.laptopOnly || rng.int(2) == 0 ? laptop : ext
             let x = D.frame.x + rng.range(5, D.frame.w - 5), y = D.frame.y + rng.range(5, D.frame.h - 5)
             let esc = rng.int(4) == 0   // beim Ziehen Escape gedrückt
@@ -375,10 +379,11 @@ struct PropertyTests {
             world.tiled.remove(w.id)
             world.frameChanged(w.id, Rect(x: x - w.frame.w / 2, y: y, w: w.frame.w, h: w.frame.h), display: D.index)
             var p = world.planner()
-            if let (o, placed) = p.dragMove(w.id, x: x, y: y, drop: true, float: esc) {
+            if let (o, placed) = p.dragMove(w.id, x: x, y: y, drop: true, float: esc, adopt: adopt) {
                 world.commit(o)
-                if placed { world.session.touched.remove(w.id) }
+                if placed { world.session.touched.remove(w.id); world.escapedFree.remove(w.id) }
             }
+            if esc { world.escapedFree.insert(w.id) }
             if let e = world.drain() { return e }
             // 19. mit Escape abgelegt: frei
             if esc && world.model.contains(w.id) { return "19 \(w.app)#\(w.id) nach Escape noch im Modell" }

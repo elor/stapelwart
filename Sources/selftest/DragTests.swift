@@ -234,5 +234,19 @@ extension ReconcileTests {
         let o = d.drop(scene: scene(now), model: m, pointer: (2600, 400))!
         expect(!o.placed && !o.outcome.model.contains(5) && o.outcome.model.layouts["11"]?.columns[2] == [[6]])
         expect(!o.outcome.moves.contains { $0.id == 5 })
+        // wieder gezogen: Ablagezonen sind zurück – über die obere Hälfte von 6 → darüber
+        let fm = o.outcome.model
+        expect(Drag.move(5, scene: scene(now), model: fm, baseline: Rect(x: 2400, y: 300, w: 640, h: 720)) == nil)   // ohne adopt: frei bleibt frei
+        var a = Drag.move(5, scene: scene(now), model: fm, baseline: Rect(x: 2400, y: 300, w: 640, h: 720), adopt: true)!
+        let s3 = a.tick(frame: Rect(x: 3500, y: 100, w: 640, h: 720), pointer: (3900, 200), model: fm, baseline: nil)
+        expect(s3.placeholder == Rect(x: 3630, y: 0, w: 640, h: 720) && s3.live == [Move(6, 2, Rect(x: 3630, y: 720, w: 640, h: 720))])
+        let again = [now[0], now[1], w(5, 2, 3500, 100, 640, 720), w(6, 2, 3630, 720, 640, 720)]
+        let o2 = a.drop(scene: scene(again), model: fm, pointer: (3900, 200))!
+        expect(o2.placed && o2.outcome.model.layouts["11"]?.columns[2] == [[5], [6]] && o2.outcome.moves.first == Move(5, 2, Rect(x: 3630, y: 0, w: 640, h: 720)))
+        // erneut mit Escape: Vorschau zurück, bleibt frei
+        var b = Drag.move(5, scene: scene(now), model: fm, baseline: Rect(x: 2400, y: 300, w: 640, h: 720), adopt: true)!
+        _ = b.tick(frame: Rect(x: 3500, y: 100, w: 640, h: 720), pointer: (3900, 200), model: fm, baseline: nil)
+        let e2 = b.escape(model: fm)
+        expect(e2.live == [Move(6, 2, Rect(x: 3630, y: 0, w: 640, h: 1440))] && b.drop(scene: scene(now), model: fm, pointer: (3900, 200)) == nil)
     }
 }
