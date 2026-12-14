@@ -39,6 +39,10 @@ extension Planner {
         if !action.hasPrefix("wide-"), action != "left", action != "right", action != "swap", model.locate(f.id).map({ model.layouts[$0.key]?.wideOf(f.id) != nil }) == true {
             model.remove(f.id)
         }
+        if action.hasPrefix("place ") {
+            if let t = PlaceTarget.parse(action.split(separator: " ").dropFirst().map(String.init)) { place(f, t) }
+            return
+        }
         switch action {
         case "wide-left", "wide-right": wideCols(f, action == "wide-left" ? 0 : 1)
         case "move-up", "move-down": stackShift(f, action == "move-up" ? -1 : 1)

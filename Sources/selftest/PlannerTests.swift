@@ -517,4 +517,40 @@ struct PlannerTests {
         // kein Partner: nichts
         expect(swap(ws, m, 1, nil).moves == [] && swap(ws, m, 1, 1).moves == [])
     }
+
+    func testPlace() {
+        expect(PlaceTarget.parse(["center", "2"]) == PlaceTarget(column: .center, position: .index(2)))
+        expect(PlaceTarget.parse(["mac-left"]) == PlaceTarget(column: .macLeft, position: .none))
+        expect(PlaceTarget.parse(["left", "top"])?.position == .top && PlaceTarget.parse(["right", "bottom"])?.position == .bottom)
+        expect(PlaceTarget.parse(["middle"]) == nil && PlaceTarget.parse(["left", "0"]) == nil && PlaceTarget.parse(["mac-left", "3"]) == nil)
+        let m = ext3([[[1]], [[2], [3]], []])
+        let ws = [w(1, 2, 1710, 0, 640, 1440), w(2, 2, 2350, 0, 1280, 720), w(3, 2, 2350, 720, 1280, 720), w(9, 2, 2000, 300, 900, 700)]
+        // an Platz 1 der Mitte
+        let o = run(ws, m, focus: 9, "place center 1")
+        expect(o.model.layouts["11"]?.columns[1] == [[9], [2], [3]] && o.model.layouts["11"]?.bounds == [0.25, 0.75])
+        expect(o.moves.contains(Move(9, 2, Rect(x: 2350, y: 0, w: 1280, h: 480))))
+        // nochmal: nichts (keine Breitenänderung wie bei tc)
+        let ws2 = [ws[0], w(2, 2, 2350, 480, 1280, 480), w(3, 2, 2350, 960, 1280, 480), w(9, 2, 2350, 0, 1280, 480)]
+        let again = run(ws2, o.model, focus: 9, "place center 1")
+        expect(again.model == o.model && again.moves == [])
+        // 2 nach unten, N zu groß → unten; leere rechte Spalte → volle Höhe
+        expect(run(ws, m, focus: 2, "place center bottom").model.layouts["11"]?.columns[1] == [[3], [2]])
+        expect(run(ws, m, focus: 9, "place center 7").model.layouts["11"]?.columns[1] == [[2], [3], [9]])
+        let r = run(ws, m, focus: 9, "place right")
+        expect(r.model.layouts["11"]?.columns[2] == [[9]] && r.moves.contains(Move(9, 2, right)))
+        // leeres Layout: Standardbreiten
+        expect(run([w(9, 2, 2000, 300, 900, 700)], LayoutModel(), focus: 9, "place left").model.layouts["11"]?.bounds == [0.25, 0.75])
+        // MacBook: vorn in die Spalte; als Hälfte
+        let lap = run(ws, m, focus: 9, "place mac-right")
+        expect(lap.model.layouts["L10"]?.columns[1] == [[9]] && lap.moves.contains { $0.id == 9 && $0.display == 1 })
+        let half = run(ws, m, focus: 9, "place mac-left bottom")
+        expect(half.model.layouts["L10"]?.columns[0] == [[], [9]])
+        // nur MacBook: extern geht nicht
+        var p = Planner(Scene(displays: [laptop], spaces: [spaces[1]], windows: [w(9, 1, 100, 100, 600, 400)], focusID: 9, builtinUUID: "BUILTIN"), LayoutModel())
+        expect(p.placeProblem(PlaceTarget(column: .left, position: .none)) == "kein externer Bildschirm" && p.decide("place left").moves == [])
+        // Platzbeschreibung
+        let q = Planner(Scene(displays: [laptop, ext], spaces: spaces, windows: ws2, focusID: nil, builtinUUID: "BUILTIN"), o.model)
+        expect(q.placeOf(9) == PlaceInfo(display: 2, column: "center", slot: 1, slots: 3, shared: false, frame: Rect(x: 2350, y: 0, w: 1280, h: 480)))
+        expect(q.placeOf(1)?.column == "left" && q.placeOf(1)?.slots == 1)
+    }
 }

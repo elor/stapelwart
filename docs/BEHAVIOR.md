@@ -101,6 +101,20 @@ column below 8%: the other boundary gives way.
 | `to-macbook` (1 / 9) | back to its remembered MacBook place if it came from there; else exactly one MacBook column used → into the free one; else full screen on the MacBook, free. Its external place is remembered |
 | `to-external` (2 / 0) | back to its remembered external place if it came from there; else bottom of the center stack. Its MacBook place is remembered |
 
+## Scripting (`stapelwart --send`)
+
+For scripts and assistants. `--send ACTION [ID]` acts like the hotkey on window ID (default: the focused window);
+it never focuses or raises the window unless `--focus` is given. `--wait` waits for the result: exit 0 and one JSON
+line with the window's new place, or exit 1 and the reason on stderr (unknown action or window, ignored app, no
+external monitor …).
+
+| Action | Result |
+| --- | --- |
+| `place left\|center\|right [top\|bottom\|N]` | external monitor (landscape): into that column at slot N (1 = top, counted over the visible slots, clamped; `top` = 1, `bottom` and default = below the others). Idempotent: already there → nothing, widths never cycle. Empty column → full height; empty layout → ¼ \| ½ \| ¼. A free half in that column disappears once it holds two windows |
+| `place mac-left\|mac-right` | MacBook column, in front of its shared area (like ←/→ the first time); already there → nothing |
+| `place mac-left\|mac-right top\|bottom\|1\|2` | MacBook column, that half of a two-window stack (like U I J K); the column's other windows take the other half |
+| every other action | exactly like its hotkey, including "pressed again" (`tl` twice changes the width) |
+
 ## Automatic (no key)
 
 | Event | Result |

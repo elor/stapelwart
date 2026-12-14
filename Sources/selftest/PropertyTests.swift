@@ -285,7 +285,7 @@ struct PropertyTests {
         var seed: UInt64
     }
 
-    static let keys = Planner.actions.filter { !["restack", "new", "fullscreen"].contains($0) }
+    static let keys = Planner.actions.filter { !["restack", "new", "fullscreen"].contains($0) } + ["place"]
 
     /// Schritt ausführen und die Regeln prüfen; liefert die erste verletzte Regel (nil = alles gut)
     static func run(_ step: Step, _ world: inout World, _ log: inout [String]) -> String? {
@@ -293,7 +293,12 @@ struct PropertyTests {
         world.now += 1.5   // Bedienpause zwischen zwei Schritten
         switch step.kind {
         case .key:
-            guard let f = rng.pick(world.windows), let a = rng.pick(keys) else { return nil }
+            guard let f = rng.pick(world.windows), var a = rng.pick(keys) else { return nil }
+            if a == "place" {   // place <spalte> [top|bottom|N] wie von einem Skript
+                let col = rng.pick(PlaceTarget.Column.allCases.map(\.rawValue))!
+                let pos = col.hasPrefix("mac") ? ["", " top", " bottom", " 1", " 2"] : ["", " top", " bottom", " 1", " 2", " 3", " 5"]
+                a = "place " + col + rng.pick(pos)!
+            }
             var p = world.planner(focus: f.id)
             if a == "swap" { p.partner = rng.pick(world.windows.filter { $0.id != f.id })?.id }
             let before = world.model
@@ -311,6 +316,11 @@ struct PropertyTests {
             }
             world.scheduleReconcile()   // Fokuswechsel o. ä. löst ohnehin einen Abgleich aus
             if let e = world.drain() { return e }
+            // 20. place ist idempotent: nach Ruhe dasselbe nochmal ändert nichts
+            if a.hasPrefix("place ") && !world.tiled.contains(f.id) {
+                var q = world.planner(focus: f.id)
+                let qm = q.decide(a).model; if qm != world.model { return "20 \(a) zweimal ändert das Modell: \(String(data: world.model.encoded(), encoding: .utf8)!) → \(String(data: qm.encoded(), encoding: .utf8)!)" }
+            }
             // Regel 9: was die Apps danach treiben (Raster, Verzögerung, Retries, Mindestbreiten), ändert das Modell nicht
             // Taste auf einem eingerasteten (gesperrten) Fenster: es bleibt, wo es ist – der Abgleich trägt es korrekt aus
             if world.model != decided && !world.tiled.contains(f.id) && !(a == "swap" && !world.tiled.isEmpty) {
