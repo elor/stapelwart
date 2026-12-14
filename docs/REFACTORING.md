@@ -29,7 +29,7 @@ named in `Session`. Same numbers, same behavior — only the routing and the nam
 
 Source of truth: `Tol.swift`; the table only records what phase 2 produced.
 
-## Phase 3 — Correctness: better comparisons and bug fixes (in progress)
+## Phase 3 — Correctness: better comparisons and bug fixes (done)
 
 - Done — rounding-aware equality: `Planner.near(Rect, Rect)` forgives ≤ 1 px per dimension instead
   of a flat 2 px, so a window that lands within a pixel of its target counts as being there.
@@ -60,8 +60,14 @@ Source of truth: `Tol.swift`; the table only records what phase 2 produced.
     harness (`SELFTEST_DUMP_EVENTS`) shows the logged event sequence is byte-identical before and
     after (32307 events, 2000 seeds). A full `model × event → model` reducer remains a later,
     log-informed choice.
-- Open — **learned minimum-width quantization**: snap and stabilize the minimum widths learned from
-  apps so they stop jittering between runs.
+- Closed — **learned minimum-width quantization**, investigated 2026-12-14 and dropped: the jitter
+  it was meant to stop does not occur. Across both daemon logs (Dec 9–14, 48 daemon starts) the
+  learning fired four times in total; ten of the eleven persisted widths never moved, and the only
+  one that did (System Settings 723 → 740 px, consistent with a genuine per-pane minimum) is
+  absorbed by the ratchet. The mechanism already stabilizes widths by construction: learning needs
+  an 8 px deviation (`Session.learnMargin`), the ratchet ignores anything within 1 px
+  (`Tol.minChange`) and only grows, and the values persist in `~/.cache/stapelwart-minw.json`.
+  Snapping to a grid would coarsen a creep, not stop it.
 
 ## Phase 4 — Calibration and documentation (open)
 
