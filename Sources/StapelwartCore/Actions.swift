@@ -103,13 +103,15 @@ extension Planner {
 
     /// ⌃⌥⇧←→↑↓: nächstes sichtbares Fenster in dieser Richtung (auch auf dem anderen Bildschirm); nebeneinander
     /// liegende mit überlappender Höhe (bzw. Breite) zuerst; verdeckte Fenster einer geteilten Fläche zählen nicht.
+    /// Native Vollbild-Fenster zählen mit: liegt auf dem anderen Bildschirm eines in dieser Richtung (⌃⌘↓ auf den
+    /// Laptop unter dem externen Monitor), ist es das Fokus-Ziel – wie ein dort maximes Fenster.
     /// Ändert nichts – den Fokus setzt der Dienst.
     public func focusTarget(_ dir: String) -> Int? {
         guard let f = fw else { return nil }
         let a = f.frame
         var front: [Rect] = [a]   // schon gesehene (weiter vorn liegende) Rahmen
         var best: (score: Double, id: Int)?
-        for w in scene.windows where w.id != f.id && w.visible && w.standard && !w.nativeFullscreen {
+        for w in scene.windows where w.id != f.id && w.visible && w.standard {
             let b = w.frame
             if front.contains(where: { Planner.close($0, b, Tol.samePlace) }) { continue }
             front.append(b)

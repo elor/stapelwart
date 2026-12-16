@@ -202,6 +202,29 @@ struct PlannerTests {
         expect(target(6, "right") == nil && target(4, "up") == nil)
     }
 
+    func testFocusTargetsFullscreen() {
+        // echte Anordnung: extern über dem Laptop (Logo-Setup); ↓ vom externen Fenster soll das native
+        // Vollbild auf dem Laptop fokussieren, ↑ aus dem Vollbild das externe Fenster – wie ein dort
+        // maximes (freies, vollflächiges) Fenster, das ohnehin schon Ziel ist
+        let oben = Display(index: 2, uuid: "EXT", frame: Rect(x: 0, y: -1080, w: 1920, h: 1080))
+        let unten = Display(index: 1, uuid: "BUILTIN", frame: Rect(x: 105, y: 0, w: 1710, h: 1112))
+        let sp = [Space(id: 21, display: 2, visible: true), Space(id: 20, display: 1, visible: true)]
+        func ziel(_ f: Int, _ ws: [Window], _ d: String) -> Int? {
+            Planner(Scene(displays: [unten, oben], spaces: sp, windows: ws, focusID: f, builtinUUID: "BUILTIN"),
+                    LayoutModel()).focusTarget(d)
+        }
+        let extern = w(4, 2, 100, -1000, 800, 600)   // Mitte y = −700
+        let voll = Window(id: 9, app: "V", display: 1, frame: Rect(x: 105, y: 0, w: 1710, h: 1074), nativeFullscreen: true)
+        let maxi = Window(id: 8, app: "M", display: 1, frame: Rect(x: 105, y: 0, w: 1710, h: 1074))   // ↩ maximes Fenster
+        expect(ziel(4, [extern, voll], "down") == 9)   // Vollbild darunter ist Focus-Ziel
+        expect(ziel(9, [extern, voll], "up") == 4)     // und umgekehrt
+        expect(ziel(4, [extern, maxi], "down") == 8)   // maximes Fenster verhält sich gleich
+        // unter dem Laptop liegt nichts: ↓ nimmt nichts an, ↑ findet das Vollbild oben
+        let vollOben = Window(id: 7, app: "V", display: 2, frame: Rect(x: 0, y: -1080, w: 1920, h: 1080), nativeFullscreen: true)
+        let mac = w(1, 1, 200, 100, 800, 600)
+        expect(ziel(1, [mac, vollOben], "down") == nil && ziel(1, [mac, vollOben], "up") == 7)
+    }
+
     func testNonResizableWindowsStayFree() {
         // Laptop: Nextcloud frei, Finder-Kopierfenster (404×88, Größe nicht änderbar) erscheint → bleibt frei,
         // Nextcloud wird nicht verteilt
